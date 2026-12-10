@@ -21,3 +21,6 @@ Approved as experimental implementation directions: discrete neurons with intege
 
 ## Owner approval — XOR/ADG council X1–X8 (2026-12-10)
 Approved experimental directions: XOR algebra, adaptive differential storage, 24-bit navigation/octal indexing, learned dimensional attention, immutable shared bases, semantic geometry reorganization, Logos transformations/analogies, ADG with controlled benchmarks and Lean. See XOR_DIFFERENTIAL_GEOMETRY.md. No fixed ABI or claimed optimization; preserve constitutional constraints and exact identity. Experiment IDs ADG-0–7 distinct from decision X1–8.
+
+## Owner approval — bias council B1–B9 (2026-12-10)
+Approved Critica directions: adaptive integer neural bias; explicit inductive assumptions; local/exploratory/contrary search; competing epistemic claims; Ludus falsification; Reflectio monitoring; Academia counterfactual controls; truth-oriented communication; independent cross-cutting verification. See CRITICA.md. Exact algorithms and thresholds remain experimental.
