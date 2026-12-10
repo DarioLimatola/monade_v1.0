@@ -15,3 +15,6 @@ Historical Ludus D1–D34 source recovered as LUDUS_SPEC_V2_ORIGINAL.txt. Its nu
 
 ## Owner approval — O1–O10 (2026-12-10)
 All ten council directions approved with communication and information exchange added to O6. See COUNCIL_RESOLUTIONS.md (authoritative for these resolutions). Detailed neural learning algorithm and engineering parameters remain open. No new historical D numbering.
+
+## Owner approval — neural council N1–N8 (2026-12-10)
+Approved as experimental implementation directions: discrete neurons with integer adaptive state; temporal eligibility traces; counterfactual learning in Ludus; functional neurogenesis; predictive/contrastive relation learning; seven-component instinct rewards; three learning timescales; RRL with controlled A–F alternatives. See NEURAL_LEARNING_COUNCIL.md. These N decisions are separate from neural test labels and historical D/O decisions. No claim of efficacy or fixed learning law.
