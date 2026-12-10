@@ -3,7 +3,11 @@
 //! One label per input, two admissible actions. The teacher chooses signal coordinates and polarity.
 //! Delay simulates silence between a sampled action and its terminal outcome. Only C uses bandit
 //! feedback; B, D, E and F get supervised labels, so differences also reflect supervision.
-//! The fixed limits below bound every route. Wall time and memory use need separate measurement.
+//! Pass `-- --matched` for fresh seeds and a common fitting ceiling of 24,576 forward
+//! terms (the exhaustive native search cost). One term is a gate evaluation or one
+//! multiplication of a feature by a weight during forward inference. Fitting includes
+//! proposal and validation inference. This partial cost model excludes updates, target
+//! comparisons and allocation. It does not equate gate and multiply CPU costs.
 use monade_core::atom::Tensor8;
 use monade_core::mix::mix64;
 use std::time::Instant;
@@ -253,12 +257,44 @@ fn grow(net: &mut Net, train: &[Sample], val: &[Sample], seed: u64) {
     }
 }
 
-fn fit(route: Route, train: &[Sample], validation: &[Sample], seed: u64) -> Net {
+fn forward_terms(hidden: usize) -> usize {
+    DIM + hidden * (DIM + 1)
+}
+
+#[derive(Default)]
+struct FitCost {
+    forward_terms: usize,
+    presentations: usize,
+    validation_reads: usize,
+}
+
+fn fit(
+    route: Route,
+    train: &[Sample],
+    validation: &[Sample],
+    seed: u64,
+    budget: usize,
+) -> (Net, FitCost) {
     let mut net = Net::new(route, seed);
+    let mut cost = FitCost::default();
+    if matches!(route, Route::Fixed | Route::Random) {
+        return (net, cost);
+    }
     for epoch in 0..EPOCHS {
         for (i, &(x, label)) in train.iter().enumerate() {
             let features = signal(x);
             let draw = mix64(seed ^ (epoch * TRAIN + i) as u64);
+            let passes = match route {
+                Route::Perturb => 2,
+                Route::Trace if draw & 3 == 0 => 0,
+                _ => 1,
+            };
+            let terms = passes * forward_terms(net.count);
+            if terms > budget - cost.forward_terms {
+                return (net, cost);
+            }
+            cost.forward_terms += terms;
+            cost.presentations += 1;
             match route {
                 Route::Fixed | Route::Random => (),
                 Route::Local | Route::Growth => net.local(&features, label, false),
@@ -267,11 +303,21 @@ fn fit(route: Route, train: &[Sample], validation: &[Sample], seed: u64) -> Net 
                 Route::Perturb => net.perturb(&features, label, draw),
             }
         }
-        if route == Route::Growth {
+        if route == Route::Growth && net.count < HIDDEN {
+            let parent_cost = forward_terms(net.count);
+            let candidate_cost = forward_terms(net.count + 1);
+            let terms =
+                train.len() * candidate_cost + validation.len() * (parent_cost + candidate_cost);
+            if terms > budget - cost.forward_terms {
+                continue;
+            }
+            cost.forward_terms += terms;
+            cost.presentations += train.len();
+            cost.validation_reads += 2 * validation.len();
             grow(&mut net, train, validation, mix64(seed ^ epoch as u64));
         }
     }
-    net
+    (net, cost)
 }
 
 /// Exhaustive bounded search over a single native gate, output lane and readout sign.
@@ -328,9 +374,20 @@ impl GateReadout {
 }
 
 fn main() {
-    println!("task,seed,route,train_unique,validation_unique,test_unique,correct,hidden_units,model_bytes,elapsed_us");
+    let matched = match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => false,
+        [flag] if flag == "--matched" => true,
+        _ => {
+            eprintln!("usage: rrl [--matched]");
+            std::process::exit(2);
+        }
+    };
+    let gate_terms = 32 * 8 * TRAIN;
+    let budget = if matched { gate_terms } else { usize::MAX };
+    let seeds = if matched { 8..16 } else { 0..8 };
+    println!("task,seed,route,train_unique,validation_unique,test_unique,correct,hidden_units,model_bytes,elapsed_us,fit_forward_terms,train_presentations,validation_reads");
     for task in [Task::Single, Task::Pair] {
-        for seed in 0..8 {
+        for seed in seeds.clone() {
             let teacher = Teacher::new(mix64(seed ^ 0x5445_4143_4845_5200), task);
             let keys = order(mix64(seed ^ 0x53504c4954));
             let (train, rest) = keys.split_at(TRAIN);
@@ -349,31 +406,35 @@ fn main() {
                 .filter(|&&x| gate.predict(x) == teacher.label(x))
                 .count();
             println!(
-                "{task:?},{seed},GateSearch,{TRAIN},0,{},{correct},0,{},{}",
+                "{task:?},{seed},GateSearch,{TRAIN},0,{},{correct},0,{},{},{gate_terms},{},0",
                 test.len(),
                 std::mem::size_of::<GateReadout>(),
-                start.elapsed().as_micros()
+                start.elapsed().as_micros(),
+                32 * TRAIN
             );
             for route in ROUTES {
                 let t = Instant::now();
                 let learner_seed = mix64(seed ^ 0x4c45_4152_4e45_5200);
-                let net = fit(route, &train, &validation, learner_seed);
+                let (net, cost) = fit(route, &train, &validation, learner_seed, budget);
                 let correct = test
                     .iter()
                     .filter(|&&x| classify(&net, route, x, learner_seed) == teacher.label(x))
                     .count();
                 println!(
-                    "{task:?},{seed},{route:?},{},{},{},{correct},{},{},{}",
+                    "{task:?},{seed},{route:?},{},{},{},{correct},{},{},{},{},{},{}",
                     if matches!(route, Route::Fixed | Route::Random) {
                         0
                     } else {
                         TRAIN
                     },
-                    if route == Route::Growth { VALID } else { 0 },
+                    if cost.validation_reads > 0 { VALID } else { 0 },
                     test.len(),
                     net.count,
                     std::mem::size_of::<Net>(),
-                    t.elapsed().as_micros()
+                    t.elapsed().as_micros(),
+                    cost.forward_terms,
+                    cost.presentations,
+                    cost.validation_reads
                 );
             }
         }
@@ -400,6 +461,19 @@ mod tests {
                 assert!(labels.iter().all(|&(x, y)| learned.predict(x) == y));
             }
         }
+    }
+
+    #[test]
+    fn fitting_cap_covers_proposal_and_validation_passes() {
+        let train = [(0, -1), (255, 1)];
+        for route in ROUTES {
+            for budget in [0, 1, 8, 9, 18, 123, 241, 4000] {
+                let (_, cost) = fit(route, &train, &train, 9, budget);
+                assert!(cost.forward_terms <= budget, "{route:?}");
+            }
+        }
+        let (_, cost) = fit(Route::Local, &train, &[], 9, 18);
+        assert_eq!((cost.forward_terms, cost.presentations), (18, 2));
     }
 
     #[test]
