@@ -174,7 +174,10 @@ pub fn prefetch(works: &[&Work]) -> std::sync::mpsc::Receiver<std::io::Result<Lo
     let (tx, rx) = std::sync::mpsc::sync_channel(8);
     std::thread::spawn(move || {
         for (id, path) in list {
-            let item = read_text_counted(&path).map(|(t, n)| (id, t, n));
+            let item = std::panic::catch_unwind(|| read_text_counted(&path))
+                .map_err(|_| std::io::Error::other(format!("corpus reader panicked for {id}")))
+                .and_then(|r| r)
+                .map(|(t, n)| (id, t, n));
             if tx.send(item).is_err() {
                 break;
             }
@@ -242,6 +245,7 @@ pub fn ready(dir: &Path) -> Result<(), String> {
 }
 
 /// The settings of a bench.
+#[derive(Debug)]
 pub struct Settings {
     /// Measure on the sealed test split instead of validation.
     pub unseal: bool,
@@ -882,6 +886,21 @@ impl ConceptRun {
     }
 }
 
+/// Measure the byte stream and require an independent decoder with the same initial state.
+fn cold_roundtrip(
+    text: &str,
+    build: impl Fn() -> std::io::Result<Mind>,
+) -> std::io::Result<(u64, Reading)> {
+    let (coded, reading) = build()?.encode(text);
+    let decoded = build()?.decode(&coded).map_err(std::io::Error::other)?;
+    if decoded != text {
+        return Err(std::io::Error::other(
+            "cold round trip changed the held-out text",
+        ));
+    }
+    Ok((coded.len() as u64, reading))
+}
+
 /// Runs a bench; returns the report.
 pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     if s.mind.is_some() && s.save.is_some() {
@@ -889,6 +908,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             "save does not go with mind (bench never saves a loaded mind)",
         ));
     }
+    let bench_started = Instant::now();
     let all = works(dir)?;
     let held = if s.unseal { "test" } else { "validation" };
     let (mut mind, train_works) = match &s.mind {
@@ -961,6 +981,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         mind.set_exchange(s.exchange, EXCHANGE_WORDS);
     }
     mind.set_skip_redundant(s.skip_redundant);
+    let setup_ms = bench_started.elapsed().as_millis();
     let mut train = Reading::default();
     let mut read_bytes = 0u64;
     let mut since_sleep = 0u64;
@@ -987,6 +1008,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         Some(line) => eprintln!("bench: {line}"),
         None => eprintln!("bench: training start"),
     }
+    let mut training_digest = blake3::Hasher::new();
     let mut learned: Vec<&Work> = Vec::new();
     let mut train_replaced = 0u64;
     for (item, w) in prefetch(&train_works).into_iter().zip(&train_works) {
@@ -994,6 +1016,9 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             break;
         }
         let (_, text, replaced) = item?;
+        training_digest.update(&(w.id.len() as u64).to_le_bytes());
+        training_digest.update(w.id.as_bytes());
+        training_digest.update(blake3::hash(text.as_bytes()).as_bytes());
         learned.push(w);
         train_replaced += replaced;
         read_bytes += text.len() as u64;
@@ -1101,6 +1126,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     eprintln!("bench: training complete in {} ms", train_ms);
     // Saved now, before the held-out works: the prequential measure below makes the mind read
     // them (0.9.11, P0: before, the mind was saved after it and kept the validation text).
+    let save_start = Instant::now();
     if let Some(dir) = &s.save {
         let mut list = String::new();
         for w in &learned {
@@ -1115,6 +1141,8 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             learned.len()
         );
     }
+
+    let save_ms = save_start.elapsed().as_millis();
 
     // The census, before any held-out work is read (the training text only).
     let census = if s.census && s.mind.is_none() {
@@ -1170,6 +1198,9 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let frozen_ms = start.elapsed().as_millis();
     eprintln!("bench: frozen-global complete in {frozen_ms} ms; prequential start");
     let start = Instant::now();
+    // Structural side information may come only from the training checkpoint.
+    let programs = mind.logos().to_vec();
+    let lexicon = mind.concepts().clone();
     let mut eval = Reading::default();
     for text in &texts {
         let r = mind.read(text);
@@ -1183,49 +1214,49 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     eprintln!("bench: prequential complete in {eval_ms} ms");
     // Cold: a new mind writes the held-out works as real bits; another new mind decodes them;
     // the plain PPM measures the same text at the same time, in its own thread.
-    let cold_bytes = (held_text.len() as u64 * 40).clamp(64 << 20, s.memory);
-    let (near, mixer, words, skip) = (s.near, s.mixer, s.words, s.skip_redundant);
+    let cold_bytes = (held_text.len() as u64)
+        .saturating_mul(40)
+        .max(64 << 20)
+        .min(s.memory);
     let levels = mind.levels();
-    let programs = mind.logos().to_vec();
-    let lexicon = mind.concepts().clone();
+    let configure = |structural: bool| -> std::io::Result<Mind> {
+        let mut m = Mind::with_memory(cold_bytes);
+        m.set_near(s.near);
+        m.set_mixer(s.mixer);
+        m.set_levels(levels);
+        set_words(&mut m, s.words);
+        m.set_skip_redundant(s.skip_redundant);
+        if structural {
+            m.set_logos(programs.clone())
+                .map_err(std::io::Error::other)?;
+            m.set_concepts(lexicon.clone());
+        }
+        Ok(m)
+    };
     eprintln!("bench: cold PPM and encode/decode start");
     let cold_start = Instant::now();
-    let (ppm_q16, coded, cold, decoded) = std::thread::scope(|sc| {
+    let (ppm_q16, (cold_len, cold), pure_len) = std::thread::scope(|sc| {
         let ppm_thread = sc.spawn(|| crate::ppm::Ppm::new().read(&held_text));
-        let mut cold_mind = Mind::with_memory(cold_bytes);
-        cold_mind.set_near(near);
-        cold_mind.set_mixer(mixer);
-        cold_mind.set_levels(levels);
-        let _ = cold_mind.set_logos(programs.clone());
-        set_words(&mut cold_mind, words);
-        if concepts.is_some() {
-            cold_mind.set_concepts(lexicon.clone());
-        }
-        cold_mind.set_skip_redundant(skip);
-        let (coded, cold) = cold_mind.encode(&held_text);
-        drop(cold_mind);
-        let mut decoder = Mind::with_memory(cold_bytes);
-        decoder.set_near(near);
-        decoder.set_mixer(mixer);
-        decoder.set_levels(levels);
-        let _ = decoder.set_logos(programs.clone());
-        set_words(&mut decoder, words);
-        if concepts.is_some() {
-            decoder.set_concepts(lexicon.clone());
-        }
-        decoder.set_skip_redundant(skip);
-        let decoded = decoder
-            .decode(&coded)
-            .map(|t| t == held_text)
-            .unwrap_or(false);
-        let ppm_q16 = ppm_thread.join().unwrap_or(0);
-        (ppm_q16, coded, cold, decoded)
-    });
+        let pure = cold_roundtrip(&held_text, || configure(false));
+        // Join even on a failed round trip so worker panics become operation errors.
+        let ppm = ppm_thread
+            .join()
+            .map_err(|_| std::io::Error::other("plain PPM worker panicked"))?;
+        let (pure_len, pure_reading) = pure?;
+        let structural = if programs.is_empty() && lexicon.is_empty() {
+            (pure_len, pure_reading)
+        } else {
+            cold_roundtrip(&held_text, || configure(true))?
+        };
+        Ok::<_, std::io::Error>((ppm, structural, pure_len))
+    })?;
     eprintln!(
         "bench: cold PPM and encode/decode complete in {} ms",
         cold_start.elapsed().as_millis()
     );
-    let cold_real = milli(u128::from(coded.len() as u64) * 8000, eval.chars);
+    let cold_ms = cold_start.elapsed().as_millis();
+    let pure_real = milli(u128::from(pure_len) * 8000, eval.chars);
+    let cold_real = milli(u128::from(cold_len) * 8000, eval.chars);
     let ppm = milli((u128::from(ppm_q16) * 1000) >> 16, eval.chars);
     eprintln!("bench: gzip start");
     let mut gz = GzEncoder::new(Vec::new(), Compression::best());
@@ -1242,6 +1273,13 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         env!("CARGO_PKG_VERSION"),
         dir.display()
     );
+    let training_hash = if s.mind.is_some() {
+        "unavailable (checkpoint)".to_owned()
+    } else {
+        training_digest.finalize().to_hex().to_string()
+    };
+    let _ = writeln!(out, "provenance  training BLAKE3 {training_hash} · held BLAKE3 {} · training {read_bytes} UTF-8 bytes · held {} UTF-8 bytes", print.finalize().to_hex(), held_text.len());
+    let _ = writeln!(out, "settings    {s:?}");
     match &from_mind {
         Some(line) => {
             let _ = writeln!(out, "{line}");
@@ -1455,11 +1493,16 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         "monade cold",
         fmt_milli(cold_real),
         &format!(
-            "  (a new mind, held-out text only: real bytes, decoded {}; measured {})",
-            if decoded { "identical" } else { "DIFFERENT" },
+            "  (legacy structural row: real bytes, decoded identical; measured {})",
             fmt_milli(cold.milli_bpc())
         ),
     );
+    row(
+        "cold-pure",
+        fmt_milli(pure_real),
+        "  (fresh encoder and decoder; zero training-derived structures)",
+    );
+    row("cold-structural", fmt_milli(cold_real), "  (training lexicon and programs available to both endpoints; excludes their transmission cost)");
     row(
         "plain PPM",
         fmt_milli(ppm),
@@ -1528,12 +1571,12 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     }
     let verdict = if eval.chars == 0 {
         "no held-out works"
-    } else if !decoded {
-        "ERROR: the coded text did not decode"
-    } else if cold_real < gzip {
-        "monade cold beats gzip"
+    } else if pure_len < gz_len {
+        "cold-pure beats gzip"
+    } else if pure_len == gz_len {
+        "cold-pure and gzip have equal size"
     } else {
-        "gzip beats monade cold"
+        "gzip beats cold-pure"
     };
     row("verdict", verdict.into(), "");
     let _ = writeln!(
@@ -1541,6 +1584,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         "\nmind: {} units · {} contexts · {} links · {} scars",
         st.units, st.contexts, st.links, st.scars
     );
+    let _ = writeln!(out, "timing (ms) setup {setup_ms} · training {train_ms} · save {save_ms} · frozen {frozen_ms} · prequential {eval_ms} · cold and PPM {cold_ms} · end-to-end {total_ms}", total_ms = bench_started.elapsed().as_millis());
     Ok(out)
 }
 
@@ -1811,6 +1855,8 @@ mod tests {
             "monade frozen-global ",
             "monade prequential ",
             "monade cold ",
+            "cold-pure ",
+            "cold-structural ",
             "PPMd conditional ",
             "xz conditional ",
             "boundaries  frozen-global: every held-out work starts from the trained mind",
