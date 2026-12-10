@@ -63,16 +63,27 @@ pub trait Learnable: Sync {
     fn apply(&mut self, accepted: Vec<(Self::Candidate, i64)>);
 }
 
-/// The integer square root.
-fn isqrt(x: u64) -> u64 {
-    if x < 2 {
-        return x;
+/// A held-out gain needs at least two complete blocks to estimate dispersion.
+/// Reject unrepresentable scores rather than understating the uncertainty.
+fn validated_gain(validation: &[i64], penalty: i128) -> Option<i64> {
+    let blocks = validation.chunks_exact(BLOCK);
+    let k = blocks.len() as i128;
+    if k < 2 {
+        return None;
     }
-    let mut r = (x as u128).isqrt() as u64;
-    while r * r > x {
-        r -= 1;
+    let totals = blocks.map(|block| block.iter().map(|&g| i128::from(g)).sum::<i128>());
+    let sum = totals.clone().sum::<i128>();
+    let gain = i64::try_from(sum - penalty).ok()?;
+    if gain <= 0 {
+        return None;
     }
-    r
+    let mean = sum / k;
+    let squared = totals.clone().try_fold(0u128, |acc, total| {
+        acc.checked_add((total - mean).unsigned_abs().checked_pow(2)?)
+    })?;
+    let variance = squared / (k - 1) as u128;
+    let bound = 1645 * variance.checked_mul(k as u128)?.isqrt() / 1000;
+    (gain as u128 > bound).then_some(gain)
 }
 
 /// The cycle: propose, score on the first half, confirm on the second, apply. Returns the
@@ -85,58 +96,83 @@ pub fn learn<L: Learnable>(l: &mut L) -> usize {
         return 0;
     }
     let me: &L = l;
-    let score = |c: &L::Candidate| {
-        let gains = me.gains(c);
-        let half = gains.len() / 2;
-        let cost = (me.cost_bits(c) << 16) as i64;
-        (gains[..half].iter().sum::<i64>() - cost, gains)
+    let price = i128::from(crate::mix::log2_q16(tried as u64));
+    let score = |(ci, c): (usize, L::Candidate)| {
+        let gains = me.gains(&c);
+        let (training, validation) = gains.split_at(gains.len() / 2);
+        let cost = i128::from(me.cost_bits(&c)) << 16;
+        let train_gain = training.iter().map(|&g| i128::from(g)).sum::<i128>() - cost;
+        let confirmed = validated_gain(validation, cost + price);
+        (train_gain, ci, c, confirmed)
     };
-    let chunk = all.len().div_ceil(8).max(1);
-    let parts: Vec<Vec<(i64, Vec<i64>)>> = std::thread::scope(|sc| {
-        let handles: Vec<_> = all
-            .chunks(chunk)
-            .map(|c| sc.spawn(move || c.iter().map(score).collect::<Vec<_>>()))
-            .collect();
-        handles
-            .into_iter()
-            .map(|h| h.join().unwrap_or_default())
-            .collect()
+    let chunk = tried.div_ceil(8);
+    let mut candidates = all.into_iter().enumerate();
+    let mut scored = std::thread::scope(|sc| {
+        let mut handles = Vec::new();
+        while candidates.len() > 0 {
+            let batch: Vec<_> = candidates.by_ref().take(chunk).collect();
+            handles.push(sc.spawn(move || batch.into_iter().map(score).collect::<Vec<_>>()));
+        }
+        let mut scores = Vec::with_capacity(tried);
+        for worker in handles {
+            match worker.join() {
+                Ok(batch) => scores.extend(batch),
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+        scores
     });
-    let mut scored: Vec<(i64, usize, L::Candidate, Vec<i64>)> = parts
-        .into_iter()
-        .flatten()
-        .zip(all)
-        .enumerate()
-        .map(|(ci, ((a, gains), c))| (a, ci, c, gains))
-        .collect();
     scored.sort_by_key(|s| (core::cmp::Reverse(s.0), s.1));
-    scored.truncate(SHORTLIST);
-    let price = crate::mix::log2_q16(tried as u64) as i64;
-    let mut confirmed: Vec<(i64, usize, L::Candidate)> = Vec::new();
-    for (_, ci, c, gains) in scored {
-        let b = &gains[gains.len() / 2..];
-        let blocks: Vec<i64> = b.chunks_exact(BLOCK).map(|c| c.iter().sum()).collect();
-        if blocks.is_empty() {
-            continue;
-        }
-        let k = blocks.len() as i64;
-        let sum: i64 = blocks.iter().sum();
-        let mean = sum / k;
-        let var = blocks
-            .iter()
-            .map(|&x| ((x - mean) as i128).pow(2))
-            .sum::<i128>()
-            / (k - 1).max(1) as i128;
-        // 1.645 · sd · sqrt(k), in integers.
-        let bound = 1645
-            * isqrt((var.min(i128::from(u64::MAX)) as u64).saturating_mul(k as u64)) as i64
-            / 1000;
-        let gain = sum - ((me.cost_bits(&c) << 16) as i64) - price;
-        if gain - bound > 0 {
-            confirmed.push((gain, ci, c));
-        }
-    }
+    let mut confirmed: Vec<_> = scored
+        .into_iter()
+        .take(SHORTLIST)
+        .filter_map(|(_, ci, c, gain)| gain.map(|g| (g, ci, c)))
+        .collect();
     confirmed.sort_by_key(|c| (core::cmp::Reverse(c.0), c.1));
     l.apply(confirmed.into_iter().map(|(g, _, c)| (c, g)).collect());
     tried
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_one_block_and_high_variance_gains() {
+        let gains = vec![1; 2 * BLOCK];
+        assert_eq!(validated_gain(&gains[..BLOCK], 0), None);
+        assert_eq!(validated_gain(&gains, 1), Some((2 * BLOCK - 1) as i64));
+
+        // Saturating the variance to a machine word would incorrectly accept.
+        let mut uneven = vec![0; 2 * BLOCK];
+        uneven[0] = 1 << 48;
+        assert_eq!(validated_gain(&uneven, 0), None);
+        uneven[BLOCK] = i64::MAX;
+        assert_eq!(validated_gain(&uneven, 0), None);
+    }
+
+    #[test]
+    fn failed_worker_cannot_apply_partial_scores() {
+        struct Fail(bool);
+        impl Learnable for Fail {
+            type Candidate = usize;
+            fn propose(&self) -> Vec<usize> {
+                (0..16).collect()
+            }
+            fn cost_bits(&self, _: &usize) -> u64 {
+                0
+            }
+            fn gains(&self, c: &usize) -> Vec<i64> {
+                assert_ne!(*c, 5, "injected worker failure");
+                vec![1 << 16; 2 * BLOCK]
+            }
+            fn apply(&mut self, _: Vec<(usize, i64)>) {
+                self.0 = true;
+            }
+        }
+        let mut learner = Fail(false);
+        assert!(
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| learn(&mut learner))).is_err()
+        );
+        assert!(!learner.0);
+    }
 }
