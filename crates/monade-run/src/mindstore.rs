@@ -42,6 +42,7 @@ pub const CURRENT: &str = "current.txt";
 const GEN: &str = "gen-";
 /// The suffix of a file or folder still being written.
 const TMP: &str = ".tmp";
+const STORE_LOCK: &str = ".writer.lock";
 
 /// Errors of the mind on disk.
 #[derive(Debug)]
@@ -385,17 +386,24 @@ fn learned_of(dir: &Path, entries: &[Entry]) -> Result<Vec<u8>, MindStoreError> 
                 .map_err(|err| MindStoreError::Lost(format!("arena {LEARNED}: {err}")))?;
             Ok(out)
         }
-        None => Ok(fs::read(dir.join("learned.txt")).unwrap_or_default()),
+        None => {
+            let path = dir.join("learned.txt");
+            match fs::read(&path) {
+                Ok(list) => Ok(list),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+                Err(e) => Err(MindStoreError::Io(path, e)),
+            }
+        }
     }
 }
 
 /// Loads the mind in `dir`; a new mind only if nothing was ever saved there. A lost or corrupt
 /// checkpoint is an error ([`MindStoreError::Lost`]), never a new mind.
 pub fn load(dir: &Path) -> Result<Mind, MindStoreError> {
-    match locate(dir)? {
+    read_snapshot(dir, || match locate(dir)? {
         None => Ok(Mind::new()),
         Some(g) => load_gen(&g).map_err(|e| corrupt(dir, &g, e)),
-    }
+    })
 }
 
 /// The folder of the generation in use: `dir/<name in current.txt>`, or `dir` itself for a mind
@@ -451,19 +459,57 @@ fn complete(g: &Path) -> Result<Vec<Entry>, MindStoreError> {
 /// The list of works the mind in `dir` has read, saved with it (empty if none).
 /// A `learned.txt` of 0.8.2 is read too.
 pub fn load_learned(dir: &Path) -> Result<Vec<u8>, MindStoreError> {
+    read_snapshot(dir, || learned_current(dir))
+}
+
+fn learned_current(dir: &Path) -> Result<Vec<u8>, MindStoreError> {
     match locate(dir)? {
-        None => Ok(fs::read(dir.join("learned.txt")).unwrap_or_default()),
+        None => {
+            let path = dir.join("learned.txt");
+            match fs::read(&path) {
+                Ok(list) => Ok(list),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+                Err(e) => Err(MindStoreError::Io(path, e)),
+            }
+        }
         Some(g) => complete(&g)
             .and_then(|entries| learned_of(&g, &entries))
             .map_err(|e| corrupt(dir, &g, e)),
     }
 }
 
+/// Keep a generation alive while its arenas are being streamed. Old stores remain
+/// readable without creating files. If their first writer starts during that read,
+/// repeat under its shared lock to cover legacy cleanup.
+fn read_snapshot<T>(
+    dir: &Path,
+    read: impl Fn() -> Result<T, MindStoreError>,
+) -> Result<T, MindStoreError> {
+    let path = dir.join(STORE_LOCK);
+    let open = || match File::open(&path) {
+        Ok(file) => Ok(Some(file)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(MindStoreError::Io(path.clone(), e)),
+    };
+    let guard = match open()? {
+        Some(file) => file,
+        None => {
+            let snapshot = read();
+            match open()? {
+                None => return snapshot,
+                Some(file) => file,
+            }
+        }
+    };
+    guard.lock_shared().map_err(io_err(&path))?;
+    read()
+}
+
 /// Keep the lock file at a stable path across generations. Closing the descriptor
 /// releases the operating-system lock even if a writer terminates early.
 fn writer_lock(dir: &Path) -> Result<File, MindStoreError> {
     fs::create_dir_all(dir).map_err(io_err(dir))?;
-    let path = dir.join(".writer.lock");
+    let path = dir.join(STORE_LOCK);
     let file = File::options()
         .create(true)
         .truncate(false)
@@ -485,7 +531,7 @@ fn sync_directory(dir: &Path) -> Result<(), MindStoreError> {
 /// Saves the mind in `dir`, keeping the list of works it has read.
 pub fn save(dir: &Path, mind: &Mind) -> Result<(), MindStoreError> {
     let _guard = writer_lock(dir)?;
-    let learned = load_learned(dir)?;
+    let learned = learned_current(dir)?;
     save_locked(dir, mind, &learned)
 }
 
@@ -736,6 +782,52 @@ mod tests {
                 _ => panic!("unexpected learned list"),
             }
         }
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn snapshot_reader_holds_shared_lock_until_finished() {
+        let d = folder("reader-lock");
+        drop(writer_lock(&d).unwrap());
+        read_snapshot(&d, || {
+            let other = File::options()
+                .read(true)
+                .write(true)
+                .open(d.join(STORE_LOCK))
+                .unwrap();
+            assert!(matches!(
+                other.try_lock(),
+                Err(std::fs::TryLockError::WouldBlock)
+            ));
+            Ok(())
+        })
+        .unwrap();
+        drop(writer_lock(&d).unwrap());
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn legacy_reader_retries_if_first_writer_appears() {
+        let d = folder("reader-migrate");
+        let attempts = std::cell::Cell::new(0);
+        let value = read_snapshot(&d, || {
+            attempts.set(attempts.get() + 1);
+            if attempts.get() == 1 {
+                drop(writer_lock(&d)?);
+                return Err(MindStoreError::Invalid("retired generation".into()));
+            }
+            Ok(17)
+        })
+        .unwrap();
+        assert_eq!((value, attempts.get()), (17, 2));
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn unreadable_legacy_work_list_is_an_error() {
+        let d = folder("legacy-work-list");
+        fs::create_dir_all(d.join("learned.txt")).unwrap();
+        assert!(learned_of(&d, &[]).is_err());
         fs::remove_dir_all(d).unwrap();
     }
 
