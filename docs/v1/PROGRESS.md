@@ -7,3 +7,7 @@
 
 ## Documentation checkpoint — 2026-12-10
 Owner-approved O1–O10 and N1–N8 recorded; communication/information exchange included as seventh instinct. Original Ludus v2 restored, architecture addendum and Lean/perception/relational/scaling specifications present. No Rust changes or tests by documentation author. Previous Codex session status remains unknown here; the earlier WP status is historical, not a verified current assessment. Resume by inspecting actual branch/worktree and previous session evidence, integrating these docs, running missing baseline checks, and continuing first unmet dependency. Update this log with actual commits and test results.
+
+## Recovered baseline on develop (94be005)
+
+The difference from 58c6ee6 through 94be005 is documentation only. The previous build and check of the locked workspace succeeded. The recovered debug test log records 193 core tests, 45 CLI tests, one xtask test and 203 doctests passed. No implementation had been committed before interruption. The diagnostic release benchmark on the previous engine reported 3.240 frozen, 2.225 prequential, 3.441 cold and 3.682 plain PPM bits/character on fingerprint e13427fdba42e79e. Cold decoding reproduced the input. This 203-work repository-text fixture and 64 MiB training table support regression comparisons; they do not establish independent corpus performance. No release or cognitive learning milestone follows from these numbers.
