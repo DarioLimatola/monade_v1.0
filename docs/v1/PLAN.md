@@ -23,3 +23,6 @@ Genesis: discover, generalize, persist, select, compose, transfer functions; sep
 
 ## December 10 cognitive extensions and reconciliation
 Read COGNITIVE_ARCHITECTURE_ADDENDUM.md for WP mapping, required direction, proposed dependencies and open design decisions. Restore Ludus/Studium/Somnium/Reflectio in WP5/7 design; WP3/6 include world contexts, events and time; WP3/7 include sparse internal 3D and procedural worlds; WP8 includes bidirectional grounding and visual-language integration; WP1/9 include structured experience generator with hidden oracle, Scaling, Perception and Logos Dialogue; WP4/7/9 include optional independent Lean verification. These mappings are not permission to silently enlarge release scope or change ABI. Resolve open architecture questions with owner; retain current WP0–WP2 gates and experimental controls. Audio later. No Tesseract dependency. Historical original is LUDUS_SPEC_V2_ORIGINAL.txt.
+
+## Approved council direction
+COUNCIL_RESOLUTIONS.md records O1–O10 approval, including communication and information exchange as cognitive instinct in WP5/7/8. Integrate Academia, four cognitive modes, hybrid 3D/time, grounded language and optional Lean via WP dependencies and checkpoints A–H. Preserve experimental gates; neural algorithm remains to be selected. No automatic ABI migration.
