@@ -7,3 +7,6 @@ Acceptance: learned selector beats deterministic/random controls on unseen tasks
 
 ## Approved functional responsibilities
 O4 approves predictive, associative and cognitive learning responsibilities, structural plasticity and recursive Logos interaction; not necessarily separate physical networks. O6 includes communication and information exchange alongside curiosity, coherence, economy, generalization, verification and competence. Model asking, answering, explaining, correction and authorized sharing as bounded actions; reward useful verified information, not word count or agreement. Exact learning law remains open. See COUNCIL_RESOLUTIONS.md.
+
+## Neural council authorization
+Implement the approved experimental directions N1–N8 in NEURAL_LEARNING_COUNCIL.md within WP5 and related WP3/4/6/7/8/9 interfaces. RRL is the integration hypothesis, not a required winner. Compare deterministic, local integer, eligibility, counterfactual, structural growth and fixed-point surrogate-backprop controls; promote only validated mechanisms. Three learning timescales, seven instinct components, predictive/associative/cognitive responsibilities, and recursive Logos interaction are approved directions. Exact numerical formats and learning rules remain experimental.
