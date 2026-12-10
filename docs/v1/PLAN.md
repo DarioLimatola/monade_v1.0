@@ -35,3 +35,6 @@ See XOR_DIFFERENTIAL_GEOMETRY.md, owner-approved X1–X8. Begin ADG-0 measuremen
 
 ## Critica approved cross-cutting work
 See CRITICA.md B1–B9. Add confounding and calibration controls WP1/9, diverse ADG retrieval WP3/6, adaptive neural bias and monitoring WP5, competing evidence and falsification WP6/7, truth-oriented communication WP8. No new mandatory cognitive mode; preserve independent judge and resource gates.
+
+## Approved recursive neural contracts
+P1–P12 in RECURSIVE_NEURAL_CONTRACTS.md refine WP5 and interfaces WP3/4/6/7/9. After baseline reconciliation, audit existing Atom/Tensor8 and Score, add exhaustive oracle and versioned sidecar, compare logic/threshold/hybrid single-unit learners, then typed composition, recurrence, credit assignment, operator/edge proposals and functional abstraction. Integrate ADG and Critica without ABI changes. Gate each step by actual tests, matched budgets, deterministic resume and independent validation. No need to wait for all neural research before shipping independent verified internal checkpoints.
