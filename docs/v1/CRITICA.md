@@ -1,0 +1,13 @@
+# Critica — bias and cognitive self-correction
+Owner approved B1–B9 on 2026-12-10. These are architectural and experimental directions, not validated efficacy or a fixed ABI.
+B1 Adaptive signed integer neural bias/threshold, bounded updates, saturation and dead-unit monitoring. Existing mixer bias remains intact; do not conflate score/confidence with signed synaptic weight.
+B2 Explicit inductive assumptions (1:8, binary algebra, geometry, MDL, Logos, instincts); compare alternatives and document domain limits.
+B3 Local, exploratory and counterevidence retrieval under budget; compare exact oracle and learned contextual ADG metrics. Avoid self-reinforcing neighborhoods.
+B4 Epistemic memory preserves competing claims, scope, supporting/refuting evidence, independent source identity, uncertainty and provenance. Frequency is not truth; repeated copies not independent evidence. No automatic deletion of inconvenient exceptions.
+B5 Ludus seeks counterexamples, interventions and falsification, with matched controls and world isolation. Simulated evidence is not independent empirical observation.
+B6 Reflectio monitors calibration, coverage, diversity, contradiction, source dependence, recency, rigidity, saturation, discrimination and unjustified group disparities; independent constitutional judge remains outside learned policy.
+B7 Academia creates balanced/factorial and deliberately confounded training conditions, held-out structural combinations, counterfactual nuisance variations, role swaps and independent hidden tests. Do not feed sealed outcomes to learner. Include real-data provenance and distribution shifts.
+B8 Communicatio rewards useful verified information, appropriate questions/abstention, corrections and evidence-based disagreement; not verbosity or agreement. Author empirical assertions are distinct from author-only constitutional authority.
+B9 Critica is a cross-cutting protocol, not a mandatory fifth mode: Studium diverse evidence, Ludus falsification, Somnium bounded revision/retention, Reflectio monitoring, independent judge/QA. Lean validates implications under assumptions, not empirical truth or fairness automatically.
+## Acceptance
+Compare bias-aware and baseline variants at matched compute, data and memory. Report subgroup/worst-case errors where relevant, calibration (Brier or reliability bins), counterexample recovery, source duplication robustness, retrieval recall, saturation, retention, communication accuracy and abstention. Report tradeoffs and null results. Protect exact facts, seed, codec and constitutional rollback. WP1/3/5/6/7/8/9; no automatic ABI changes.
