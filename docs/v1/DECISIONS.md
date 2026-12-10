@@ -18,3 +18,6 @@ All ten council directions approved with communication and information exchange 
 
 ## Owner approval — neural council N1–N8 (2026-12-10)
 Approved as experimental implementation directions: discrete neurons with integer adaptive state; temporal eligibility traces; counterfactual learning in Ludus; functional neurogenesis; predictive/contrastive relation learning; seven-component instinct rewards; three learning timescales; RRL with controlled A–F alternatives. See NEURAL_LEARNING_COUNCIL.md. These N decisions are separate from neural test labels and historical D/O decisions. No claim of efficacy or fixed learning law.
+
+## Owner approval — XOR/ADG council X1–X8 (2026-12-10)
+Approved experimental directions: XOR algebra, adaptive differential storage, 24-bit navigation/octal indexing, learned dimensional attention, immutable shared bases, semantic geometry reorganization, Logos transformations/analogies, ADG with controlled benchmarks and Lean. See XOR_DIFFERENTIAL_GEOMETRY.md. No fixed ABI or claimed optimization; preserve constitutional constraints and exact identity. Experiment IDs ADG-0–7 distinct from decision X1–8.
