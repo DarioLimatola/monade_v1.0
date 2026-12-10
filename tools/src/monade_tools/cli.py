@@ -33,7 +33,7 @@ from pathlib import Path
 
 import time
 
-from . import __version__, cards, corpus, crawl, dump, pmc, store
+from . import __version__, cards, corpus, crawl, dump, pmc, split_audit, store
 
 
 def data_dir() -> Path:
@@ -400,6 +400,8 @@ def main(argv: list[str] | None = None) -> int:
     cb = co.add_parser("build", help="every work of a dump, cleaned and deduplicated")
     cb.add_argument("--lang", choices=[*dump.LANGS, "all"], required=True)
     cb.add_argument("--project", choices=dump.PROJECTS, default="wikisource")
+    audit = co.add_parser("audit", help="check training/validation copies using the Rust bench split")
+    audit.add_argument("directory", type=Path)
     co.add_parser("status", help="what the corpus holds")
     pm = sub.add_parser("pmc", help="PMC Open Access articles").add_subparsers(dest="action", required=True)
     pg = pm.add_parser("get", help="articles with a licence that allows commercial use")
@@ -408,6 +410,10 @@ def main(argv: list[str] | None = None) -> int:
     if a.command == "doctor":
         return doctor()
     if a.command == "corpus":
+        if a.action == "audit":
+            report = split_audit.audit(a.directory)
+            print(json.dumps(report, indent=2, sort_keys=True))
+            return int(bool(report["exact"] or report["near"] or not report["has_both_splits"]))
         return corpus_build(a) if a.action == "build" else corpus_status()
     if a.command == "pmc":
         return pmc_get(a)
