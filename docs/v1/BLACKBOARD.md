@@ -37,3 +37,6 @@ The clean local develop branch was fast-forwarded from 58c6ee6 to the owner's 94
 | SM-01 | Independent semantic specialist | ASSIGNED | isolated examples/relational experiment | exact ordered relation truth under conflicting evidence, context and time |
 
 The historical Ludus D register and the later review D register use overlapping numbers. O1 takes the historical 3+2 Logos interpretation forward. O6 adds communication as the seventh instinct. N1–N8 authorize experiments and are distinct from the neural test IDs. Constitution, codec, and saved word layouts remain the baseline for compatibility.
+
+## Extended council handoff
+X1–X8 ADG, B1–B9 Critica and P1–P12 recursive neural contracts approved. See XOR_DIFFERENTIAL_GEOMETRY.md, CRITICA.md, RECURSIVE_NEURAL_CONTRACTS.md and RESUME_HANDOFF.md. Coordinator reconciles actual prior work and resumes earliest unmet dependency; do not mark tasks VERIFIED from documentation. Register ADG-0 measurement and neural oracle/sidecar work only after checking existing task IDs and scopes. Maintain nine specialist roles and checkpoint after each accepted slice.

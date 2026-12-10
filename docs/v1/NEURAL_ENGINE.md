@@ -10,3 +10,6 @@ O4 approves predictive, associative and cognitive learning responsibilities, str
 
 ## Neural council authorization
 Implement the approved experimental directions N1–N8 in NEURAL_LEARNING_COUNCIL.md within WP5 and related WP3/4/6/7/8/9 interfaces. RRL is the integration hypothesis, not a required winner. Compare deterministic, local integer, eligibility, counterfactual, structural growth and fixed-point surrogate-backprop controls; promote only validated mechanisms. Three learning timescales, seven instinct components, predictive/associative/cognitive responsibilities, and recursive Logos interaction are approved directions. Exact numerical formats and learning rules remain experimental.
+
+## Recursive contracts
+P1–P12 approved; see RECURSIVE_NEURAL_CONTRACTS.md. Build from existing Atom/Tensor8 and Score semantics, preserving mixer and codec. Optional adaptive sidecar, discrete gate and connection proposals, typed sparse compositions and explicit recurrence; compare logic-only, threshold and hybrid at matched budgets. Do not equate signed weights with lifecycle scores or discard required latent state. Implement small verified slices in sequence, then integrate ADG and Critica.

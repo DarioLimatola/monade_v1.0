@@ -18,3 +18,12 @@ All ten council directions approved with communication and information exchange 
 
 ## Owner approval — neural council N1–N8 (2026-12-10)
 Approved as experimental implementation directions: discrete neurons with integer adaptive state; temporal eligibility traces; counterfactual learning in Ludus; functional neurogenesis; predictive/contrastive relation learning; seven-component instinct rewards; three learning timescales; RRL with controlled A–F alternatives. See NEURAL_LEARNING_COUNCIL.md. These N decisions are separate from neural test labels and historical D/O decisions. No claim of efficacy or fixed learning law.
+
+## Owner approval — XOR/ADG council X1–X8 (2026-12-10)
+Approved experimental directions: XOR algebra, adaptive differential storage, 24-bit navigation/octal indexing, learned dimensional attention, immutable shared bases, semantic geometry reorganization, Logos transformations/analogies, ADG with controlled benchmarks and Lean. See XOR_DIFFERENTIAL_GEOMETRY.md. No fixed ABI or claimed optimization; preserve constitutional constraints and exact identity. Experiment IDs ADG-0–7 distinct from decision X1–8.
+
+## Owner approval — bias council B1–B9 (2026-12-10)
+Approved Critica directions: adaptive integer neural bias; explicit inductive assumptions; local/exploratory/contrary search; competing epistemic claims; Ludus falsification; Reflectio monitoring; Academia counterfactual controls; truth-oriented communication; independent cross-cutting verification. See CRITICA.md. Exact algorithms and thresholds remain experimental.
+
+## Owner approval — recursive neural contracts P1–P12 (2026-12-10)
+All twelve contracts in RECURSIVE_NEURAL_CONTRACTS.md approved: preserve atom and optional adaptive sidecar; distinguish score/weight/confidence/bias; logic/threshold/hybrid controls; discrete operator learning; sparse typed 1:8 composition; explicit recurrent time; alternative learning laws; connectivity; functional neurogenesis; RRL/ADG/Logos/Critica integration; typed shared working memory; versioned exact neural persistence. Numerical formats, hyperparameters, physical layout and winning algorithm remain experimental. No new historical D numbering.

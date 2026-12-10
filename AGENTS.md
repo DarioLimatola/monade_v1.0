@@ -17,3 +17,12 @@ Read docs/v1/COUNCIL_RESOLUTIONS.md. O1–O10 directions approved with communica
 
 ## Neural council and resumption mandate
 Read docs/v1/NEURAL_LEARNING_COUNCIL.md and NEURAL_ENGINE.md. Owner approved N1–N8 as experimental directions, not a fixed mathematical learning law. Implement and measure alternatives A–F and integrate validated mechanisms as RRL; preserve existing predictive mixer, constitutional sleep/rollback gates, hidden tests and all codec/persistence guarantees. On resumption, inspect git status, branches, commits and any session patches; safely integrate latest develop documentation without discarding local work, update BLACKBOARD and PROGRESS from actual evidence, resume earliest unmet dependency. Do not reset or force-push. Do not ask for routine implementation confirmations; escalate only unresolved constitutional/ABI or destructive decisions and continue independent work. No main merge or release without owner approval.
+
+## ADG council mandate
+Read docs/v1/XOR_DIFFERENTIAL_GEOMETRY.md. Owner approved X1–X8 as experimental directions. Measure actual delta distributions before selecting encodings. Preserve distinct geometries, stable identities, bounded versioned bases, constitutional rollback, exact evidence and codec causality; no automatic ABI migration. Coordinate ADG tasks through BLACKBOARD and record measured gains, regressions and null results.
+
+## Critica mandate
+Read docs/v1/CRITICA.md. Owner approved B1–B9. Include counterevidence, source independence, calibration, confounding and communication-complicity controls in relevant experiments. Distinguish mathematical bias from cognitive distortion; never treat frequency, agreement or simulated evidence as independent truth. Preserve constitutional judge.
+
+## Recursive neural contracts and resume
+Read docs/v1/RECURSIVE_NEURAL_CONTRACTS.md, owner-approved P1–P12. Preserve historical Atom/Tensor8/Score, optional adaptive state and current codec/mixer; avoid arbitrary topology or weight-format commitments. O1–O10, N1–N8, X1–X8, B1–B9, P1–P12 are approved directions, not proof of efficacy. Reconcile all current session work before changes; use incremental verified vertical slices and save a resumable checkpoint at each task, not only at session end. See docs/v1/RESUME_HANDOFF.md for current handoff.
