@@ -40,3 +40,20 @@ The historical Ludus D register and the later review D register use overlapping 
 
 ## Extended council handoff
 X1–X8 ADG, B1–B9 Critica and P1–P12 recursive neural contracts approved. See XOR_DIFFERENTIAL_GEOMETRY.md, CRITICA.md, RECURSIVE_NEURAL_CONTRACTS.md and RESUME_HANDOFF.md. Coordinator reconciles actual prior work and resumes earliest unmet dependency; do not mark tasks VERIFIED from documentation. Register ADG-0 measurement and neural oracle/sidecar work only after checking existing task IDs and scopes. Maintain nine specialist roles and checkpoint after each accepted slice.
+
+## Recovery board at 937578b (owner handoff 0566375)
+
+SCI-01 and PERF-01 have local implementation commits 8c9653b and 90e955d. Regression evidence, separate from scientific acceptance, is being reconciled. The current bounded assignments depend on the recovered baseline.
+
+| ID | Owner | Exclusive write scope | Current gate |
+|---|---|---|---|
+| A-STORE | Rust specialist | mindstore.rs, table.rs | resolve failed concurrent publication test, check malformed data and lengths |
+| A-RANK | QA specialist | learnable.rs, mind.rs | recover pending changes, test error paths, prediction/codec parity |
+| A-DELTA | Performance and geometry | tools ADG diagnostic only | measure real checkpoint data, exact reconstruction, explicitly identify inference limits |
+| D-ORACLE | Neural specialist | examples/rrl.rs and atom oracle tests | reconcile existing experiment, exhaustive P1 gate checks, preserve mixer |
+| B-EVID | Semantic specialist | examples/relational* | retain recovered prototype, source-duplication and contradictory evidence tests |
+| C-PROOF | Formal specialist | formal/ | verify recovered Lean project, report axioms/negative controls and Rust refinement gap |
+| A-CLI | Architect/coordinator | main.rs and specchio.rs | verify numeric conversions and job failure propagation |
+| A-AUDIT | Independent skeptic, after a slot frees | review only | challenge measurements and partial-completion claims |
+
+Each owner reports test command, outcome, scope and next dependency. Coordinator updates this board and PROGRESS. The ABI and final release are outside these assignments.
