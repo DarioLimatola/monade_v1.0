@@ -1415,13 +1415,7 @@ impl Mind {
                     r.cost_q16 += self.spelling.spell_frozen(unit);
                     r.novel += 1;
                 }
-                history.push(id.unwrap_or(u32::MAX));
-                if history.len() > MAX_ORDER {
-                    history.remove(0);
-                }
-                if self.words {
-                    self.push_window(&mut window, id, unit);
-                }
+                self.advance_context(&mut history, &mut window, id, unit);
                 continue;
             }
             ex.clear();
@@ -1455,10 +1449,7 @@ impl Mind {
                     }
                 }
             }
-            history.push(id.unwrap_or(u32::MAX));
-            if history.len() > MAX_ORDER {
-                history.remove(0);
-            }
+            self.advance_context(&mut history, &mut window, id, unit);
         }
         r
     }
@@ -1512,13 +1503,7 @@ impl Mind {
                 r.cost_q16 += self.spelling.spell_frozen(unit);
                 r.novel += 1;
             }
-            history.push(id.unwrap_or(u32::MAX));
-            if history.len() > MAX_ORDER {
-                history.remove(0);
-            }
-            if self.words {
-                self.push_window(&mut window, id, unit);
-            }
+            self.advance_context(&mut history, &mut window, id, unit);
         }
         r
     }
@@ -1813,33 +1798,36 @@ impl Mind {
             self.units.len() as u64,
         )
     }
-    /// The history of a prompt (units unknown to the mind break nothing: their contexts are empty).
-    fn history_of(&self, prompt: &str) -> Vec<u32> {
-        let us = units(prompt);
-        us.iter()
-            .rev()
-            .take(MAX_ORDER)
-            .rev()
-            .map(|u| self.units.get(u).unwrap_or(u32::MAX))
-            .collect()
-    }
-
-    /// Up to 8 candidates for the unit after `prompt`, most probable first (does not learn).
-    pub fn predict(&self, prompt: &str) -> Vec<Candidate> {
-        self.candidates(&self.history_of(prompt), &self.dictionary_top())
-    }
-
-    /// The 8 most frequent units.
-    fn dictionary_top(&self) -> Vec<u32> {
-        let mut top: Vec<(u32, u32)> = Vec::with_capacity(SLOTS + 1);
-        for (i, &c) in self.counts.iter().enumerate() {
-            if top.len() < SLOTS || c > top[SLOTS - 1].0 {
-                top.push((c, i as u32));
-                top.sort_by_key(|&(c, i)| (core::cmp::Reverse(c), i));
-                top.truncate(SLOTS);
-            }
+    /// Rebuilds the prompt's causal history including word, concept and Logos inputs.
+    fn prompt_context(&self, prompt: &str) -> (Vec<u32>, Words) {
+        let mut history = Vec::with_capacity(MAX_ORDER + 1);
+        let mut window = self.consolidation().window;
+        for unit in units(prompt) {
+            self.advance_context(&mut history, &mut window, self.units.get(unit), unit);
         }
-        top.into_iter().map(|(_, i)| i).collect()
+        (history, window)
+    }
+
+    fn advance_context(
+        &self,
+        history: &mut Vec<u32>,
+        window: &mut Words,
+        id: Option<u32>,
+        unit: &str,
+    ) {
+        history.push(id.unwrap_or(u32::MAX));
+        if history.len() > MAX_ORDER {
+            history.remove(0);
+        }
+        if self.words {
+            self.push_window(window, id, unit);
+        }
+    }
+
+    /// Up to 8 known candidates for the unit after `prompt`, most probable first (does not learn).
+    pub fn predict(&self, prompt: &str) -> Vec<Candidate> {
+        let (history, window) = self.prompt_context(prompt);
+        self.candidates(&history, &window)
     }
 
     /// The probability of a known unit after a chain, in Q32 (integers only).
@@ -1882,43 +1870,50 @@ impl Mind {
         (p * u128::from(c) / u128::from(t + d)) as u64
     }
 
-    fn candidates(&self, history: &[u32], dictionary: &[u32]) -> Vec<Candidate> {
-        let chain = self.chain(history);
-        let mut ids: Vec<(u32, i8, u32)> = Vec::new();
-        for &(order, key) in &chain {
-            let mut all = self.contexts.all_links(key);
-            all.sort_by_key(|&(id, c)| (core::cmp::Reverse(c), id));
-            for (id, c) in all.into_iter().take(4 * SLOTS) {
-                if !ids.iter().any(|x| x.0 == id) {
-                    ids.push((id, order, c as u32));
-                }
-            }
-        }
-        for &id in dictionary {
-            if !ids.iter().any(|x| x.0 == id) {
-                ids.push((id, 0, self.counts[id as usize]));
-            }
-        }
+    fn candidates(&self, history: &[u32], window: &Words) -> Vec<Candidate> {
+        let chain = self.chain_mixed(history, window);
         let mut vote = Vote::default();
         let mut own = None;
         let mixed = self.mixed.then(|| self.trie(&mut own));
-        let mut out: Vec<(u64, Candidate)> = ids
-            .into_iter()
-            .map(|(id, order, c)| {
-                let p = self.probability_q32(&chain, id, &mut vote, mixed);
-                (
-                    p,
-                    Candidate {
-                        unit: self.units.unit(id).to_string(),
-                        order,
-                        count: c,
-                        permille: ((u128::from(p) * 1000) >> 32) as u32,
-                    },
-                )
+        let mut out: Vec<(u64, u32)> = Vec::with_capacity(SLOTS + 1);
+        for id in 0..self.counts.len() as u32 {
+            let p = self.probability_q32(&chain, id, &mut vote, mixed);
+            let pos = out.partition_point(|&(other, oid)| {
+                other > p || (other == p && self.units.unit(oid) < self.units.unit(id))
+            });
+            if pos < SLOTS {
+                out.insert(pos, (p, id));
+                out.truncate(SLOTS);
+            }
+        }
+        let mut evidence = [None; SLOTS];
+        vote.ex.clear();
+        for &(order, key) in &chain {
+            if order == crate::mixer::SELECTOR
+                || self.contexts.view(key, &vote.ex, &mut vote.view).is_none()
+            {
+                continue;
+            }
+            for (slot, &(_, id)) in evidence.iter_mut().zip(&out) {
+                if slot.is_none() {
+                    if let Some((_, count)) = self.contexts.locate(&vote.view, id, &vote.ex) {
+                        *slot = Some((order, u32::try_from(count).unwrap_or(u32::MAX)));
+                    }
+                }
+            }
+        }
+        out.into_iter()
+            .zip(evidence)
+            .map(|((p, id), source)| {
+                let (order, count) = source.unwrap_or((0, self.counts[id as usize]));
+                Candidate {
+                    unit: self.units.unit(id).to_owned(),
+                    order,
+                    count,
+                    permille: ((u128::from(p) * 1000) >> 32) as u32,
+                }
             })
-            .collect();
-        out.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.unit.cmp(&b.1.unit)));
-        out.into_iter().take(SLOTS).map(|(_, c)| c).collect()
+            .collect()
     }
 
     /// Continues `prompt` by `n` units, always taking the most probable (does not learn).
@@ -1929,20 +1924,16 @@ impl Mind {
     /// As [`Mind::continue_text`], with the order of the longest context that proposed
     /// each unit: a long run of 8 means the mind is copying a sequence it has read.
     pub fn continue_with_orders(&self, prompt: &str, n: usize) -> (String, Vec<i8>) {
-        let mut history = self.history_of(prompt);
-        let dictionary = self.dictionary_top();
+        let (mut history, mut window) = self.prompt_context(prompt);
         let mut out = String::new();
         let mut orders = Vec::new();
         for _ in 0..n {
-            let Some(c) = self.candidates(&history, &dictionary).into_iter().next() else {
+            let Some(c) = self.candidates(&history, &window).into_iter().next() else {
                 break;
             };
             out.push_str(&c.unit);
             orders.push(c.order);
-            history.push(self.units.get(&c.unit).unwrap_or(u32::MAX));
-            if history.len() > MAX_ORDER {
-                history.remove(0);
-            }
+            self.advance_context(&mut history, &mut window, self.units.get(&c.unit), &c.unit);
         }
         (out, orders)
     }
@@ -2282,7 +2273,22 @@ impl Mind {
 
     /// Reads one arena of `size` bytes into a mind being loaded (arenas in the order of [`Mind::ARENAS`]).
     pub fn read_arena(&mut self, name: &str, r: &mut dyn Read, size: u64) -> Result<(), MindError> {
-        let bad = || MindError(format!("arena {name} is truncated or malformed"));
+        self.read_arena_with_budget(name, r, size, Table::DEFAULT_LOAD_BUDGET)
+    }
+
+    /// Reads a checkpoint arena, bounding the dense context table before allocation.
+    pub fn read_arena_with_budget(
+        &mut self,
+        name: &str,
+        r: &mut dyn Read,
+        size: u64,
+        table_budget: u64,
+    ) -> Result<(), MindError> {
+        let bad = || {
+            MindError(format!(
+                "arena {name} is truncated, malformed or exceeds the load budget"
+            ))
+        };
         let mut rd = Reader { r, left: size };
         match name {
             "units" => {
@@ -2302,7 +2308,8 @@ impl Mind {
             "contexts" => {
                 let max = self.units.len() as u32;
                 let mut next = || rd.u64();
-                self.contexts = Table::read(&mut next, max).ok_or_else(bad)?;
+                self.contexts =
+                    Table::read_limited(&mut next, max, size, table_budget).ok_or_else(bad)?;
             }
             "near" => {
                 while rd.left > 0 {
@@ -2625,11 +2632,56 @@ mod tests {
     }
 
     #[test]
+    fn generated_ranking_matches_encoder_events_after_prompt() {
+        let prompt = "j k l e f a b a c slow quick e f a ";
+        for mixed in [false, true] {
+            let mut trained = Mind::with_memory(1 << 19);
+            trained.set_words(true);
+            trained.set_mixer(mixed);
+            trained.read(&"a b a c slow quick e f g h i j k l ".repeat(20));
+            // Exercise the real learning path to obtain the independent context oracle.
+            // Every prompt unit is already known, so its ID is the same in both minds.
+            let mut reader = trained.clone();
+            reader.history.clear();
+            reader.window = trained.consolidation().window;
+            reader.read(prompt);
+            let (history, window) = trained.prompt_context(prompt);
+            assert_eq!(history, reader.history);
+            assert_eq!(window, reader.window);
+
+            let ranked = trained.predict(prompt);
+            let mut expected = Vec::new();
+            for id in 0..trained.units.len() as u32 {
+                let mut probe = Probe(1 << 32);
+                let mut replica = trained.clone();
+                replica.history.clone_from(&reader.history);
+                replica.window.clone_from(&reader.window);
+                let unit = trained.units.unit(id);
+                replica.step(unit, &mut probe, &mut Vote::default());
+                expected.push((core::cmp::Reverse(probe.0), unit));
+            }
+            expected.sort_unstable();
+            let expected: Vec<_> = expected
+                .into_iter()
+                .take(SLOTS)
+                .map(|(p, unit)| (unit, ((p.0 * 1000) >> 32) as u32))
+                .collect();
+            assert_eq!(
+                ranked
+                    .iter()
+                    .map(|c| (c.unit.as_str(), c.permille))
+                    .collect::<Vec<_>>(),
+                expected
+            );
+        }
+    }
+
+    #[test]
     fn penalty_hits_the_context_that_chose() {
         let mut m = Mind::new();
         m.read("a b a b a b a b a b a c");
         // After "a " the first choice was "b"; "c" came, so the context of order 1 that chose lost a step.
-        let h = m.history_of("a ");
+        let h = m.prompt_context("a ").0;
         let chain = m.chain(&h);
         let (key, choice) = m.first_choice(&chain).unwrap();
         assert_eq!(m.units.unit(choice), "b");
