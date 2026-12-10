@@ -26,3 +26,6 @@ Read COGNITIVE_ARCHITECTURE_ADDENDUM.md for WP mapping, required direction, prop
 
 ## Approved council direction
 COUNCIL_RESOLUTIONS.md records O1–O10 approval, including communication and information exchange as cognitive instinct in WP5/7/8. Integrate Academia, four cognitive modes, hybrid 3D/time, grounded language and optional Lean via WP dependencies and checkpoints A–H. Preserve experimental gates; neural algorithm remains to be selected. No automatic ABI migration.
+
+## Approved neural experimental work
+N1–N8 in NEURAL_LEARNING_COUNCIL.md are approved for incremental experimental implementation. WP5 implements matched-budget baselines and RRL candidates; WP4/6 support typed Logos and relational features; WP7 implements bounded Studium/Ludus/Somnium/Reflectio and communication; WP8 handles grounded bidirectional language; WP9 validates generalization, temporal credit, perception and transfer. Keep WP0–2 regression gates. Reconcile current work before assignment; do not restart completed tasks or declare a candidate successful without evidence.
