@@ -14,3 +14,6 @@ Nine specialist perspectives: software architect (integration and contracts); Ru
 
 ## Owner-approved council decisions
 Read docs/v1/COUNCIL_RESOLUTIONS.md. O1–O10 directions approved with communication and information exchange as a seventh cognitive instinct. Distinguish approved directions from open algorithmic parameters; retain constitutional constraints and scientific gates.
+
+## Neural council and resumption mandate
+Read docs/v1/NEURAL_LEARNING_COUNCIL.md and NEURAL_ENGINE.md. Owner approved N1–N8 as experimental directions, not a fixed mathematical learning law. Implement and measure alternatives A–F and integrate validated mechanisms as RRL; preserve existing predictive mixer, constitutional sleep/rollback gates, hidden tests and all codec/persistence guarantees. On resumption, inspect git status, branches, commits and any session patches; safely integrate latest develop documentation without discarding local work, update BLACKBOARD and PROGRESS from actual evidence, resume earliest unmet dependency. Do not reset or force-push. Do not ask for routine implementation confirmations; escalate only unresolved constitutional/ABI or destructive decisions and continue independent work. No main merge or release without owner approval.
