@@ -57,3 +57,5 @@ SCI-01 and PERF-01 have local implementation commits 8c9653b and 90e955d. Regres
 | A-AUDIT | Independent skeptic, after a slot frees | review only | challenge measurements and partial-completion claims |
 
 Each owner reports test command, outcome, scope and next dependency. Coordinator updates this board and PROGRESS. The ABI and final release are outside these assignments.
+
+A-STORE partial verification at 5b342c8: concurrent writer and bounded table cases passed (9 store and 19 table tests); concurrent readers remain under review.

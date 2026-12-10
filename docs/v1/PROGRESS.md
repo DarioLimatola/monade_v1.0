@@ -14,3 +14,7 @@ The difference from 58c6ee6 through 94be005 is documentation only. The previous 
 
 ## Extended documentation checkpoint — 2026-12-10
 ADG X1–X8, Critica B1–B9, recursive neural contracts P1–P12 approved and recorded; resume instructions in RESUME_HANDOFF.md. No source modifications or tests by documentation author. Codex interrupted again per owner; actual unpushed session state unknown. Reconcile branch/worktree, recover validated patches and test evidence, update this log and BLACKBOARD from actual evidence, resume first unmet dependency. Do not infer completion from approvals or restart completed work.
+
+## Source recovery at 0566375
+
+Merge 937578b preserves the local PPM and cold-mode commits. Pending engine and experimental files were present and assigned for verification. A-STORE 5b342c8 passed nine mindstore and nineteen table tests, including the recovered concurrent-publication regression. The earlier failed assertion compared volatile caches as well as serialized state. Next verify pending mind.rs integration and concurrent-reader behavior.
