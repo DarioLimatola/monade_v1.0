@@ -400,14 +400,31 @@ fn learned_of(dir: &Path, entries: &[Entry]) -> Result<Vec<u8>, MindStoreError> 
 /// Loads the mind in `dir`; a new mind only if nothing was ever saved there. A lost or corrupt
 /// checkpoint is an error ([`MindStoreError::Lost`]), never a new mind.
 pub fn load(dir: &Path) -> Result<Mind, MindStoreError> {
-    load_with_learned(dir).map(|(mind, _)| mind)
+    load_with_learned(dir).map(|snapshot| snapshot.mind)
+}
+
+/// Identity of the generation a caller actually read, including legacy and empty stores.
+pub struct Revision(Option<PathBuf>);
+
+pub struct Loaded {
+    pub mind: Mind,
+    pub learned: Vec<u8>,
+    pub revision: Revision,
 }
 
 /// Reads a mind and its work list from the same pinned manifest.
-pub fn load_with_learned(dir: &Path) -> Result<(Mind, Vec<u8>), MindStoreError> {
-    read_snapshot(dir, || match locate(dir)? {
-        None => Ok((Mind::new(), Vec::new())),
-        Some(g) => load_gen(&g).map_err(|e| corrupt(dir, &g, e)),
+pub fn load_with_learned(dir: &Path) -> Result<Loaded, MindStoreError> {
+    read_snapshot(dir, || {
+        let generation = locate(dir)?;
+        let (mind, learned) = match &generation {
+            None => (Mind::new(), Vec::new()),
+            Some(g) => load_gen(g).map_err(|e| corrupt(dir, g, e))?,
+        };
+        Ok(Loaded {
+            mind,
+            learned,
+            revision: Revision(generation),
+        })
     })
 }
 
@@ -538,7 +555,7 @@ fn sync_directory(dir: &Path) -> Result<(), MindStoreError> {
 pub fn save(dir: &Path, mind: &Mind) -> Result<(), MindStoreError> {
     let _guard = writer_lock(dir)?;
     let learned = learned_current(dir)?;
-    save_locked(dir, mind, &learned)
+    save_locked(dir, mind, &learned, locate(dir)?).map(|_| ())
 }
 
 /// Saves the mind and the list of works it has read, as one, atomically: everything is written
@@ -550,11 +567,33 @@ pub fn save(dir: &Path, mind: &Mind) -> Result<(), MindStoreError> {
 /// load, not here (a save would read the whole mind again).
 pub fn save_with(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreError> {
     let _guard = writer_lock(dir)?;
-    save_locked(dir, mind, learned)
+    save_locked(dir, mind, learned, locate(dir)?).map(|_| ())
 }
 
-fn save_locked(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreError> {
+/// Publishes changes only if the caller is still editing the current generation.
+pub fn save_revision(
+    dir: &Path,
+    mind: &Mind,
+    learned: &[u8],
+    revision: &mut Revision,
+) -> Result<(), MindStoreError> {
+    let _guard = writer_lock(dir)?;
     let old = locate(dir)?;
+    if old != revision.0 {
+        return Err(MindStoreError::Invalid(
+            "checkpoint changed after load; reload before saving".into(),
+        ));
+    }
+    revision.0 = Some(save_locked(dir, mind, learned, old)?);
+    Ok(())
+}
+
+fn save_locked(
+    dir: &Path,
+    mind: &Mind,
+    learned: &[u8],
+    old: Option<PathBuf>,
+) -> Result<PathBuf, MindStoreError> {
     if let Some(g) = &old {
         complete(g).map_err(|e| corrupt(dir, g, e))?;
     }
@@ -583,7 +622,7 @@ fn save_locked(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreE
     #[cfg(unix)]
     sync_directory(dir)?;
     tidy(dir, &name, old.as_deref());
-    Ok(())
+    Ok(next)
 }
 
 /// After a save: removes every generation folder but `keep` and the previous one, the folders

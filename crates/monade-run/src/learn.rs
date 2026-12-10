@@ -47,6 +47,7 @@ pub fn read_exclude(file: &Path) -> Result<BTreeSet<String>, String> {
 pub struct TrainingMind {
     pub mind: Mind,
     learned: BTreeSet<String>,
+    revision: mindstore::Revision,
 }
 
 fn parse_learned(bytes: &[u8]) -> Result<BTreeSet<String>, mindstore::MindStoreError> {
@@ -57,20 +58,21 @@ fn parse_learned(bytes: &[u8]) -> Result<BTreeSet<String>, mindstore::MindStoreE
 
 impl TrainingMind {
     pub fn load(dir: &Path) -> Result<Self, mindstore::MindStoreError> {
-        let (mind, bytes) = mindstore::load_with_learned(dir)?;
+        let checkpoint = mindstore::load_with_learned(dir)?;
         Ok(Self {
-            mind,
-            learned: parse_learned(&bytes)?,
+            mind: checkpoint.mind,
+            learned: parse_learned(&checkpoint.learned)?,
+            revision: checkpoint.revision,
         })
     }
 
-    pub fn save(&self, dir: &Path) -> Result<(), mindstore::MindStoreError> {
+    pub fn save(&mut self, dir: &Path) -> Result<(), mindstore::MindStoreError> {
         let mut text = String::new();
         for id in &self.learned {
             text.push_str(id);
             text.push('\n');
         }
-        mindstore::save_with(dir, &self.mind, text.as_bytes())
+        mindstore::save_revision(dir, &self.mind, text.as_bytes(), &mut self.revision)
     }
 }
 
@@ -244,12 +246,17 @@ mod tests {
         let mut mind = Mind::new();
         mind.learn_bulk("first training item");
         mindstore::save_with(&dir, &mind, b"first.txt\n").unwrap();
-        let state = TrainingMind::load(&dir).unwrap();
+        let mut state = TrainingMind::load(&dir).unwrap();
         mind.learn_bulk("a later training item");
         mindstore::save_with(&dir, &mind, b"first.txt\nsecond.txt\n").unwrap();
         assert_eq!(state.learned.len(), 1);
         assert!(state.learned.contains("first.txt"));
         assert_ne!(state.mind.stats().units, mind.stats().units);
+        assert!(state
+            .save(&dir)
+            .unwrap_err()
+            .to_string()
+            .contains("changed after load"));
         assert_eq!(TrainingMind::load(&dir).unwrap().learned.len(), 2);
 
         mindstore::save_with(&dir, &mind, &[255]).unwrap();

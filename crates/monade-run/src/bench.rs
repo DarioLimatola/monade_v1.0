@@ -920,11 +920,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
                 ));
             }
             eprintln!("bench: loading the mind in {}", m.display());
-            let (mind, bytes) = crate::mindstore::load_with_learned(m)
+            let checkpoint = crate::mindstore::load_with_learned(m)
                 .map_err(|e| std::io::Error::other(e.to_string()))?;
-            let learned = std::str::from_utf8(&bytes)
+            let learned = std::str::from_utf8(&checkpoint.learned)
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-            (mind, Vec::new(), learned.lines().count())
+            (checkpoint.mind, Vec::new(), learned.lines().count())
         }
         None => {
             eprintln!("bench: allocating training mind ({} MB)", s.memory >> 20);

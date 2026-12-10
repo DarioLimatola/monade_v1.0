@@ -627,15 +627,20 @@ fn scaled_number(a: &Args, name: &str, unit: u64, minimum: u64) -> Result<Option
 
 fn read_command(a: &Args) -> Result<String, CliError> {
     let dir = mind_dir(a);
-    let (mut mind, learned) = mindstore::load_with_learned(&dir)?;
+    let mut checkpoint = mindstore::load_with_learned(&dir)?;
     let path = PathBuf::from(&a.positional[0]);
     let bytes =
         std::fs::read(&path).map_err(|e| CliError::Store(StoreError::Io(path.clone(), e)))?;
     let text = String::from_utf8_lossy(&bytes);
     let start = std::time::Instant::now();
-    let r = mind.read(&text);
+    let r = checkpoint.mind.read(&text);
     let ms = start.elapsed().as_millis();
-    mindstore::save_with(&dir, &mind, &learned)?;
+    mindstore::save_revision(
+        &dir,
+        &checkpoint.mind,
+        &checkpoint.learned,
+        &mut checkpoint.revision,
+    )?;
     Ok(format!(
         "read {}: {} characters · {} units ({} new) · {}.{:03} bits per character · first choice right {}‰ · {ms} ms\nmind saved in {}\n",
         path.display(),
@@ -668,9 +673,14 @@ fn predict_command(a: &Args) -> Result<String, CliError> {
 
 fn sleep_command(a: &Args) -> Result<String, CliError> {
     let dir = mind_dir(a);
-    let (mut mind, learned) = mindstore::load_with_learned(&dir)?;
-    let s = mind.sleep();
-    mindstore::save_with(&dir, &mind, &learned)?;
+    let mut checkpoint = mindstore::load_with_learned(&dir)?;
+    let s = checkpoint.mind.sleep();
+    mindstore::save_revision(
+        &dir,
+        &checkpoint.mind,
+        &checkpoint.learned,
+        &mut checkpoint.revision,
+    )?;
     Ok(format!(
         "sleep: {} links before · {} deleted (scarred) · {} contexts removed\n",
         s.links_before, s.deleted, s.contexts_removed
