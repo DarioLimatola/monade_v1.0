@@ -18,3 +18,9 @@ ADG X1–X8, Critica B1–B9, recursive neural contracts P1–P12 approved and r
 ## Source recovery at 0566375
 
 Merge 937578b preserves the local PPM and cold-mode commits. Pending engine and experimental files were present and assigned for verification. A-STORE 5b342c8 passed nine mindstore and nineteen table tests, including the recovered concurrent-publication regression. The earlier failed assertion compared volatile caches as well as serialized state. Next verify pending mind.rs integration and concurrent-reader behavior.
+
+## Integrated recovery checks
+
+The retained locked workspace run on Linux/Rust 1.97.0 passed 197 core tests, 2 tensor oracle tests, 53 CLI tests, 1 xtask test and 203 doctests. A-CLI c71f81f passed three targeted regressions for unit conversion and background job failure. A-RANK ed06061 and acfe381 restore candidate/score identity and causal known-unit rankings. Exact ranking scans the dictionary; large-vocabulary latency is unmeasured.
+
+ADG-0 11b0969 measured two real CLI checkpoint generations after reading README and CHANGELOG. Among 66,049 first-order spelling counters, 1,433 temporal delta bits changed versus 2,353 under a seeded shuffle. Two diagnostic tests passed including corruption detection. These are counter densities; physical tree occupancy and net storage savings require separate evidence. B-EVID 642d859 and efb77ba exercise source-grouped conflicting claims and role/context controls in an isolated example. D-ORACLE f0897e5 exhausts legal single-lane mappings; c73967b is a pilot with unequal learning signals and compute, not a basis for selecting RRL. Next A gate: pin resume provenance and detect train/validation copies before using paired comparisons.

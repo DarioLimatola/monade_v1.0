@@ -59,3 +59,5 @@ SCI-01 and PERF-01 have local implementation commits 8c9653b and 90e955d. Regres
 Each owner reports test command, outcome, scope and next dependency. Coordinator updates this board and PROGRESS. The ABI and final release are outside these assignments.
 
 A-STORE partial verification at 5b342c8: concurrent writer and bounded table cases passed (9 store and 19 table tests); concurrent readers remain under review.
+
+A-CLI VERIFIED c71f81f (2 overflow tests and 1 injected panic). A-RANK VERIFIED ed06061/acfe381 for worker identity and known-unit causal rankings. A-DELTA VERIFIED 11b0969 for spelling/SEE counters only. D-ORACLE VERIFIED f0897e5 for individual lanes; c73967b pilot needs matched comparisons. B-EVID VERIFIED efb77ba for the isolated source-grouped ledger. Skeptic A-AUDIT owns strict paired comparison, coordinator owns the train/validation content audit in tools. Evidence of path-split contamination: identical 5,400-byte copy-1.txt and copy-8.txt entered different buckets. Pending verification includes checkpoint provenance, independent corpora, source-block assignment and end-to-end gates.
