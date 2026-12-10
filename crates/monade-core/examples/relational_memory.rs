@@ -360,6 +360,37 @@ camera\tobserved\t255\troom\tleft\ta\tb\t-\t4\t4",
     }
 
     #[test]
+    fn alignment_abstains_on_reversed_roles_ties_and_disputed_anchors() {
+        let mut m = Memory::parse(
+            "MONADE-EVIDENCE\t1\n\
+camera\tobserved\t200\troom\tleft\ta\tb\t+\t2\t6\n\
+camera\tobserved\t200\tother\twrong\tb\ta\t+\t2\t6\n\
+copy\tinferred\t200\tother\tguessed\ta\tb\t+\t2\t6",
+        )
+        .unwrap();
+        let align = |m: &Memory| {
+            m.aligned_relation("room", "other", "left", 2)
+                .map(str::to_owned)
+        };
+        assert_eq!(align(&m), None);
+        m.append("scene\tobserved\t200\tother\tx\ta\tb\t+\t2\t6")
+            .unwrap();
+        assert_eq!(align(&m).as_deref(), Some("x"));
+        m.append(
+            "scene\tobserved\t200\tother\tx\ta\tb\t+\t2\t6\n\
+scene\tobserved\t200\tother\ty\ta\tb\t+\t2\t6",
+        )
+        .unwrap();
+        assert_eq!(align(&m), None);
+        m.append("s2\tobserved\t1\tother\ty\ta\tb\t-\t2\t6")
+            .unwrap();
+        assert_eq!(align(&m).as_deref(), Some("x"));
+        m.append("s3\tobserved\t1\troom\tleft\ta\tb\t-\t2\t6")
+            .unwrap();
+        assert_eq!(align(&m), None);
+    }
+
+    #[test]
     fn malformed_transaction_preserves_ids_and_snapshot() {
         let mut source = Memory::parse(FIXTURE).unwrap();
         let before = source.snapshot();
