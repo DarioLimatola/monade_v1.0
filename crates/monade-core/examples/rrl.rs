@@ -4,6 +4,7 @@
 //! Delay simulates silence between a sampled action and its terminal outcome. Only C uses bandit
 //! feedback; B, D, E and F get supervised labels, so differences also reflect supervision.
 //! The fixed limits below bound every route. Wall time and memory use need separate measurement.
+use monade_core::atom::Tensor8;
 use monade_core::mix::mix64;
 use std::time::Instant;
 
@@ -273,6 +274,59 @@ fn fit(route: Route, train: &[Sample], validation: &[Sample], seed: u64) -> Net 
     net
 }
 
+/// Exhaustive bounded search over a single native gate, output lane and readout sign.
+/// All eight lanes in a tensor share one candidate byte during scoring. Across the
+/// 32 candidate tensors this evaluates all 256 ways to choose a gate and own lane.
+/// Selecting on training only keeps validation and evaluation labels private.
+#[derive(Clone, Copy)]
+struct GateReadout {
+    tensor: Tensor8,
+    lane: usize,
+    polarity: i16,
+}
+
+impl GateReadout {
+    fn fit(train: &[Sample]) -> Self {
+        let mut winner = None;
+        for byte in 0..32 {
+            let tensor = Tensor8::from_bytes([byte; 8]).expect("legal atom");
+            let mut positive_hits = [0; 8];
+            for &(input, label) in train {
+                let outputs = tensor.step(input);
+                for (lane, hits) in positive_hits.iter_mut().enumerate() {
+                    let predicted = if outputs & (1 << lane) != 0 { 1 } else { -1 };
+                    *hits += usize::from(predicted == label);
+                }
+            }
+            for (lane, hits) in positive_hits.into_iter().enumerate() {
+                let inverted = train.len() - hits;
+                let polarity = if inverted > hits { -1 } else { 1 };
+                let correct = hits.max(inverted);
+                if winner.as_ref().is_none_or(|(best, _)| correct > *best) {
+                    winner = Some((
+                        correct,
+                        Self {
+                            tensor,
+                            lane,
+                            polarity,
+                        },
+                    ));
+                }
+            }
+        }
+        winner.expect("nonempty gate space").1
+    }
+
+    fn predict(&self, x: u8) -> i16 {
+        let enabled = self.tensor.step(x) & (1 << self.lane) != 0;
+        if enabled {
+            self.polarity
+        } else {
+            -self.polarity
+        }
+    }
+}
+
 fn main() {
     println!("task,seed,route,train_unique,validation_unique,test_unique,correct,hidden_units,model_bytes,elapsed_us");
     for task in [Task::Single, Task::Pair] {
@@ -288,6 +342,18 @@ fn main() {
             };
             let train = labeled(train);
             let validation = labeled(validation);
+            let start = Instant::now();
+            let gate = GateReadout::fit(&train);
+            let correct = test
+                .iter()
+                .filter(|&&x| gate.predict(x) == teacher.label(x))
+                .count();
+            println!(
+                "{task:?},{seed},GateSearch,{TRAIN},0,{},{correct},0,{},{}",
+                test.len(),
+                std::mem::size_of::<GateReadout>(),
+                start.elapsed().as_micros()
+            );
             for route in ROUTES {
                 let t = Instant::now();
                 let learner_seed = mix64(seed ^ 0x4c45_4152_4e45_5200);
@@ -297,7 +363,13 @@ fn main() {
                     .filter(|&&x| classify(&net, route, x, learner_seed) == teacher.label(x))
                     .count();
                 println!(
-                    "{task:?},{seed},{route:?},{TRAIN},{VALID},{},{correct},{},{},{}",
+                    "{task:?},{seed},{route:?},{},{},{},{correct},{},{},{}",
+                    if matches!(route, Route::Fixed | Route::Random) {
+                        0
+                    } else {
+                        TRAIN
+                    },
+                    if route == Route::Growth { VALID } else { 0 },
                     test.len(),
                     net.count,
                     std::mem::size_of::<Net>(),
@@ -311,6 +383,25 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_gate_search_fits_each_single_gate_and_readout_polarity() {
+        let keys: Vec<u8> = (0..=255).collect();
+        for byte in 0..32 {
+            let target = Tensor8::from_bytes([byte; 8]).unwrap();
+            for polarity in [-1, 1] {
+                let labels: Vec<Sample> = keys
+                    .iter()
+                    .map(|&x| {
+                        let y = if target.step(x) & 16 != 0 { 1 } else { -1 };
+                        (x, y * polarity)
+                    })
+                    .collect();
+                let learned = GateReadout::fit(&labels);
+                assert!(labels.iter().all(|&(x, y)| learned.predict(x) == y));
+            }
+        }
+    }
+
     #[test]
     fn splits_are_disjoint_and_complete() {
         for seed in 0..8 {
