@@ -32,3 +32,6 @@ N1–N8 in NEURAL_LEARNING_COUNCIL.md are approved for incremental experimental 
 
 ## Approved ADG research work
 See XOR_DIFFERENTIAL_GEOMETRY.md, owner-approved X1–X8. Begin ADG-0 measurement on real distributions (WP1/2), then bounded adaptive delta storage (WP2/6), exact 24-bit coordinate search and derived Gray/octal indices (WP3), learned contextual metrics/layout (WP5/6), immutable world forks (WP7), typed transformations (WP4), comparative tests and optional Lean (WP9). Preserve current codec/ABI, require full cost measurement and exact reconstruction; experimental gates until validated.
+
+## Critica approved cross-cutting work
+See CRITICA.md B1–B9. Add confounding and calibration controls WP1/9, diverse ADG retrieval WP3/6, adaptive neural bias and monitoring WP5, competing evidence and falsification WP6/7, truth-oriented communication WP8. No new mandatory cognitive mode; preserve independent judge and resource gates.
