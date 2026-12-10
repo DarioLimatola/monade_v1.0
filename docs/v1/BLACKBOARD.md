@@ -17,3 +17,6 @@ OPEN / ASSIGNED / BLOCKED / REVIEW / VERIFIED / REJECTED. VERIFIED requires actu
 No specialist reports imported yet. Existing static review is in REVIEW.md; consult extended review if present.
 ## Handoff
 Original source baseline ba24313ddf46cd1c0bd04e352d65a30c62d646d1. Existing Codex session status unknown; reconcile rather than restart. No implementation status inferred from this board.
+
+## Council handoff — 2026-12-10
+O1–O10 and neural directions N1–N8 approved; see COUNCIL_RESOLUTIONS.md and NEURAL_LEARNING_COUNCIL.md. Documentation updates are not completion of implementation tasks. BOOT-01 remains the first reconciliation checkpoint unless actual Codex work establishes otherwise. Coordinator must recover existing task branches/patches and test evidence, reconcile latest develop docs, then assign unique dependent tasks and exclusive write paths for WP0–WP9/checkpoints A–H. Keep nine specialist roles in AGENTS.md; record dissent, evidence and remaining blockers. No blind restart.
