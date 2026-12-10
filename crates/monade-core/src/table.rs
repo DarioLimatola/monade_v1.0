@@ -1609,7 +1609,14 @@ impl Table {
             .checked_mul(PARTS as u64)?
             .checked_add(8)?;
         let per = usize::try_from(records).ok()?;
-        if per < WAYS || !per.is_multiple_of(WAYS) || resident > budget || minimum > arena_bytes {
+        // Retain the legacy reader's per-partition format limit even when the
+        // caller explicitly permits a larger resident allocation.
+        if per < WAYS
+            || records > (1u64 << 34)
+            || !per.is_multiple_of(WAYS)
+            || resident > budget
+            || minimum > arena_bytes
+        {
             return None;
         }
         let mut parts = Vec::with_capacity(PARTS);

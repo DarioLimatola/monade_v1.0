@@ -439,7 +439,30 @@ pub fn current(dir: &Path) -> PathBuf {
         .unwrap_or_else(|| dir.to_path_buf())
 }
 
+/// Maximum bytes allocated for context table records, keys and doorkeepers.
+fn table_load_budget(value: Option<&std::ffi::OsStr>) -> Result<u64, MindStoreError> {
+    let Some(value) = value else {
+        return Ok(monade_core::table::Table::DEFAULT_LOAD_BUDGET);
+    };
+    value
+        .to_str()
+        .and_then(|s| s.parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .map(|n| n as u64)
+        .ok_or_else(|| {
+            MindStoreError::Invalid(
+                "MONADE_TABLE_LOAD_BYTES must be a positive byte count that fits this platform"
+                    .into(),
+            )
+        })
+}
+
 fn load_gen(dir: &Path) -> Result<(Mind, Vec<u8>), MindStoreError> {
+    let budget = table_load_budget(std::env::var_os("MONADE_TABLE_LOAD_BYTES").as_deref())?;
+    load_gen_with_budget(dir, budget)
+}
+
+fn load_gen_with_budget(dir: &Path, budget: u64) -> Result<(Mind, Vec<u8>), MindStoreError> {
     let entries = manifest(dir)?;
     let mut mind = Mind::new();
     for name in Mind::ARENAS {
@@ -454,9 +477,10 @@ fn load_gen(dir: &Path) -> Result<(Mind, Vec<u8>), MindStoreError> {
             ))
         })?;
         let mut r = open(dir, e)?;
-        mind.read_arena(name, &mut r, e.size).map_err(|err| {
-            MindStoreError::Lost(format!("{err} (a page may not match its hash)"))
-        })?;
+        mind.read_arena_with_budget(name, &mut r, e.size, budget)
+            .map_err(|err| {
+                MindStoreError::Lost(format!("{err} (a page may not match its hash)"))
+            })?;
     }
     let learned = learned_of(dir, &entries)?;
     if mind.mixer_restarted() {
@@ -827,6 +851,24 @@ mod tests {
                 _ => panic!("unexpected learned list"),
             }
         }
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn table_load_budget_applies_to_the_saved_table() {
+        use std::ffi::OsStr;
+        let default = table_load_budget(None).unwrap();
+        assert_eq!(default, 16 << 30);
+        assert!(table_load_budget(Some(OsStr::new("0"))).is_err());
+        assert!(table_load_budget(Some(OsStr::new("17GB"))).is_err());
+        assert!(table_load_budget(Some(OsStr::new("18446744073709551616"))).is_err());
+        assert_eq!(table_load_budget(Some(OsStr::new("1"))).unwrap(), 1);
+        let d = folder("table-budget");
+        save_with(&d, &Mind::new(), b"item").unwrap();
+        let generation = current(&d);
+        assert!(load_gen_with_budget(&generation, 1).is_err());
+        let (_, learned) = load_gen_with_budget(&generation, default).unwrap();
+        assert_eq!(learned, b"item");
         fs::remove_dir_all(d).unwrap();
     }
 

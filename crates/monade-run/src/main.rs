@@ -143,6 +143,8 @@ OPTIONS
   --mind M   folder of the mind (default: mind): current.txt names the generation in
              use (gen-NNNNNN); a lost or corrupt one stops the command and says how to
              go back to the previous generation, never starts a new mind
+  checkpoint MONADE_TABLE_LOAD_BYTES sets the context-table load budget (positive bytes,
+             default 16 GiB, includes keys, records and doorkeepers).
   data       MONADE_DATA if set; else D:\\monade-data (C:\\monade-data without a D: drive)
 ";
 
