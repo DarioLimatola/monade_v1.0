@@ -20,3 +20,6 @@ Read docs/v1/NEURAL_LEARNING_COUNCIL.md and NEURAL_ENGINE.md. Owner approved N1�
 
 ## ADG council mandate
 Read docs/v1/XOR_DIFFERENTIAL_GEOMETRY.md. Owner approved X1–X8 as experimental directions. Measure actual delta distributions before selecting encodings. Preserve distinct geometries, stable identities, bounded versioned bases, constitutional rollback, exact evidence and codec causality; no automatic ABI migration. Coordinate ADG tasks through BLACKBOARD and record measured gains, regressions and null results.
+
+## Critica mandate
+Read docs/v1/CRITICA.md. Owner approved B1–B9. Include counterevidence, source independence, calibration, confounding and communication-complicity controls in relevant experiments. Distinguish mathematical bias from cognitive distortion; never treat frequency, agreement or simulated evidence as independent truth. Preserve constitutional judge.
