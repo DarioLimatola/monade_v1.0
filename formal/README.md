@@ -1,0 +1,20 @@
+# Independent Lean checks
+
+Run `lake build` from this directory with the toolchain pinned in `lean-toolchain`. The project has no package dependencies. Run `lake env lean Monade.lean` to print the transitive axiom report even when Lake uses cached builds.
+
+`Monade.Layout` defines the serialized 64-bit D34 word, including its little-endian value field. The theorems recover the header fields and individual axes, unpack a Logos opcode and mode, and invert role binding on a 64-bit lane. Two examples check the same wire vectors as Rust's `vector::tests::golden_words`.
+
+`Monade.Differential` models a finite path of equal-width payloads. Its three theorems reconstruct a target, preserve that target across a change of immutable base, and recover every intermediate payload of the path. The model assumes correct base selection and equal schemas. Storage layout, permissions, persistence atomicity, and the behavior of the Rust implementation require independent tests or a refinement proof.
+
+## Trust boundary
+
+On Lean 4.19.0 the three differential proofs report only `propext` and `Quot.sound`. The four fixed-width layout proofs use `bv_decide`, which also reports `Classical.choice` and `Lean.ofReduceBool`. The latter trusts compiled reduction of the certificate checker. The project keeps this distinction explicit so a verifier restricted to ordinary kernel reduction can exclude those results. No result automatically promotes an empirical claim or verifies an arbitrary learned program.
+
+The negative controls distinguish opposite coordinate orders and endianness and demonstrate failure to rebase a delta. For example, applying the change from byte 0 to byte 42 to base 1 yields 43. The development check also submits this deliberately false equality independently:
+
+```sh
+printf '%s\n' 'import Monade.Differential' 'open Monade.Differential' \
+  'example : restore (1#8) (delta (0#8) (42#8)) = 42#8 := by decide' | lake env lean --stdin
+```
+
+Lean should exit with an error reporting that the proposition is false.
