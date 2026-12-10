@@ -613,6 +613,18 @@ fn number(a: &Args, name: &str) -> Result<Option<u64>, CliError> {
         .transpose()
 }
 
+/// Converts a user-supplied count to base units before applying the default.
+fn scaled_number(a: &Args, name: &str, unit: u64, minimum: u64) -> Result<Option<u64>, CliError> {
+    number(a, name)?
+        .map(|value| {
+            value
+                .max(minimum)
+                .checked_mul(unit)
+                .ok_or_else(|| CliError::Usage(format!("--{name} is too large")))
+        })
+        .transpose()
+}
+
 fn read_command(a: &Args) -> Result<String, CliError> {
     let dir = mind_dir(a);
     let mut mind = mindstore::load(&dir)?;
@@ -710,7 +722,7 @@ pub(crate) fn data_dir() -> PathBuf {
 }
 
 fn memory(a: &Args) -> Result<u64, CliError> {
-    Ok(number(a, "memory")?.map_or(bench::MEMORY_DEFAULT, |gb| gb.max(1) << 30))
+    Ok(scaled_number(a, "memory", 1 << 30, 1)?.unwrap_or(bench::MEMORY_DEFAULT))
 }
 
 fn corpus(a: &Args) -> PathBuf {
@@ -724,7 +736,7 @@ fn learn_command(a: &Args) -> Result<String, CliError> {
     let mind = std::sync::Mutex::new(mindstore::load(&dir)?);
     let s = learn::Settings {
         memory: memory(a)?,
-        limit: number(a, "limit")?.map(|mb| mb << 20),
+        limit: scaled_number(a, "limit", 1 << 20, 0)?,
         save_every: 2 << 30,
         exclude: match a.flag("exclude") {
             Some(f) => learn::read_exclude(std::path::Path::new(f)).map_err(CliError::Tool)?,
@@ -824,14 +836,14 @@ fn bench_settings(
 ) -> Result<bench::Settings, CliError> {
     Ok(bench::Settings {
         unseal,
-        sleep_every: number(a, "sleep-every")?.map(|k| k * 1000),
-        limit: number(a, "limit")?.map(|mb| mb << 20),
+        sleep_every: scaled_number(a, "sleep-every", 1000, 0)?,
+        limit: scaled_number(a, "limit", 1 << 20, 0)?,
         near: number(a, "near")?.map_or(0, |d| d.min(64) as u32),
-        memory: match number(a, "memory-mb")? {
-            Some(mb) => mb.max(1) << 20,
-            None => number(a, "memory")?.map_or(bench::BENCH_MEMORY_DEFAULT, |gb| gb.max(1) << 30),
+        memory: match scaled_number(a, "memory-mb", 1 << 20, 1)? {
+            Some(bytes) => bytes,
+            None => scaled_number(a, "memory", 1 << 30, 1)?.unwrap_or(bench::BENCH_MEMORY_DEFAULT),
         },
-        held: number(a, "held")?.map_or(bench::HELD_DEFAULT, |mb| mb.max(1) << 20),
+        held: scaled_number(a, "held", 1 << 20, 1)?.unwrap_or(bench::HELD_DEFAULT),
         mind: from,
         save: a.flag("save").map(PathBuf::from),
         census: yes_no(a, "census", false)?,
@@ -859,11 +871,11 @@ fn bench_settings(
             }
         },
         concept_words: number(a, "concept-words")?.map_or(bench::CONCEPT_WORDS, |k| k as usize),
-        concept_bytes: number(a, "concept-mb")?.map_or(bench::CONCEPT_BYTES, |mb| mb << 20),
+        concept_bytes: scaled_number(a, "concept-mb", 1 << 20, 0)?.unwrap_or(bench::CONCEPT_BYTES),
         concept_reorganize: yes_no(a, "concept-reorganize", false)?,
         groups: yes_no(a, "groups", true)?,
         per_work: a.flag("per-work").map(PathBuf::from),
-        tune: number(a, "tune-mixer")?.map_or(0, |kb| kb << 10),
+        tune: scaled_number(a, "tune-mixer", 1 << 10, 0)?.unwrap_or(0),
         logos: match a.flag("logos") {
             None if a.flag("levels") != Some("1") => bench::Logos::Yes,
             None | Some("no") => bench::Logos::No,
@@ -876,12 +888,12 @@ fn bench_settings(
                 ))
             }
         },
-        logos_bytes: number(a, "logos-mb")?.map_or(bench::LOGOS_BYTES, |mb| mb << 20),
+        logos_bytes: scaled_number(a, "logos-mb", 1 << 20, 0)?.unwrap_or(bench::LOGOS_BYTES),
         logos_mutate: yes_no(a, "logos-mutate", false)?,
         logos_sleep: yes_no(a, "logos-sleep", false)?,
         concept_logos: yes_no(a, "concept-logos", false)?,
         consolidate: yes_no(a, "consolidate", false)?,
-        logos_until: number(a, "logos-until")?.map(|mb| mb << 20),
+        logos_until: scaled_number(a, "logos-until", 1 << 20, 0)?,
         exchange: match a.flag("exchange") {
             None | Some("no") => None,
             Some("yes") => Some(monade_core::exchange::Control::Off),
@@ -982,7 +994,7 @@ fn words_command(a: &Args) -> Result<String, CliError> {
     sig.check().map_err(|e| CliError::Usage(e.to_string()))?;
     let settings = words::Settings {
         sig,
-        limit: number(a, "limit")?.map(|mb| mb << 20),
+        limit: scaled_number(a, "limit", 1 << 20, 0)?,
         out: a.flag("out").map(PathBuf::from),
         near: a
             .flag("near")
@@ -1091,6 +1103,27 @@ mod tests {
         let d = std::env::temp_dir().join(format!("monade-run-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
+    }
+
+    #[test]
+    fn bench_resource_flags_reject_unit_overflow() {
+        for name in [
+            "memory",
+            "memory-mb",
+            "limit",
+            "held",
+            "sleep-every",
+            "concept-mb",
+            "tune-mixer",
+            "logos-mb",
+            "logos-until",
+        ] {
+            let flags = format!("--{name} {}", u64::MAX);
+            assert!(super::specchio_bench_settings(&flags, None, 0, None)
+                .err()
+                .unwrap()
+                .contains(name));
+        }
     }
 
     #[test]

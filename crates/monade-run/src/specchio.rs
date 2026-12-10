@@ -202,12 +202,22 @@ impl Specchio {
         }
         self.stop.store(false, Ordering::Relaxed);
         let job = Arc::clone(&self.job);
-        std::thread::spawn(move || {
-            let out = work(Arc::clone(&job));
-            let mut j = lock(&job);
-            j.text = out;
+        let worker = std::thread::Builder::new()
+            .name(name.to_owned())
+            .spawn(move || {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    work(Arc::clone(&job))
+                }));
+                let mut j = lock(&job);
+                j.text = result.unwrap_or_else(|_| "job failed: worker panicked".into());
+                j.running = false;
+            });
+        if let Err(e) = worker {
+            let mut j = lock(&self.job);
             j.running = false;
-        });
+            j.text = format!("could not start {name}: {e}");
+            return j.text.clone();
+        }
         format!("{name} started")
     }
 
@@ -294,9 +304,21 @@ impl Specchio {
             x.and_then(|v| v.trim().parse::<u64>().ok())
                 .filter(|&v| v > 0)
         };
-        let sleep_every = num(lines.next()).map(|k| k * 1000);
+        let sleep_every = match num(lines.next()) {
+            Some(k) => match k.checked_mul(1000) {
+                Some(units) => Some(units),
+                None => return "sleep interval is too large".into(),
+            },
+            None => None,
+        };
         let near = num(lines.next()).map_or(0, |d| d.min(64) as u32);
-        let limit = num(lines.next()).map(|mb| mb << 20);
+        let limit = match num(lines.next()) {
+            Some(mb) => match mb.checked_mul(1 << 20) {
+                Some(bytes) => Some(bytes),
+                None => return "training limit is too large".into(),
+            },
+            None => None,
+        };
         let flags = lines.next().unwrap_or("");
         if let Err(e) = bench::ready(&corpus) {
             return e;
@@ -587,6 +609,26 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         panic!("job did not end");
+    }
+
+    #[test]
+    fn background_panic_finishes_job_and_allows_next_job() {
+        let s = specchio("job-panic");
+        s.spawn("first", |_| panic!("injected"));
+        assert!(wait(&s).contains("job failed: worker panicked"));
+        s.spawn("second", |_| "completed".into());
+        assert!(wait(&s).contains("completed"));
+    }
+
+    #[test]
+    fn bench_form_rejects_resource_overflow() {
+        let s = specchio("overflow");
+        assert!(s
+            .job_bench(&format!("corpus\n{}\n0\n1", u64::MAX))
+            .contains("sleep interval is too large"));
+        assert!(s
+            .job_bench(&format!("corpus\n0\n0\n{}", u64::MAX))
+            .contains("training limit is too large"));
     }
 
     #[test]
