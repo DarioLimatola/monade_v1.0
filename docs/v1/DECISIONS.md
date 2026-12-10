@@ -24,3 +24,6 @@ Approved experimental directions: XOR algebra, adaptive differential storage, 24
 
 ## Owner approval — bias council B1–B9 (2026-12-10)
 Approved Critica directions: adaptive integer neural bias; explicit inductive assumptions; local/exploratory/contrary search; competing epistemic claims; Ludus falsification; Reflectio monitoring; Academia counterfactual controls; truth-oriented communication; independent cross-cutting verification. See CRITICA.md. Exact algorithms and thresholds remain experimental.
+
+## Owner approval — recursive neural contracts P1–P12 (2026-12-10)
+All twelve contracts in RECURSIVE_NEURAL_CONTRACTS.md approved: preserve atom and optional adaptive sidecar; distinguish score/weight/confidence/bias; logic/threshold/hybrid controls; discrete operator learning; sparse typed 1:8 composition; explicit recurrent time; alternative learning laws; connectivity; functional neurogenesis; RRL/ADG/Logos/Critica integration; typed shared working memory; versioned exact neural persistence. Numerical formats, hyperparameters, physical layout and winning algorithm remain experimental. No new historical D numbering.
