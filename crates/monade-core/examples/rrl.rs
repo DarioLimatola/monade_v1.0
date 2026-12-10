@@ -1,0 +1,341 @@
+//! Independent WP5 pilot. Run `cargo run -p monade-core --release --example rrl`.
+//! Primary measure: correct of 128 previously unseen bytes per task/seed; no promotion gate.
+//! One label per input, two admissible actions. The teacher chooses signal coordinates and polarity.
+//! Delay simulates silence between a sampled action and its terminal outcome. Only C uses bandit
+//! feedback; B, D, E and F get supervised labels, so differences also reflect supervision.
+//! The fixed limits below bound every route. Wall time and memory use need separate measurement.
+use monade_core::mix::mix64;
+use std::time::Instant;
+
+const DIM: usize = 9; // eight bipolar input lanes and a bias
+const HIDDEN: usize = 8; // experimental cap, not an engine topology
+const TRAIN: usize = 96;
+const VALID: usize = 32;
+const EPOCHS: usize = 12;
+const WEIGHT_LIMIT: i16 = 512;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Route {
+    Fixed,
+    Random,
+    Local,
+    Trace,
+    Perturb,
+    Growth,
+    Surrogate,
+}
+
+const ROUTES: [Route; 7] = [
+    Route::Fixed,
+    Route::Random,
+    Route::Local,
+    Route::Trace,
+    Route::Perturb,
+    Route::Growth,
+    Route::Surrogate,
+];
+type Signal = [i16; DIM];
+
+fn sign(score: i32) -> i16 {
+    if score < 0 {
+        -1
+    } else {
+        1
+    }
+}
+
+fn signal(x: u8) -> Signal {
+    std::array::from_fn(|i| if i == 8 || x & (1 << i) != 0 { 1 } else { -1 })
+}
+
+fn dot(x: &Signal, w: &Signal) -> i32 {
+    x.iter()
+        .zip(w)
+        .map(|(&a, &b)| i32::from(a) * i32::from(b))
+        .sum()
+}
+
+fn step(w: &mut i16, delta: i32) {
+    *w = (i32::from(*w) + delta).clamp(-i32::from(WEIGHT_LIMIT), i32::from(WEIGHT_LIMIT)) as i16;
+}
+
+#[derive(Clone)]
+struct Net {
+    linear: Signal,
+    units: [Signal; HIDDEN],
+    output: [i16; HIDDEN],
+    count: usize,
+}
+
+impl Net {
+    fn new(route: Route, seed: u64) -> Self {
+        let mut net = Self {
+            linear: [0; DIM],
+            units: [[0; DIM]; HIDDEN],
+            output: [0; HIDDEN],
+            count: 0,
+        };
+        if matches!(route, Route::Surrogate | Route::Perturb) {
+            net.count = HIDDEN;
+            for (i, u) in net.units.iter_mut().enumerate() {
+                for (j, w) in u.iter_mut().enumerate() {
+                    *w = if mix64(seed ^ (i * DIM + j) as u64) & 1 == 0 {
+                        1
+                    } else {
+                        -1
+                    };
+                }
+                net.output[i] = if i % 2 == 0 { 1 } else { -1 };
+            }
+        }
+        net
+    }
+
+    fn forward(&self, x: &Signal) -> ([i32; HIDDEN], i32) {
+        let mut pre = [0; HIDDEN];
+        let mut y = dot(x, &self.linear);
+        for (i, p) in pre.iter_mut().enumerate().take(self.count) {
+            *p = dot(x, &self.units[i]);
+            y += i32::from(self.output[i]) * i32::from(sign(*p));
+        }
+        (pre, y)
+    }
+
+    fn local(&mut self, x: &Signal, label: i16, backprop: bool) {
+        let (pre, y) = self.forward(x);
+        if y * i32::from(label) >= 1 {
+            return;
+        }
+        for (w, &v) in self.linear.iter_mut().zip(x) {
+            step(w, i32::from(label * v));
+        }
+        for (i, &p) in pre.iter().enumerate().take(self.count) {
+            // Stored Q3 hidden weights use a straight-through window of one real unit.
+            // A one-eighth real update corresponds to one stored integer step.
+            let upstream = i32::from(label) * i32::from(self.output[i]);
+            if backprop && p.abs() <= 8 {
+                for (w, &v) in self.units[i].iter_mut().zip(x) {
+                    step(w, upstream * i32::from(v));
+                }
+            }
+            step(&mut self.output[i], i32::from(label * sign(p)));
+        }
+    }
+
+    fn perturb(&mut self, x: &Signal, label: i16, draw: u64) {
+        let index = draw as usize % (HIDDEN * (DIM + 1) + DIM);
+        let delta = if draw & (1 << 32) != 0 { 1 } else { -1 };
+        let baseline = self.forward(x).1;
+        let mut fork = self.clone();
+        let param = if index < DIM {
+            &mut fork.linear[index]
+        } else {
+            let (unit, lane) = ((index - DIM) / (DIM + 1), (index - DIM) % (DIM + 1));
+            if lane == DIM {
+                &mut fork.output[unit]
+            } else {
+                &mut fork.units[unit][lane]
+            }
+        };
+        step(param, delta);
+        let loss = |y: i32| (1 - i32::from(label) * y).max(0);
+        if loss(fork.forward(x).1) < loss(baseline) {
+            *self = fork;
+        }
+    }
+
+    fn eligibility(&mut self, x: &Signal, label: i16, draw: u64) {
+        // Binary contextual bandit. Outside the explore branch, choose greedily.
+        let chosen = if draw & 3 == 0 {
+            sign(((draw >> 2) & 1) as i32 * 2 - 1)
+        } else {
+            sign(self.forward(x).1)
+        };
+        let mut trace = x.map(|v| v * chosen * 16);
+        let delay = 1 + (draw >> 8) % 3;
+        for _ in 0..delay {
+            for v in &mut trace {
+                *v /= 2;
+            }
+        }
+        let reward = if chosen == label { 1 } else { -1 };
+        for (w, e) in self.linear.iter_mut().zip(trace) {
+            step(w, i32::from(e * reward));
+        }
+    }
+}
+
+fn classify(net: &Net, route: Route, x: u8, seed: u64) -> i16 {
+    if route == Route::Random {
+        sign((mix64(seed ^ u64::from(x)) & 1) as i32 * 2 - 1)
+    } else {
+        sign(net.forward(&signal(x)).1)
+    }
+}
+
+// Split by byte identity, without replacement. All 128 test inputs are disjoint from tuning
+// and fitting inputs. This tests interpolating a common hidden rule, not transfer to new rules.
+fn order(seed: u64) -> [u8; 256] {
+    let mut keys = std::array::from_fn(|i| i as u8);
+    keys.sort_by_key(|&x| mix64(seed ^ u64::from(x)));
+    keys
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Task {
+    Single,
+    Pair,
+}
+struct Teacher {
+    a: u8,
+    b: u8,
+    flip: bool,
+    task: Task,
+}
+impl Teacher {
+    fn new(seed: u64, task: Task) -> Self {
+        let key = mix64(seed);
+        let a = (key % 8) as u8;
+        let b = (a + 1 + ((key >> 8) % 7) as u8) % 8;
+        Self {
+            a,
+            b,
+            flip: key & (1 << 32) != 0,
+            task,
+        }
+    }
+    fn label(&self, x: u8) -> i16 {
+        let a = (x >> self.a) & 1;
+        let bit = match self.task {
+            Task::Single => a,
+            Task::Pair => a ^ ((x >> self.b) & 1),
+        };
+        if (bit != 0) ^ self.flip {
+            1
+        } else {
+            -1
+        }
+    }
+}
+
+type Sample = (u8, i16);
+fn hits(net: &Net, samples: &[Sample]) -> usize {
+    samples
+        .iter()
+        .filter(|&&(x, y)| sign(net.forward(&signal(x)).1) == y)
+        .count()
+}
+
+fn grow(net: &mut Net, train: &[Sample], val: &[Sample], seed: u64) {
+    if net.count == HIDDEN {
+        return;
+    }
+    let mut candidate = net.clone();
+    let i = candidate.count;
+    candidate.count += 1;
+    // Propose a sparse threshold feature on two distinct lanes, chosen without labels.
+    let a = (seed % 8) as usize;
+    let b = (a + 1 + ((seed >> 8) % 7) as usize) % 8;
+    candidate.units[i][a] = if seed & 256 == 0 { 1 } else { -1 };
+    candidate.units[i][b] = if seed & 512 == 0 { 1 } else { -1 };
+    candidate.units[i][8] = -1;
+    // Train only the new readout on the residual. Keep the existing representation frozen.
+    for &(x, y) in train {
+        let (pre, score) = candidate.forward(&signal(x));
+        if score * i32::from(y) <= 0 {
+            step(&mut candidate.output[i], i32::from(y * sign(pre[i])));
+        }
+    }
+    // A structural proposal must pay one extra validation error per added unit.
+    if hits(&candidate, val) > hits(net, val) + 1 {
+        *net = candidate;
+    }
+}
+
+fn fit(route: Route, train: &[Sample], validation: &[Sample], seed: u64) -> Net {
+    let mut net = Net::new(route, seed);
+    for epoch in 0..EPOCHS {
+        for (i, &(x, label)) in train.iter().enumerate() {
+            let features = signal(x);
+            let draw = mix64(seed ^ (epoch * TRAIN + i) as u64);
+            match route {
+                Route::Fixed | Route::Random => (),
+                Route::Local | Route::Growth => net.local(&features, label, false),
+                Route::Surrogate => net.local(&features, label, true),
+                Route::Trace => net.eligibility(&features, label, draw),
+                Route::Perturb => net.perturb(&features, label, draw),
+            }
+        }
+        if route == Route::Growth {
+            grow(&mut net, train, validation, mix64(seed ^ epoch as u64));
+        }
+    }
+    net
+}
+
+fn main() {
+    println!("task,seed,route,train_unique,validation_unique,test_unique,correct,hidden_units,model_bytes,elapsed_us");
+    for task in [Task::Single, Task::Pair] {
+        for seed in 0..8 {
+            let teacher = Teacher::new(mix64(seed ^ 0x5445_4143_4845_5200), task);
+            let keys = order(mix64(seed ^ 0x53504c4954));
+            let (train, rest) = keys.split_at(TRAIN);
+            let (validation, test) = rest.split_at(VALID);
+            let labeled = |keys: &[u8]| {
+                keys.iter()
+                    .map(|&x| (x, teacher.label(x)))
+                    .collect::<Vec<_>>()
+            };
+            let train = labeled(train);
+            let validation = labeled(validation);
+            for route in ROUTES {
+                let t = Instant::now();
+                let learner_seed = mix64(seed ^ 0x4c45_4152_4e45_5200);
+                let net = fit(route, &train, &validation, learner_seed);
+                let correct = test
+                    .iter()
+                    .filter(|&&x| classify(&net, route, x, learner_seed) == teacher.label(x))
+                    .count();
+                println!(
+                    "{task:?},{seed},{route:?},{TRAIN},{VALID},{},{correct},{},{},{}",
+                    test.len(),
+                    net.count,
+                    std::mem::size_of::<Net>(),
+                    t.elapsed().as_micros()
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn splits_are_disjoint_and_complete() {
+        for seed in 0..8 {
+            let mut keys = order(seed);
+            keys.sort_unstable();
+            assert!(keys.iter().enumerate().all(|(i, &x)| usize::from(x) == i));
+        }
+    }
+    #[test]
+    fn saturation_and_delay_boundaries() {
+        let mut w = 511;
+        step(&mut w, 32);
+        assert_eq!(w, 512);
+        step(&mut w, -2048);
+        assert_eq!(w, -512);
+        let mut n = Net::new(Route::Trace, 0);
+        n.eligibility(&signal(0), 1, 0);
+        assert!(n.linear.iter().any(|w| w.abs() == 8));
+    }
+    #[test]
+    fn rejected_growth_rolls_back() {
+        let mut n = Net::new(Route::Growth, 0);
+        let before = n.forward(&signal(0));
+        grow(&mut n, &[(0, -1)], &[], 7);
+        assert_eq!(n.count, 0);
+        assert_eq!(n.forward(&signal(0)), before);
+    }
+}
