@@ -33,3 +33,6 @@ O8 Lean trusted boundary, proof format, Rust refinement strategy and CI toolchai
 O9 operational memory/compute/time budgets, release acceptance thresholds, checkpointing and observability.
 O10 release scope: baseline 1.0 versus experimental features; do not mark WP complete without evidence.
 Resolve O1/O2/O4/O5/O7 first as architectural contracts; exact thresholds/topology should be selected empirically. Owner review of alternatives required, not a silent approval.
+
+## Council outcome
+O1–O10 architectural directions approved by owner; see COUNCIL_RESOLUTIONS.md for exact scope and communication/information exchange instinct. Above open questions now concern implementation details and experimental choices, not approval of the broad direction.
