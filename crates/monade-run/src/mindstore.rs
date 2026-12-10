@@ -400,8 +400,13 @@ fn learned_of(dir: &Path, entries: &[Entry]) -> Result<Vec<u8>, MindStoreError> 
 /// Loads the mind in `dir`; a new mind only if nothing was ever saved there. A lost or corrupt
 /// checkpoint is an error ([`MindStoreError::Lost`]), never a new mind.
 pub fn load(dir: &Path) -> Result<Mind, MindStoreError> {
+    load_with_learned(dir).map(|(mind, _)| mind)
+}
+
+/// Reads a mind and its work list from the same pinned manifest.
+pub fn load_with_learned(dir: &Path) -> Result<(Mind, Vec<u8>), MindStoreError> {
     read_snapshot(dir, || match locate(dir)? {
-        None => Ok(Mind::new()),
+        None => Ok((Mind::new(), Vec::new())),
         Some(g) => load_gen(&g).map_err(|e| corrupt(dir, &g, e)),
     })
 }
@@ -417,7 +422,7 @@ pub fn current(dir: &Path) -> PathBuf {
         .unwrap_or_else(|| dir.to_path_buf())
 }
 
-fn load_gen(dir: &Path) -> Result<Mind, MindStoreError> {
+fn load_gen(dir: &Path) -> Result<(Mind, Vec<u8>), MindStoreError> {
     let entries = manifest(dir)?;
     let mut mind = Mind::new();
     for name in Mind::ARENAS {
@@ -436,14 +441,14 @@ fn load_gen(dir: &Path) -> Result<Mind, MindStoreError> {
             MindStoreError::Lost(format!("{err} (a page may not match its hash)"))
         })?;
     }
-    learned_of(dir, &entries)?;
+    let learned = learned_of(dir, &entries)?;
     if mind.mixer_restarted() {
         eprintln!(
             "note: the mixer of this mind was saved by an older Monade: it starts again \
              (the contexts and the dictionary are kept); the next save writes the new one"
         );
     }
-    Ok(mind)
+    Ok((mind, learned))
 }
 
 /// The quick check of the generation `g`: its manifest, and every arena it names present with
@@ -529,6 +534,7 @@ fn sync_directory(dir: &Path) -> Result<(), MindStoreError> {
 }
 
 /// Saves the mind in `dir`, keeping the list of works it has read.
+#[cfg(test)]
 pub fn save(dir: &Path, mind: &Mind) -> Result<(), MindStoreError> {
     let _guard = writer_lock(dir)?;
     let learned = learned_current(dir)?;
@@ -775,8 +781,8 @@ mod tests {
         assert_eq!(folders(&d), ["gen-000001", "gen-000002"]);
         for name in folders(&d) {
             let g = d.join(name);
-            let restored = load_gen(&g).unwrap();
-            match learned_of(&g, &manifest(&g).unwrap()).unwrap().as_slice() {
+            let (restored, learned) = load_gen(&g).unwrap();
+            match learned.as_slice() {
                 b"first" => assert_eq!(restored.to_arenas(), first.to_arenas()),
                 b"second" => assert_eq!(restored.to_arenas(), second.to_arenas()),
                 _ => panic!("unexpected learned list"),

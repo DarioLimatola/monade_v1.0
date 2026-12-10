@@ -911,7 +911,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let bench_started = Instant::now();
     let all = works(dir)?;
     let held = if s.unseal { "test" } else { "validation" };
-    let (mut mind, train_works) = match &s.mind {
+    let (mut mind, train_works, learned_count) = match &s.mind {
         Some(m) => {
             if !crate::mindstore::exists(m) {
                 return Err(std::io::Error::new(
@@ -920,13 +920,15 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
                 ));
             }
             eprintln!("bench: loading the mind in {}", m.display());
-            let mind =
-                crate::mindstore::load(m).map_err(|e| std::io::Error::other(e.to_string()))?;
-            (mind, Vec::new())
+            let (mind, bytes) = crate::mindstore::load_with_learned(m)
+                .map_err(|e| std::io::Error::other(e.to_string()))?;
+            let learned = std::str::from_utf8(&bytes)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+            (mind, Vec::new(), learned.lines().count())
         }
         None => {
             eprintln!("bench: allocating training mind ({} MB)", s.memory >> 20);
-            (Mind::with_memory(s.memory), training(&all))
+            (Mind::with_memory(s.memory), training(&all), 0)
         }
     };
     mind.set_near(s.near);
@@ -992,11 +994,8 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     // Said before the held-out works are read (the mind learns while it reads them).
     let from_mind = s.mind.as_ref().map(|m| {
         let st = mind.stats();
-        let learned = crate::mindstore::load_learned(m)
-            .map(|b| String::from_utf8_lossy(&b).lines().count())
-            .unwrap_or(0);
         format!(
-            "training    none, mind from {} ({} units · {} contexts · {} links · {learned} works learned · table {} MB)",
+            "training    none, mind from {} ({} units · {} contexts · {} links · {learned_count} works learned · table {} MB)",
             m.display(),
             st.units,
             st.contexts,

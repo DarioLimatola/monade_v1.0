@@ -8,8 +8,8 @@
 //! it), and only when the `Host` is this computer (no DNS rebinding). Long work runs
 //! as one background job at a time, shown at the bottom of the page.
 
+use crate::learn::TrainingMind;
 use crate::{bench, learn, mindstore};
-use monade_core::mind::Mind;
 use std::io::{BufRead as _, Read as _};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -78,7 +78,7 @@ pub struct Specchio {
     pub mind_dir: PathBuf,
     /// The corpus (made by `tools library export`).
     pub corpus: PathBuf,
-    mind: Arc<Mutex<Mind>>,
+    mind: Arc<Mutex<TrainingMind>>,
     job: Arc<Mutex<Job>>,
     stop: Arc<AtomicBool>,
     child: Arc<Mutex<Option<Child>>>,
@@ -92,7 +92,7 @@ impl Specchio {
         mind_dir: PathBuf,
         corpus: PathBuf,
     ) -> Result<Specchio, mindstore::MindStoreError> {
-        let mind = mindstore::load(&mind_dir)?;
+        let mind = TrainingMind::load(&mind_dir)?;
         Ok(Specchio {
             dir,
             runs,
@@ -106,7 +106,7 @@ impl Specchio {
     }
 
     fn save(&self) -> String {
-        match mindstore::save(&self.mind_dir, &lock(&self.mind)) {
+        match lock(&self.mind).save(&self.mind_dir) {
             Ok(()) => format!("mind saved in {}", self.mind_dir.display()),
             Err(e) => format!("NOT SAVED: {e}"),
         }
@@ -125,7 +125,8 @@ impl Specchio {
     }
 
     fn stats(&self) -> String {
-        let m = lock(&self.mind);
+        let guard = lock(&self.mind);
+        let m = &guard.mind;
         let (st, life, mem) = (m.stats(), m.life(), m.memory_bytes());
         format!(
             "units     {}\ncontexts  {}\nlinks     {}  (score 1: {} · 2-3: {} · 4-15: {} · 16-63: {} · 64-253: {} · 254: {})\nscars     {}\nsleeps    {}\nread      {} characters · {}.{:03} bits per character\nmemory    about {} MB\nfolder    {}\n",
@@ -149,7 +150,7 @@ impl Specchio {
     }
 
     fn read(&self, t: &str) -> String {
-        let r = lock(&self.mind).read(t);
+        let r = lock(&self.mind).mind.read(t);
         format!(
             "{} characters · {} units ({} new) · {}.{:03} bits per character · first choice right {}‰\n{}\n",
             r.chars,
@@ -166,7 +167,7 @@ impl Specchio {
     fn predict(&self, body: &str) -> String {
         let (first, prompt) = body.split_once('\n').unwrap_or(("24", body));
         let n = first.trim().parse::<usize>().unwrap_or(24).min(400);
-        crate::talk::prediction(&lock(&self.mind), prompt, n)
+        crate::talk::prediction(&lock(&self.mind).mind, prompt, n)
     }
 
     fn job_text(&self) -> String {
@@ -249,14 +250,14 @@ impl Specchio {
                 if cut < rest.len() {
                     cut = rest[..cut].rfind('\n').map_or(cut, |i| i + 1);
                 }
-                let x = lock(&mind).read(&rest[..cut]);
+                let x = lock(&mind).mind.read(&rest[..cut]);
                 r.chars += x.chars;
                 r.units += x.units;
                 r.novel += x.novel;
                 r.cost_q16 += x.cost_q16;
                 rest = &rest[cut..];
             }
-            let saved = mindstore::save(&dir, &lock(&mind))
+            let saved = lock(&mind).save(&dir)
                 .map_or_else(|e| format!("NOT SAVED: {e}"), |()| "saved".into());
             format!(
                 "{}: {} characters · {} units ({} new) · {}.{:03} bits per character · mind {saved}",
@@ -411,7 +412,7 @@ impl Specchio {
             "/api/read" => ok(self.read(body)),
             "/api/predict" => ok(self.predict(body)),
             "/api/sleep" => {
-                let s = lock(&self.mind).sleep();
+                let s = lock(&self.mind).mind.sleep();
                 ok(format!(
                     "{} links before · {} deleted (scarred) · {} contexts removed\n{}\n",
                     s.links_before,

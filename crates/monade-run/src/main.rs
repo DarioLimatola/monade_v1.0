@@ -627,7 +627,7 @@ fn scaled_number(a: &Args, name: &str, unit: u64, minimum: u64) -> Result<Option
 
 fn read_command(a: &Args) -> Result<String, CliError> {
     let dir = mind_dir(a);
-    let mut mind = mindstore::load(&dir)?;
+    let (mut mind, learned) = mindstore::load_with_learned(&dir)?;
     let path = PathBuf::from(&a.positional[0]);
     let bytes =
         std::fs::read(&path).map_err(|e| CliError::Store(StoreError::Io(path.clone(), e)))?;
@@ -635,7 +635,7 @@ fn read_command(a: &Args) -> Result<String, CliError> {
     let start = std::time::Instant::now();
     let r = mind.read(&text);
     let ms = start.elapsed().as_millis();
-    mindstore::save(&dir, &mind)?;
+    mindstore::save_with(&dir, &mind, &learned)?;
     Ok(format!(
         "read {}: {} characters · {} units ({} new) · {}.{:03} bits per character · first choice right {}‰ · {ms} ms\nmind saved in {}\n",
         path.display(),
@@ -668,9 +668,9 @@ fn predict_command(a: &Args) -> Result<String, CliError> {
 
 fn sleep_command(a: &Args) -> Result<String, CliError> {
     let dir = mind_dir(a);
-    let mut mind = mindstore::load(&dir)?;
+    let (mut mind, learned) = mindstore::load_with_learned(&dir)?;
     let s = mind.sleep();
-    mindstore::save(&dir, &mind)?;
+    mindstore::save_with(&dir, &mind, &learned)?;
     Ok(format!(
         "sleep: {} links before · {} deleted (scarred) · {} contexts removed\n",
         s.links_before, s.deleted, s.contexts_removed
@@ -733,7 +733,7 @@ fn corpus(a: &Args) -> PathBuf {
 fn learn_command(a: &Args) -> Result<String, CliError> {
     self_test(a)?;
     let dir = mind_dir(a);
-    let mind = std::sync::Mutex::new(mindstore::load(&dir)?);
+    let mind = std::sync::Mutex::new(learn::TrainingMind::load(&dir)?);
     let s = learn::Settings {
         memory: memory(a)?,
         limit: scaled_number(a, "limit", 1 << 20, 0)?,
