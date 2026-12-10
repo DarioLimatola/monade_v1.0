@@ -12,3 +12,6 @@ Consult docs/design/constitution.md, addresses-and-planes.md, structure-v8.md, r
 
 ## December 10 reconciliation notice
 Historical Ludus D1–D34 source recovered as LUDUS_SPEC_V2_ORIGINAL.txt. Its numbering overlaps this review register; these are distinct namespaces and exact content must be reconciled, including D34 word layout and 3+2 Logos field. Earlier statements about unrecovered historical wording do not imply the restored source is absent. Tesseract-first dependency superseded by Monade-only direction. Owner requests relational memory direction, vision linked to words/ideas, spatial and temporal cognition, structured data, internal 3D exploration, audio after vision, and optional Lean verification. Exact implementation and scope choices remain open as O1–O10 in COGNITIVE_ARCHITECTURE_ADDENDUM.md. No new D numbering or constitutional changes without approval.
+
+## Owner approval — O1–O10 (2026-12-10)
+All ten council directions approved with communication and information exchange added to O6. See COUNCIL_RESOLUTIONS.md (authoritative for these resolutions). Detailed neural learning algorithm and engineering parameters remain open. No new historical D numbering.
