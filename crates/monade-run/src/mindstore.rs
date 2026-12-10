@@ -324,6 +324,9 @@ fn manifest(dir: &Path) -> Result<Vec<Entry>, MindStoreError> {
                 if !Mind::ARENAS.contains(name) && *name != LEARNED {
                     return Err(bad(format!("unknown arena `{name}`")));
                 }
+                if out.iter().any(|e| e.name == *name) {
+                    return Err(bad(format!("duplicate arena {name}")));
+                }
                 let size = size
                     .parse()
                     .map_err(|_| bad(format!("bad size of {name}")))?;
@@ -456,10 +459,34 @@ pub fn load_learned(dir: &Path) -> Result<Vec<u8>, MindStoreError> {
     }
 }
 
+/// Keep the lock file at a stable path across generations. Closing the descriptor
+/// releases the operating-system lock even if a writer terminates early.
+fn writer_lock(dir: &Path) -> Result<File, MindStoreError> {
+    fs::create_dir_all(dir).map_err(io_err(dir))?;
+    let path = dir.join(".writer.lock");
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&path)
+        .map_err(io_err(&path))?;
+    file.lock().map_err(io_err(&path))?;
+    Ok(file)
+}
+
+#[cfg(unix)]
+fn sync_directory(dir: &Path) -> Result<(), MindStoreError> {
+    File::open(dir)
+        .and_then(|d| d.sync_all())
+        .map_err(io_err(dir))
+}
+
 /// Saves the mind in `dir`, keeping the list of works it has read.
 pub fn save(dir: &Path, mind: &Mind) -> Result<(), MindStoreError> {
+    let _guard = writer_lock(dir)?;
     let learned = load_learned(dir)?;
-    save_with(dir, mind, &learned)
+    save_locked(dir, mind, &learned)
 }
 
 /// Saves the mind and the list of works it has read, as one, atomically: everything is written
@@ -470,12 +497,20 @@ pub fn save(dir: &Path, mind: &Mind) -> Result<(), MindStoreError> {
 /// refused ([`MindStoreError::Lost`]): it is never overwritten. The pages are checked by every
 /// load, not here (a save would read the whole mind again).
 pub fn save_with(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreError> {
-    fs::create_dir_all(dir).map_err(io_err(dir))?;
+    let _guard = writer_lock(dir)?;
+    save_locked(dir, mind, learned)
+}
+
+fn save_locked(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreError> {
     let old = locate(dir)?;
     if let Some(g) = &old {
         complete(g).map_err(|e| corrupt(dir, g, e))?;
     }
-    let n = generations(dir).last().map_or(0, |(n, _)| *n) + 1;
+    let n = generations(dir)
+        .last()
+        .map_or(0, |(n, _)| *n)
+        .checked_add(1)
+        .ok_or_else(|| MindStoreError::Invalid("generation number exhausted".into()))?;
     let name = format!("{GEN}{n:06}");
     let next = dir.join(&name);
     let tmp = dir.join(format!("{name}{TMP}"));
@@ -483,12 +518,18 @@ pub fn save_with(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStor
         fs::remove_dir_all(&tmp).map_err(io_err(&tmp))?;
     }
     save_gen(&tmp, mind, learned)?;
+    #[cfg(unix)]
+    sync_directory(&tmp)?;
     fault("folder")?;
     fs::rename(&tmp, &next).map_err(io_err(&next))?;
+    #[cfg(unix)]
+    sync_directory(dir)?;
     fault("current")?;
     let ctmp = dir.join(format!("{CURRENT}{TMP}"));
     write_synced(&ctmp, format!("{name}\n").as_bytes())?;
     fs::rename(&ctmp, dir.join(CURRENT)).map_err(io_err(dir))?;
+    #[cfg(unix)]
+    sync_directory(dir)?;
     tidy(dir, &name, old.as_deref());
     Ok(())
 }
@@ -673,6 +714,29 @@ mod tests {
             "{m}"
         );
         fs::write(d.join(CURRENT), format!("{previous}\n")).unwrap();
+    }
+
+    #[test]
+    fn concurrent_save_publishes_whole_generations() {
+        let d = folder("concurrent");
+        let (first, second) = minds();
+        std::thread::scope(|scope| {
+            let one = scope.spawn(|| save_with(&d, &first, b"first"));
+            let two = scope.spawn(|| save_with(&d, &second, b"second"));
+            one.join().unwrap().unwrap();
+            two.join().unwrap().unwrap();
+        });
+        assert_eq!(folders(&d), ["gen-000001", "gen-000002"]);
+        for name in folders(&d) {
+            let g = d.join(name);
+            let restored = load_gen(&g).unwrap();
+            match learned_of(&g, &manifest(&g).unwrap()).unwrap().as_slice() {
+                b"first" => assert_eq!(restored.to_arenas(), first.to_arenas()),
+                b"second" => assert_eq!(restored.to_arenas(), second.to_arenas()),
+                _ => panic!("unexpected learned list"),
+            }
+        }
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]
