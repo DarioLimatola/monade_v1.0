@@ -36,6 +36,7 @@ monade-run — the only writer of point 0 and of the specifications
 USAGE
   monade-run show
   monade-run ask SUBJECT PREDICATE OBJECT --context NAME --at TICK --evidence FILE
+  monade-run reason SUBJECT PREDICATE OBJECT --context NAME --at TICK --evidence FILE [--transitive PREDICATE] [--fuel N]
   monade-run check   [--runs R]
   monade-run read    FILE [--mind M]
   monade-run predict TEXT [--mind M] [--length N]
@@ -328,7 +329,8 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
             a.only(&["mind"], 1)?;
             read_command(&a)
         }
-        "ask" => ask::run(&a),
+        "ask" => ask::run(&a, false),
+        "reason" => ask::run(&a, true),
         "predict" => {
             a.only(&["mind", "length"], 1)?;
             predict_command(&a)

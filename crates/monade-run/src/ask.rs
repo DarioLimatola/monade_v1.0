@@ -5,8 +5,13 @@ use monade_core::relation::{Claim, Graph, Status, World};
 use serde_json::json;
 use std::io::Read;
 
-pub(crate) fn run(args: &Args) -> Result<String, CliError> {
-    args.only(&["evidence", "context", "at"], 3)?;
+pub(crate) fn run(args: &Args, infer: bool) -> Result<String, CliError> {
+    let extra: &[&str] = if infer {
+        &["evidence", "context", "at", "transitive", "fuel"]
+    } else {
+        &["evidence", "context", "at"]
+    };
+    args.only(extra, 3)?;
     let path = args.required("evidence")?;
     let time = args
         .required("at")?
@@ -29,6 +34,34 @@ pub(crate) fn run(args: &Args) -> Result<String, CliError> {
     let predicate = &args.positional[1];
     let object = &args.positional[2];
     let claim = Claim::binary(World::External, context, predicate, subject, object);
+    if infer {
+        use monade_core::reasoning::{reason, Rule};
+        let rule = match args.flag("transitive") {
+            Some(name) if name == predicate => Rule::Transitive,
+            Some(_) => {
+                return Err(CliError::Usage(
+                    "--transitive must name the queried predicate".into(),
+                ))
+            }
+            None => Rule::Direct,
+        };
+        let fuel = args
+            .flag("fuel")
+            .unwrap_or("4096")
+            .parse::<usize>()
+            .map_err(|_| CliError::Usage("--fuel requires a nonnegative integer".into()))?;
+        let answer = reason(&graph, &claim, time, rule, fuel);
+        return Ok(format!(
+            "{}\n",
+            json!({
+                "method": "declared_rule_search", "status": answer.status.as_str(),
+                "at":time, "context":context, "subject":subject,"predicate":predicate,"object":object,
+                "transitive": args.flag("transitive"), "steps":answer.steps, "trace":answer.trace,
+                "evidence":witnesses(&graph, answer.evidence)?,
+                "proof_confidence":answer.confidence
+            })
+        ));
+    }
     let result = graph.query(&claim, time);
     let status = match result.status() {
         Status::Supported => "supported",
@@ -36,22 +69,30 @@ pub(crate) fn run(args: &Args) -> Result<String, CliError> {
         Status::Conflicting => "conflicting",
         Status::Unknown => "unknown",
     };
-    let mut evidence = Vec::new();
-    for (origin, rows) in result.by_origin {
-        for (row, positive) in rows {
-            let (_, attribution) = graph
-                .witness(row)
-                .ok_or_else(|| CliError::Tool("missing evidence witness".into()))?;
-            evidence.push(json!({"row": row, "source": origin, "positive": positive,
-                "source_confidence": attribution.confidence}));
-        }
-    }
-    Ok(
+    let rows = result.by_origin.into_values().flatten().map(|(row, _)| row);
+    Ok(format!(
+        "{}\n",
         json!({"method": "direct_observation", "status": status, "at": time,
         "context": context, "subject": subject, "predicate": predicate, "object": object,
-        "evidence": evidence})
-        .to_string(),
-    )
+        "evidence": witnesses(&graph, rows)?})
+    ))
+}
+
+fn witnesses(
+    graph: &Graph,
+    rows: impl IntoIterator<Item = usize>,
+) -> Result<Vec<serde_json::Value>, CliError> {
+    rows.into_iter()
+        .map(|row| {
+            let (claim, attribution) = graph
+                .witness(row)
+                .ok_or_else(|| CliError::Tool("missing evidence witness".into()))?;
+            Ok(
+                json!({"row":row,"source":attribution.source,"positive":attribution.positive,
+            "predicate":claim.predicate,"source_confidence":attribution.confidence}),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -78,7 +119,7 @@ mod tests {
                 t,
             ]
             .map(str::to_owned);
-            let result = run(&Args::parse(&arguments).unwrap()).unwrap();
+            let result = run(&Args::parse(&arguments).unwrap(), false).unwrap();
             serde_json::from_str::<serde_json::Value>(&result).unwrap()
         };
         assert_eq!(reply("a", "b", "2")["evidence"][0]["row"], 1);
