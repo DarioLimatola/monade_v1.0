@@ -134,6 +134,23 @@ pub struct Example {
     pub target: u8,
 }
 
+fn validate_split(train: &[Example], validation: &[Example]) -> Result<(), &'static str> {
+    if train.len() < 4
+        || validation.len() < 4
+        || train.len() > 256
+        || validation.len() > 256 - train.len()
+    {
+        return Err("need at least four distinct inputs per split within the byte domain");
+    }
+    let mut used = [false; 256];
+    for e in train.iter().chain(validation) {
+        if std::mem::replace(&mut used[usize::from(e.input)], true) {
+            return Err("repeated example input");
+        }
+    }
+    Ok(())
+}
+
 impl Library {
     /// Maximum number of entries per registry.
     pub const CAPACITY: usize = 256;
@@ -233,19 +250,7 @@ impl Library {
         validation: &[Example],
         source: u64,
     ) -> Result<Option<FunctionId>, &'static str> {
-        if train.len() < 4
-            || validation.len() < 4
-            || train.len() > 256
-            || validation.len() > 256 - train.len()
-        {
-            return Err("need at least four distinct inputs per split within the byte domain");
-        }
-        let mut used = [false; 256];
-        for e in train.iter().chain(validation) {
-            if std::mem::replace(&mut used[usize::from(e.input)], true) {
-                return Err("repeated example input");
-            }
-        }
+        validate_split(train, validation)?;
         let choices = std::iter::once(Primitive::Reverse)
             .chain((0..8).map(Primitive::Rotate))
             .chain((0..=255).map(Primitive::Xor))
@@ -262,6 +267,77 @@ impl Library {
         }
         self.register(
             Program::Primitive(p),
+            source,
+            train.len() as u16,
+            validation.len() as u16,
+        )
+        .map(Some)
+    }
+    /// Search over ordered pairs of existing functions using training targets only.
+    /// Skip tasks that an existing single function already fits. Among exact fits choose
+    /// the cheapest program, breaking ties by content IDs. Validate the selected pair once.
+    /// Pair enumeration is deterministic and bounded by `max_pairs` (at most 4,096).
+    pub fn discover_composition(
+        &mut self,
+        train: &[Example],
+        validation: &[Example],
+        source: u64,
+        max_pairs: usize,
+    ) -> Result<Option<FunctionId>, &'static str> {
+        validate_split(train, validation)?;
+        if !(1..=4096).contains(&max_pairs) {
+            return Err("pair budget outside 1..=4096");
+        }
+        if self.entries.iter().any(|(id, e)| {
+            e.meta.input == Kind::Byte
+                && e.meta.output == Kind::Byte
+                && train
+                    .iter()
+                    .all(|x| self.apply(*id, Value::Byte(x.input)) == Ok(Value::Byte(x.target)))
+        }) {
+            return Ok(None);
+        }
+        let fits = |a, b, data: &[Example]| {
+            data.iter().all(|x| {
+                self.apply(a, Value::Byte(x.input))
+                    .and_then(|y| self.apply(b, y))
+                    == Ok(Value::Byte(x.target))
+            })
+        };
+        let mut best = None;
+        let mut tried = 0;
+        'search: for (&a, first) in &self.entries {
+            if first.meta.input != Kind::Byte {
+                continue;
+            }
+            for (&b, second) in &self.entries {
+                let depth = 1 + first.meta.depth.max(second.meta.depth);
+                let cost = 1 + first.meta.cost + second.meta.cost;
+                if first.meta.output != second.meta.input
+                    || second.meta.output != Kind::Byte
+                    || depth > Self::MAX_DEPTH
+                    || cost > Self::MAX_COST
+                {
+                    continue;
+                }
+                if tried == max_pairs {
+                    break 'search;
+                }
+                tried += 1;
+                let candidate = (cost, a, b);
+                if best.is_none_or(|prior| candidate < prior) && fits(a, b, train) {
+                    best = Some(candidate);
+                }
+            }
+        }
+        let Some((_, a, b)) = best else {
+            return Ok(None);
+        };
+        if !fits(a, b, validation) {
+            return Ok(None);
+        }
+        self.register(
+            Program::Compose(a, b),
             source,
             train.len() as u16,
             validation.len() as u16,
@@ -348,6 +424,36 @@ mod tests {
         }
         assert_eq!(lib.metadata(f).unwrap().cost, 63);
         assert!(lib.compose(f, f, 3).is_err());
+    }
+
+    #[test]
+    fn search_selects_order_by_examples_and_abstains_on_redundant_composition() {
+        let mut lib = Library::default();
+        lib.primitive(Primitive::Xor(27), 10).unwrap();
+        lib.primitive(Primitive::Add(41), 20).unwrap();
+        let data: Vec<_> = (0..64u8)
+            .map(|x| Example {
+                input: x,
+                target: (x ^ 27).wrapping_add(41),
+            })
+            .collect();
+        let (train, validation) = data.split_at(32);
+        let id = lib
+            .discover_composition(train, validation, 30, 4)
+            .unwrap()
+            .unwrap();
+        assert_eq!(lib.metadata(id).unwrap().validation, 32);
+        assert!(lib
+            .discover_composition(train, validation, 31, 4)
+            .unwrap()
+            .is_none());
+        let reload = Library::decode(&lib.encode()).unwrap();
+        for x in 64..=255 {
+            assert_eq!(
+                reload.apply(id, Value::Byte(x)),
+                Ok(Value::Byte((x ^ 27).wrapping_add(41)))
+            );
+        }
     }
 
     #[test]

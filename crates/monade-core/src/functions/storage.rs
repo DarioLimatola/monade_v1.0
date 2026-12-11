@@ -85,20 +85,17 @@ impl Library {
             if (training, validation) != (0, 0)
                 && (training < 4
                     || validation < 4
-                    || u32::from(training) + u32::from(validation) > 256
-                    || !matches!(
-                        program,
-                        Program::Primitive(
-                            Primitive::Xor(_)
-                                | Primitive::Rotate(_)
-                                | Primitive::Add(_)
-                                | Primitive::Reverse
-                        )
-                    ))
+                    || u32::from(training) + u32::from(validation) > 256)
             {
                 return Err("invalid discovery metadata");
             }
             library.register(program, source, training, validation)?;
+            let saved = library.entries.get(&program.id()).ok_or("missing entry")?;
+            if training > 0
+                && (saved.meta.input != super::Kind::Byte || saved.meta.output != super::Kind::Byte)
+            {
+                return Err("invalid discovery signature");
+            }
             if library.order.len() != index + 1 {
                 return Err("duplicate registry entry");
             }
