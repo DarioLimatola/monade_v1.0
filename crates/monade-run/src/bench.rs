@@ -471,41 +471,61 @@ const PPMD_COLD: &str = "-m0=PPMd -mx=9: order 32, memory chosen by 7-Zip for th
 /// training text fits in it.
 const XZ_WINDOW: u64 = 64 << 20;
 
-/// Bytes written by an external compressor, if it is installed.
-fn external(name: &str, input: &Path) -> Option<u64> {
-    let tmp = std::env::temp_dir().join(format!("monade-bench-{}.7z", std::process::id()));
-    let _ = std::fs::remove_file(&tmp);
-    let out = match name {
-        "xz -9e" => std::process::Command::new("xz")
-            .args(["-9e", "-c", "-T1"])
-            .arg(input)
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| o.stdout.len() as u64),
-        "zstd -19" => std::process::Command::new("zstd")
-            .args(["-19", "-c", "-q"])
-            .arg(input)
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| o.stdout.len() as u64),
-        _ => SEVEN_ZIP
-            .iter()
-            .find_map(|exe| {
-                std::process::Command::new(exe)
-                    .args(["a", "-t7z", "-m0=PPMd", "-mx=9", "-bd", "-y"])
-                    .arg(&tmp)
-                    .arg(input)
-                    .output()
-                    .ok()
-                    .filter(|o| o.status.success())
-            })
-            .and_then(|_| std::fs::metadata(&tmp).ok())
-            .map(|m| m.len()),
+/// Start the first installed variant. A broken installation is a failed
+/// measurement, rather than a reason to run another executable over its files.
+fn start_compressor(
+    commands: Vec<std::process::Command>,
+) -> Result<std::process::Child, &'static str> {
+    for mut command in commands {
+        match command.spawn() {
+            Ok(child) => return Ok(child),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => return Err("failed"),
+        }
+    }
+    Err("not installed")
+}
+
+/// Count compressed bytes without keeping another entire output in memory.
+fn external(name: &str, input: &Path, archive: &Path) -> Result<u64, &'static str> {
+    use std::process::{Command, Stdio};
+    let ppmd = name == "PPMd (7-Zip)";
+    let programs: &[&str] = match name {
+        "xz -9e" => &["xz"],
+        "zstd -19" => &["zstd"],
+        "PPMd (7-Zip)" => &SEVEN_ZIP,
+        _ => return Err("unknown compressor"),
     };
-    let _ = std::fs::remove_file(&tmp);
-    out
+    let commands = programs
+        .iter()
+        .map(|program| {
+            let mut command = Command::new(program);
+            match name {
+                "xz -9e" => command.args(["-9e", "-c", "-T1"]),
+                "zstd -19" => command.args(["-19", "-c", "-q"]),
+                _ => command
+                    .args(["a", "-t7z", "-m0=PPMd", "-mx=9", "-bd", "-y"])
+                    .arg(archive),
+            };
+            command
+                .arg(input)
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .stdout(if ppmd { Stdio::null() } else { Stdio::piped() });
+            command
+        })
+        .collect();
+    let mut child = start_compressor(commands)?;
+    let bytes = child
+        .stdout
+        .take()
+        .map(|mut out| std::io::copy(&mut out, &mut std::io::sink()));
+    if !child.wait().is_ok_and(|s| s.success()) {
+        return Err("failed");
+    }
+    bytes
+        .unwrap_or_else(|| std::fs::metadata(archive).map(|m| m.len()))
+        .map_err(|_| "failed")
 }
 
 /// Writes the training works (read again from disk, in the order the mind read them), then
@@ -534,8 +554,8 @@ enum Piped {
 /// of it starts, `Err("failed")` when it stops with an error.
 fn piped(kind: Piped, train: &[&Work], held: Option<&str>) -> Result<u64, &'static str> {
     use std::process::{Command, Stdio};
-    let tmp = std::env::temp_dir().join(format!("monade-cond-{}.7z", std::process::id()));
-    let _ = std::fs::remove_file(&tmp);
+    let directory = tempfile::tempdir().map_err(|_| "failed")?;
+    let tmp = directory.path().join("conditional.7z");
     let commands: Vec<Command> = match kind {
         Piped::Ppmd(mb) => SEVEN_ZIP
             .iter()
@@ -560,10 +580,11 @@ fn piped(kind: Piped, train: &[&Work], held: Option<&str>) -> Result<u64, &'stat
             vec![c]
         }
     };
-    let mut child = commands
-        .into_iter()
-        .find_map(|mut c| c.stdin(Stdio::piped()).stderr(Stdio::null()).spawn().ok())
-        .ok_or("not installed")?;
+    let mut commands = commands;
+    for c in &mut commands {
+        c.stdin(Stdio::piped()).stderr(Stdio::null());
+    }
+    let mut child = start_compressor(commands)?;
     let out = child.stdout.take();
     let counter = std::thread::spawn(move || {
         out.map_or(Ok(0), |mut o| std::io::copy(&mut o, &mut std::io::sink()))
@@ -579,7 +600,6 @@ fn piped(kind: Piped, train: &[&Work], held: Option<&str>) -> Result<u64, &'stat
         Piped::Ppmd(_) => std::fs::metadata(&tmp).ok().map(|m| m.len()),
         Piped::Xz => counted,
     };
-    let _ = std::fs::remove_file(&tmp);
     match (fed, ok, size) {
         (Ok(()), true, Some(n)) => Ok(n),
         _ => Err("failed"),
@@ -598,7 +618,9 @@ fn conditional(kind: Piped, train: &[&Work], held: &str) -> Result<u64, &'static
         }),
         Piped::Ppmd(_) => (piped(kind, train, None), piped(kind, train, Some(held))),
     };
-    Ok(both?.saturating_sub(alone?))
+    both?
+        .checked_sub(alone?)
+        .ok_or("negative archive size difference")
 }
 
 /// The memory of the conditional PPMd, in MB: the table of the trained mind (the same budget),
@@ -1559,7 +1581,8 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         "  (same units and contexts, counts only, cold: the Skeptic's baseline)",
     );
     row("gzip -9", fmt_milli(gzip), "");
-    let held_file = std::env::temp_dir().join(format!("monade-held-{}.txt", std::process::id()));
+    let temporary = tempfile::tempdir()?;
+    let held_file = temporary.path().join("held.txt");
     std::fs::write(&held_file, held_text.as_bytes())?;
     for name in ["xz -9e", "zstd -19", "PPMd (7-Zip)"] {
         eprintln!("bench: {} start", name);
@@ -1568,16 +1591,15 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         } else {
             String::new()
         };
-        match external(name, &held_file) {
-            Some(n) => row(
+        match external(name, &held_file, &temporary.path().join("cold.7z")) {
+            Ok(n) => row(
                 name,
                 fmt_milli(milli(u128::from(n) * 8000, eval.chars)),
                 &note,
             ),
-            None => row(name, "not installed".into(), ""),
+            Err(reason) => row(name, reason.into(), ""),
         }
     }
-    let _ = std::fs::remove_file(&held_file);
     // Conditional: the compressor sees the same training text as the mind.
     let learned_mb = read_bytes >> 20;
     let mb = ppmd_memory_mb(s.memory);
@@ -1986,6 +2008,27 @@ mod tests {
         std::fs::write(d.join("a.txt"), raw).unwrap();
         assert_eq!(read_text_counted(&d.join("a.txt")).unwrap(), (text, 4));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn compressor_absence_and_failed_execution_are_distinct() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = std::process::Command::new(dir.path().join("missing-executable"));
+        assert_eq!(
+            start_compressor(vec![missing]).unwrap_err(),
+            "not installed"
+        );
+        let archive = dir.path().join("cold.7z");
+        let error = external("xz -9e", &dir.path().join("missing-input"), &archive).unwrap_err();
+        if std::process::Command::new("xz")
+            .arg("--version")
+            .output()
+            .is_ok()
+        {
+            assert_eq!(error, "failed");
+        } else {
+            assert_eq!(error, "not installed");
+        }
     }
 
     #[test]
