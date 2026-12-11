@@ -18,3 +18,7 @@ printf '%s\n' 'import Monade.Differential' 'open Monade.Differential' \
 ```
 
 Lean should exit with an error reporting that the proposition is false.
+
+## Executable conformance check
+
+Run `bash formal/check.sh` from the repository root with the pinned Rust and Lean tools available on PATH. The script checks the seven named theorem signatures and their exact transitive axiom lists. Its executable comparison calls the actual Rust `Address::from_digits`, `Vector::new`, `to_bytes`, and `from_bytes` and passes decimal data to a fixed Lean program. The finite corpus covers 1,792 generated legal vectors (all 224 legal headers), two published wire examples, and 13 invalid recursion, family and coordinate inputs. The checker rejects malformed records, incorrect counts and mismatching values. It includes a corrupted-row control and a deliberately false theorem. The byte comparison exercises seeded examples; a general Rust-to-Lean refinement proof and the separate atom reader semantics remain open.
