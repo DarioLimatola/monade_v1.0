@@ -63,6 +63,7 @@ pub mod mix;
 pub mod mixer;
 pub mod origin;
 pub mod record;
+pub mod relation;
 pub mod scars;
 pub mod score;
 pub mod see;

@@ -2,7 +2,6 @@
 //! generation a one-based row number identifies a source assertion; append and
 //! canonical serialization preserve these identifiers.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 /// Limit on serialized evidence input.
@@ -10,16 +9,7 @@ pub const MAX_BYTES: usize = 4 << 20;
 const MAX_ROWS: usize = 32768;
 const HEADER: &str = "MONADE-EVIDENCE\t1";
 
-/// Whether a source recorded, inferred, or merely suggested a claim.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Basis {
-    /// Report from a source.
-    Observed,
-    /// Inference attributed to the named source.
-    Inferred,
-    /// Conjecture, excluded from verified answers.
-    Hypothesis,
-}
+use super::{symbol, Basis};
 
 /// An attributed assertion. The three roles are ordered and the context
 /// qualifies the names; equal spellings in separate contexts may have separate senses.
@@ -45,12 +35,6 @@ pub struct Evidence {
     pub start: i64,
     /// Last instant of validity.
     pub end: i64,
-}
-
-pub(crate) fn symbol(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 240
-        && !value.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 
 impl Evidence {
@@ -186,48 +170,5 @@ impl Memory {
             .expect("String writer");
         }
         out
-    }
-
-    /// Learn a cross-context relation alignment from shared ordered entity
-    /// pairs. Training contexts must use anchored entity identifiers. Return
-    /// the unique best-supported label, abstaining on ties and zero overlap.
-    pub fn aligned_relation(
-        &self,
-        source: &str,
-        target: &str,
-        relation: &str,
-        time: i64,
-    ) -> Option<&str> {
-        let active = |r: &&Evidence| r.start <= time && time <= r.end && r.basis == Basis::Observed;
-        let mut signs = BTreeMap::new();
-        for r in self
-            .rows
-            .iter()
-            .filter(active)
-            .filter(|r| (r.context == source && r.relation == relation) || r.context == target)
-        {
-            let key = (
-                r.context.as_str(),
-                r.relation.as_str(),
-                r.subject.as_str(),
-                r.object.as_str(),
-            );
-            *signs.entry(key).or_insert(0u8) |= if r.positive { 1 } else { 2 };
-        }
-        let anchors: BTreeSet<_> = signs
-            .iter()
-            .filter(|((ctx, rel, _, _), s)| *ctx == source && *rel == relation && **s == 1)
-            .map(|((_, _, a, b), _)| (*a, *b))
-            .collect();
-        let mut scores = BTreeMap::new();
-        for ((ctx, rel, a, b), signs) in signs {
-            if ctx == target && signs == 1 && anchors.contains(&(a, b)) {
-                *scores.entry(rel).or_insert(0usize) += 1;
-            }
-        }
-        let best = scores.values().copied().max()?;
-        let mut winners = scores.into_iter().filter(|(_, count)| *count == best);
-        let first = winners.next()?.0;
-        winners.next().is_none().then_some(first)
     }
 }
