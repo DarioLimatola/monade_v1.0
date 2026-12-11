@@ -32,3 +32,9 @@ ADG-0 11b0969 measured two real CLI checkpoint generations after reading README 
 - Optional Lean: a1a8bab built with 4.19.0. Seven named theorems check D34 layout and finite XOR reconstruction; Lean rejected the deliberately wrong-base example. The four layout theorems use Classical.choice and Lean.ofReduceBool in addition to propext and Quot.sound. Rust refinement is open.
 - ADG: 2f7c3fb measures 9,466 changed bits across 64 depth-2 prefix centres versus 15,612 under the rotated-parent control on CHANGELOG.md. These are learned concept centres. Complete encoding cost and transfer to other corpora remain open.
 - Neural pilot: e21d7e1 bounded and reported forward operations on eight new seeds. Native gate selection reached 1,024/1,024 on each task whose rule was in the primitive family. Learners received different supervision; no mechanism was promoted to RRL.
+
+## Causal evaluation and frozen controls
+
+A-CAUSAL 73bc924 eliminates a future-vocabulary count from the Logos search surrogate. An escape represents an unseen target; its literal cost is common to the compared models. Fifteen release Logos tests passed, including suffix-independence and existing search goldens. A-CONCEPTS 7573d55 verified that benchmarking a saved mind skips training files unless an external lexicon fit is explicitly requested (10 bench tests passed). The legacy checkpoint stores mixer weights/levels and Logos, but does not store a concept lexicon or every runtime toggle.
+
+A-FROZEN 6281626 + 7573d55 opt in to 1–8 frozen workers. On the 203-work fixture, five serial and five four-worker runs produced the same per-work bytes. Median frozen elapsed time dropped from 94 to 50 ms; whole-process CPU rose from 1.246 to 1.366 s and peak RSS from 157264 to 157444 KiB. Prequential learning remains ordered.
