@@ -109,6 +109,24 @@ cargo run -p monade-run -- tools doctor                     # the Python tools (
 
 Where Rust 1.97.0 cannot be downloaded, `$env:RUSTUP_TOOLCHAIN = "stable"` overrides it.
 
+## Experimental evidence queries
+
+From the repository root, query observations with a source, context and inclusive time interval:
+
+```sh
+cargo run --locked -p monade-run -- ask a left b --context room --at 2 --evidence observations.tsv
+```
+
+A minimal UTF-8 evidence document is shown below. Fields are separated by tabs. The first row declares the document version. Each following row contains source, basis, source confidence (1–255), context, predicate, subject, object, polarity, first tick and last tick.
+
+```text
+MONADE-EVIDENCE	1
+observer	observed	210	room	left	a	b	+	1	6
+peer	observed	96	room	left	a	b	-	3	4
+```
+
+This example returns `supported` at tick 2, `conflicting` at tick 4 and `unknown` at tick 7. JSON evidence rows identify each original observation. The confidence byte is the value reported by that source. Direct recall uses observations; the document also accepts the basis labels `inferred` and `hypothesis`. Source identifiers and entity names are supplied by the caller.
+
 ## Layout
 
 ```
