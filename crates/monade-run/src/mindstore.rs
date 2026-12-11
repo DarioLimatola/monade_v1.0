@@ -23,7 +23,7 @@
 use monade_core::mind::Mind;
 use std::fmt;
 use std::fs::{self, File};
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
 /// The manifest file.
@@ -126,16 +126,16 @@ impl<W: Write> Write for PagedWriter<W> {
 }
 
 /// Reads pages and checks each against its hash.
-struct PagedReader<R: Read> {
+struct PagedReader<'a, R: Read> {
     inner: R,
     page: Vec<u8>,
     pos: usize,
-    hashes: std::vec::IntoIter<String>,
+    hashes: std::slice::Iter<'a, blake3::Hash>,
     left: u64,
     name: String,
 }
 
-impl<R: Read> Read for PagedReader<R> {
+impl<R: Read> Read for PagedReader<'_, R> {
     fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
         if self.pos == self.page.len() {
             if self.left == 0 {
@@ -146,8 +146,8 @@ impl<R: Read> Read for PagedReader<R> {
             self.inner.read_exact(&mut self.page)?;
             self.left -= n as u64;
             self.pos = 0;
-            let h = blake3::hash(&self.page).to_hex().to_string();
-            if self.hashes.next().as_deref() != Some(h.as_str()) {
+            let h = blake3::hash(&self.page);
+            if self.hashes.next() != Some(&h) {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
                     format!("arena {}: a page does not match its hash", self.name),
@@ -218,8 +218,21 @@ fn lost(dir: &Path, bad: Option<&Path>, what: String) -> MindStoreError {
 /// 0.9.0-alpha. Anything in between is [`MindStoreError::Lost`].
 fn locate(dir: &Path) -> Result<Option<PathBuf>, MindStoreError> {
     let cur = dir.join(CURRENT);
-    match fs::read(&cur) {
-        Ok(bytes) => {
+    match File::open(&cur) {
+        Ok(file) => {
+            // A canonical pointer names one generation (u64 decimal) and can use CRLF.
+            let maximum = GEN.len() + u64::MAX.to_string().len() + 2;
+            let mut bytes = Vec::new();
+            file.take(maximum as u64 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(io_err(&cur))?;
+            if bytes.len() > maximum {
+                return Err(lost(
+                    dir,
+                    None,
+                    format!("{}: generation pointer too long", cur.display()),
+                ));
+            }
             let text = String::from_utf8_lossy(&bytes);
             let name = text.trim();
             if gen_number(name).is_none() {
@@ -306,44 +319,98 @@ fn corrupt(dir: &Path, g: &Path, e: MindStoreError) -> MindStoreError {
 struct Entry {
     name: String,
     size: u64,
-    pages: Vec<String>,
+    pages: Vec<blake3::Hash>,
 }
 
 fn manifest(dir: &Path) -> Result<Vec<Entry>, MindStoreError> {
     let mpath = dir.join(MANIFEST);
-    let text = fs::read_to_string(&mpath).map_err(io_err(&mpath))?;
+    let mut input = BufReader::new(File::open(&mpath).map_err(io_err(&mpath))?);
     let bad = |m: String| MindStoreError::Lost(format!("{}: {m}", mpath.display()));
-    let mut lines = text.lines();
-    if lines.next() != Some(HEADER) {
-        return Err(bad("unknown manifest header".into()));
-    }
+    // Every format line is a fixed header, a page hash, or a known arena plus u64 size.
+    let max_arena = Mind::ARENAS
+        .iter()
+        .copied()
+        .chain([LEARNED])
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let maximum = HEADER
+        .len()
+        .max("page ".len() + 64)
+        .max("arena  ".len() + max_arena + 20)
+        + 2;
+    let mut line = String::new();
+    let mut header_seen = false;
     let mut out: Vec<Entry> = Vec::new();
-    for line in lines {
-        let parts: Vec<&str> = line.split(' ').collect();
-        match parts.as_slice() {
-            ["arena", name, size] => {
-                if !Mind::ARENAS.contains(name) && *name != LEARNED {
+    loop {
+        line.clear();
+        let n = input
+            .by_ref()
+            .take(maximum as u64 + 1)
+            .read_line(&mut line)
+            .map_err(io_err(&mpath))?;
+        if n == 0 {
+            break;
+        }
+        if n > maximum {
+            return Err(bad("manifest line too long".into()));
+        }
+        let row = line.trim_end_matches(['\r', '\n']);
+        if !header_seen {
+            if row != HEADER {
+                return Err(bad("unknown manifest header".into()));
+            }
+            header_seen = true;
+            continue;
+        }
+        let mut fields = row.split(' ');
+        match (fields.next(), fields.next(), fields.next(), fields.next()) {
+            (Some("arena"), Some(name), Some(size), None) => {
+                if !Mind::ARENAS.contains(&name) && name != LEARNED {
                     return Err(bad(format!("unknown arena `{name}`")));
                 }
-                if out.iter().any(|e| e.name == *name) {
+                if out.iter().any(|e| e.name == name) {
                     return Err(bad(format!("duplicate arena {name}")));
                 }
                 let size = size
-                    .parse()
+                    .parse::<u64>()
                     .map_err(|_| bad(format!("bad size of {name}")))?;
+                // Check the physical length before accepting any page hashes for this arena.
+                let path = dir.join(format!("{name}.arena"));
+                let physical = fs::metadata(&path)
+                    .map_err(|e| bad(format!("arena {name}: {}: {e}", path.display())))?
+                    .len();
+                if physical != size {
+                    return Err(bad(format!(
+                        "arena {name}: {physical} bytes, the manifest says {size}"
+                    )));
+                }
                 out.push(Entry {
                     name: name.to_string(),
                     size,
                     pages: Vec::new(),
                 });
             }
-            ["page", hash] => match out.last_mut() {
-                Some(e) => e.pages.push(hash.to_string()),
-                None => return Err(bad("page before arena".into())),
-            },
-            [""] => {}
-            _ => return Err(bad(format!("unknown line `{line}`"))),
+            (Some("page"), Some(hash), None, None) => {
+                let e = out
+                    .last_mut()
+                    .ok_or_else(|| bad("page before arena".into()))?;
+                if e.pages.len() as u64 >= e.size.div_ceil(PAGE as u64) {
+                    return Err(bad(format!("arena {}: too many pages", e.name)));
+                }
+                let hash =
+                    blake3::Hash::from_hex(hash).map_err(|_| bad("invalid page hash".into()))?;
+                e.pages
+                    .try_reserve(1)
+                    .map_err(|_| bad("page hash index does not fit memory".into()))?;
+                e.pages.push(hash);
+            }
+            (Some(""), None, None, None) => {}
+            _ => return Err(bad(format!("unknown line `{row}`"))),
         }
+    }
+    if !header_seen {
+        return Err(bad("empty manifest".into()));
     }
     for e in &out {
         if e.pages.len() as u64 != e.size.div_ceil(PAGE as u64) {
@@ -354,7 +421,7 @@ fn manifest(dir: &Path) -> Result<Vec<Entry>, MindStoreError> {
 }
 
 /// Opens the arena `e` of the generation `dir`, checking its size; the reader checks every page.
-fn open(dir: &Path, e: &Entry) -> Result<PagedReader<BufReader<File>>, MindStoreError> {
+fn open<'a>(dir: &Path, e: &'a Entry) -> Result<PagedReader<'a, BufReader<File>>, MindStoreError> {
     let p = dir.join(format!("{}.arena", e.name));
     let f = File::open(&p)
         .map_err(|err| MindStoreError::Lost(format!("arena {}: {}: {err}", e.name, p.display())))?;
@@ -369,7 +436,7 @@ fn open(dir: &Path, e: &Entry) -> Result<PagedReader<BufReader<File>>, MindStore
         inner: BufReader::with_capacity(1 << 20, f),
         page: Vec::new(),
         pos: 0,
-        hashes: e.pages.clone().into_iter(),
+        hashes: e.pages.iter(),
         left: e.size,
         name: e.name.clone(),
     })
@@ -983,6 +1050,42 @@ mod tests {
         let m = assert_lost(&d, "which does not exist");
         assert!(m.contains("no other generation is kept"), "{m}");
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn manifest_respects_format_line_and_physical_page_bounds() {
+        let d = folder("bounded-manifest");
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("units.arena"), b"x").unwrap();
+        let mp = d.join(MANIFEST);
+        let hash = blake3::hash(b"x").to_hex();
+        let valid = format!("{HEADER}\r\narena units 1\r\npage {hash}");
+        fs::write(&mp, &valid).unwrap();
+        assert_eq!(manifest(&d).unwrap()[0].pages.len(), 1);
+        let rejects = [
+            (format!("{HEADER}\narena units {}\n", u64::MAX), "bytes"),
+            (format!("{valid}\npage {hash}"), "too many pages"),
+            (
+                format!("{HEADER}\narena units 1\npage 000"),
+                "invalid page hash",
+            ),
+            (
+                format!("{HEADER}\npage {}", "0".repeat(4096)),
+                "line too long",
+            ),
+        ];
+        for (invalid, expected) in rejects {
+            fs::write(&mp, invalid).unwrap();
+            let err = manifest(&d).err().unwrap().to_string();
+            assert!(err.contains(expected), "{err}");
+        }
+        // The entire overlong pointer need never be buffered in order to reject it.
+        File::create(d.join(CURRENT))
+            .unwrap()
+            .set_len(1 << 20)
+            .unwrap();
+        assert!(locate(&d).unwrap_err().to_string().contains("too long"));
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]
