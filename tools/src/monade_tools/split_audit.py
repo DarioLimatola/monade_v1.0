@@ -1,7 +1,6 @@
 """Check the development splits used by Rust bench, without opening sealed test works."""
 
 from collections import Counter, defaultdict
-from contextlib import ExitStack
 from pathlib import Path
 import os
 
@@ -17,16 +16,37 @@ def split_for(work_id: str) -> str:
     return "test" if bucket < 2 else "validation" if bucket == 2 else "training"
 
 
+def _zstd_chunks(source, path):
+    # A decompressobj exposes frame completion and unconsumed next-frame bytes.
+    # Limit the input per call: small RLE blocks can expand by over 32000x.
+    context = zstandard.ZstdDecompressor()
+    decoder = None
+    saw_frame = False
+    try:
+        while chunk := source.read(256):
+            while chunk:
+                if decoder is None:
+                    decoder = context.decompressobj()
+                yield decoder.decompress(chunk)
+                if not decoder.eof:
+                    break
+                chunk = decoder.unused_data
+                decoder = None
+                saw_frame = True
+    except zstandard.ZstdError as exc:
+        raise ValueError(f"{path}: invalid zstd frame: {exc}") from exc
+    if decoder is not None or not saw_frame:
+        raise ValueError(f"{path}: incomplete zstd frame")
+
+
 def fingerprint(path: Path) -> tuple[str, list[int]]:
     """Hash decompressed bytes, retaining only enough prefix for the standard sketch."""
     digest = blake3.blake3()
     prefix = bytearray()
     prefix_limit = 4 * corpus.SKETCH_CHARS
-    with ExitStack() as stack:
-        source = stack.enter_context(path.open("rb"))
-        if path.name.endswith(".zst"):
-            source = stack.enter_context(zstandard.ZstdDecompressor().stream_reader(source))
-        while chunk := source.read(65536):
+    with path.open("rb") as source:
+        chunks = _zstd_chunks(source, path) if path.suffix == ".zst" else iter(lambda: source.read(65536), b"")
+        for chunk in chunks:
             digest.update(chunk)
             prefix.extend(chunk[:prefix_limit - len(prefix)])
     return digest.hexdigest(), corpus.sketch(prefix.decode("utf-8", errors="replace"))

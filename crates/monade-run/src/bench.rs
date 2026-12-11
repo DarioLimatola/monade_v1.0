@@ -136,22 +136,69 @@ pub fn decode_text(raw: &[u8]) -> (String, u64) {
     (text, replaced)
 }
 
+/// Decode concatenated Zstandard frames in order, discarding standard skippable payloads.
+fn read_zstd_frames(mut source: impl std::io::BufRead) -> std::io::Result<Vec<u8>> {
+    use std::io::{Error, ErrorKind, Read};
+
+    let mut raw = Vec::new();
+    if source.fill_buf()?.is_empty() {
+        return Err(Error::new(
+            ErrorKind::UnexpectedEof,
+            "expected a zstd frame",
+        ));
+    }
+    while !source.fill_buf()?.is_empty() {
+        let mut magic = [0; 4];
+        source.read_exact(&mut magic)?;
+        if (0x184d_2a50..=0x184d_2a5f).contains(&u32::from_le_bytes(magic)) {
+            let mut size = [0; 4];
+            source.read_exact(&mut size)?;
+            let length = u64::from(u32::from_le_bytes(size));
+            if std::io::copy(&mut source.by_ref().take(length), &mut std::io::sink())? != length {
+                return Err(Error::new(
+                    ErrorKind::UnexpectedEof,
+                    "truncated skippable zstd frame",
+                ));
+            }
+            continue;
+        }
+        let mut descriptor = [0; 1];
+        source.read_exact(&mut descriptor)?;
+        let has_size = descriptor[0] & 0xe0 != 0;
+        let frame = magic
+            .as_slice()
+            .chain(descriptor.as_slice())
+            .chain(source.by_ref());
+        let mut decoder = ruzstd::decoding::StreamingDecoder::new(frame)
+            .map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
+        let n = decoder.read_to_end(&mut raw)?;
+        if has_size && decoder.decoder.content_size() != n as u64 {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "zstd frame content size mismatch",
+            ));
+        }
+        if let Some(expected) = decoder.decoder.get_checksum_from_data() {
+            if decoder.decoder.get_calculated_checksum() != Some(expected) {
+                return Err(Error::new(
+                    ErrorKind::InvalidData,
+                    "zstd frame checksum mismatch",
+                ));
+            }
+        }
+    }
+    Ok(raw)
+}
+
 /// The text of a work (decompressed if `.zst`) and the number of invalid UTF-8 sequences
 /// replaced by U+FFFD ([`decode_text`]).
 pub fn read_text_counted(p: &Path) -> std::io::Result<(String, u64)> {
-    let bytes = std::fs::read(p)?;
-    let raw = if p.to_string_lossy().ends_with(".zst") {
-        let mut d = ruzstd::decoding::StreamingDecoder::new(bytes.as_slice()).map_err(|e| {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!("{}: {e}", p.display()),
-            )
-        })?;
-        let mut v = Vec::new();
-        std::io::Read::read_to_end(&mut d, &mut v)?;
-        v
+    let raw = if p.extension().is_some_and(|ext| ext == "zst") {
+        let input = std::io::BufReader::new(std::fs::File::open(p)?);
+        read_zstd_frames(input)
+            .map_err(|e| std::io::Error::new(e.kind(), format!("{}: {e}", p.display())))?
     } else {
-        bytes
+        std::fs::read(p)?
     };
     Ok(decode_text(&raw))
 }
@@ -1663,6 +1710,26 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zstd_frames_preserve_content_and_reject_truncation() {
+        // Standard raw-block frame for "one", with an XXH64 content checksum.
+        let frame = [
+            0x28, 0xb5, 0x2f, 0xfd, 0x24, 3, 25, 0, 0, b'o', b'n', b'e', 0xf6, 0xa1, 8, 0x24,
+        ];
+        let skip = [0x5f, 0x2a, 0x4d, 0x18, 2, 0, 0, 0, 42, 99];
+        let input = [&skip[..], &frame[..], &skip[..], &frame[..]].concat();
+        assert_eq!(read_zstd_frames(&input[..]).unwrap(), b"oneone");
+        assert_eq!(read_zstd_frames(&skip[..]).unwrap(), b"");
+        for end in 0..frame.len() {
+            assert!(read_zstd_frames(&frame[..end]).is_err());
+        }
+        let mut damaged = frame;
+        damaged[12] ^= 1;
+        for tail in [&damaged[..], &frame[..6], &skip[..9], b"tail"] {
+            assert!(read_zstd_frames(&[&frame[..], tail].concat()[..]).is_err());
+        }
+    }
 
     #[test]
     fn buckets_are_fixed() {
