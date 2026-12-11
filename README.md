@@ -127,6 +127,14 @@ peer	observed	96	room	left	a	b	-	3	4
 
 This example returns `supported` at tick 2, `conflicting` at tick 4 and `unknown` at tick 7. JSON evidence rows identify each original observation. The confidence byte is the value reported by that source. Direct recall uses observations; the document also accepts the basis labels `inferred` and `hypothesis`. Source identifiers and entity names are supplied by the caller.
 
+For a predicate with an explicitly declared transitive interpretation, use the bounded symbolic search:
+
+```sh
+cargo run --locked -p monade-run -- reason a left c --context room --at 2 --evidence observations.tsv --transitive left --fuel 4096
+```
+
+Include observations for both `a left b` and `b left c` at that tick to get a two-row proof. Omitting `--transitive` uses direct observations only. An exhausted budget yields `partial`; a completed search without applicable evidence yields `unknown`. Returned row numbers identify the proof in the supplied document. The confidence of a derived proof is its weakest source confidence.
+
 ## Layout
 
 ```

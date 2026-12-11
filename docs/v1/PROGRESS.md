@@ -47,3 +47,11 @@ A-FROZEN 6281626 + 7573d55 opt in to 1–8 frozen workers. On the 203-work fixtu
 ## Scoped relation queries
 
 B-MEM f6d72d2 promotes a single bounded relation graph to core. Three core tests and five example tests passed. A query returns its support and counterevidence grouped by declared origin; exact handles are graph-local and references are world-scoped. The CLI now accepts `ask SUBJECT PREDICATE OBJECT --context NAME --at TICK --evidence FILE` and emits JSON. On a two-observer document the built CLI returned supported at tick 2 (row 1), conflicting at tick 4 (rows 1 and 2), and unknown at tick 7 (empty evidence). A regression also checks reversal of ordered roles. This is direct recall with supplied symbols and reported source confidence. General language understanding, calibrated confidence and independent-source certification remain open.
+
+## Bounded reasoning, optional proofs, and visual grounding
+
+E-REASON 6ada153/1de3b6c exhaustively matched an independent three-node transitive-closure oracle in 4,608 decisions. The integrated CLI 4854912 passed its process-level regression for explicit transitivity, row IDs, weakest source confidence, time scope, unknown, and partial results. The relation rule comes from the caller. C-REFINE f09a2b2 checked 1,807 Rust-generated D34 cases in Lean 4.19.0; malformed fields and deliberately false expectations were rejected. This is finite conformance plus the earlier algebraic proofs, not a proof of all Rust executions.
+
+F-WORLD 4868120 passed four tests for bounded private scene edits, immutable parents and an integer renderer. G-PERCEPTION 695f2b4 passed two tests. Both trained prototype methods got 1,536/1,536 forward and reverse retrievals on the same 192 held-out synthetic stimuli under eight label remappings. The weighted shuffled-pair control abstained throughout; the equal-weight shuffled control got 344 forward and 352 reverse. Supplied segmentation and silhouette features restrict what these measurements establish. Learned weighting did not improve accuracy over equal weights.
+
+One earlier integrated release CI run caught a changed diagnostic for a missing arena. A-BUDGET 61a19ff corrected the diagnostic in the streaming manifest reader; verify the full CI on the integrated revision.
