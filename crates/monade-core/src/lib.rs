@@ -54,6 +54,7 @@ pub mod coder;
 pub mod concepts;
 pub mod dict;
 pub mod exchange;
+pub mod functions;
 pub mod geometry;
 pub mod learnable;
 pub mod logos;
