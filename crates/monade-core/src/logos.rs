@@ -841,39 +841,7 @@ fn search_in(
             buffer[i].1
         }
     };
-    // The base code: unigram (Krichevsky-Trofimov on the words of the buffer), then the
-    // context of the last 2 words.
-    let mut distinct = crate::mix::fixed_map::<u32, ()>();
-    (0..n).for_each(|i| {
-        distinct.insert(target(i), ());
-    });
-    let u = distinct.len() as u64 + 1;
-    let mut uni = crate::mix::fixed_map::<u32, u64>();
-    let mut models: Vec<Counts> = base.iter().map(|_| Counts::default()).collect();
-    let mut back = Vec::with_capacity(n);
-    let mut base_cost = Vec::with_capacity(n);
-    // The base is calibrated: an adaptive mixture of the frequency of the words and of the
-    // contexts of words, so a candidate cannot gain only by smoothing a base that trusts sparse
-    // contexts too much (the control of 2026-12-08 failed for that reason).
-    let mut lam0 = LAMBDA_HALF;
-    for (i, (w, _)) in buffer.iter().enumerate() {
-        let y = target(i);
-        let c = uni.get(&y).copied().unwrap_or(0);
-        let p_uni = ((2 * c + 1) << 32) / (2 * i as u64 + u);
-        let mut p_chain = p_uni;
-        let keys: Vec<Option<u64>> = base.iter().map(|b| b.run(w)).collect();
-        for (m, &key) in models.iter().zip(&keys) {
-            p_chain = m.p(key, y, p_chain);
-        }
-        let p = mix2(p_uni, p_chain, lam0);
-        lam0 = adapt(lam0, p_uni, p_chain, p);
-        back.push(p);
-        base_cost.push(crate::mix::cost_q16(p, 1 << 32) as i64);
-        *uni.entry(y).or_insert(0) += 1;
-        for (m, key) in models.iter_mut().zip(keys) {
-            m.add(key, y);
-        }
-    }
+    let (back, base_cost) = base_predictions(buffer, base, &target);
     let mut all: Vec<Verified> = kept.to_vec();
     let enumerated = family;
     all.extend(enumerated.iter().filter_map(|c| verify(c).ok()));
@@ -927,6 +895,45 @@ fn search_in(
         f.outside = !unsalted.contains(&unsalt(f.program.code()));
     }
     out
+}
+
+/// Causal base probabilities and Q16 costs for comparing candidate contexts.
+fn base_predictions(
+    buffer: &[(Window, u32)],
+    base: &[Verified],
+    target: &dyn Fn(usize) -> u32,
+) -> (Vec<u64>, Vec<i64>) {
+    let mut uni = crate::mix::fixed_map::<u32, u64>();
+    let mut models: Vec<Counts> = base.iter().map(|_| Counts::default()).collect();
+    let mut back = Vec::with_capacity(buffer.len());
+    let mut base_cost = Vec::with_capacity(buffer.len());
+    // The base is calibrated: an adaptive mixture of the frequency of the words and of the
+    // contexts of words, so a candidate cannot gain only by smoothing a base that trusts sparse
+    // contexts too much (the control of 2026-12-08 failed for that reason).
+    let mut lam0 = LAMBDA_HALF;
+    for (i, (w, _)) in buffer.iter().enumerate() {
+        let y = target(i);
+        let c = uni.get(&y).copied().unwrap_or(0);
+        // Seen IDs each have a half count, as does a single escape for a new ID.
+        // On escape the literal ID costs the same for base and candidate, so it
+        // cancels in the gain. Only the scored stream's past defines the alphabet.
+        let denominator = 2 * i as u64 + uni.len() as u64 + 1;
+        let p_uni = ((2 * c + 1) << 32) / denominator;
+        let mut p_chain = p_uni;
+        let keys: Vec<Option<u64>> = base.iter().map(|b| b.run(w)).collect();
+        for (m, &key) in models.iter().zip(&keys) {
+            p_chain = m.p(key, y, p_chain);
+        }
+        let p = mix2(p_uni, p_chain, lam0);
+        lam0 = adapt(lam0, p_uni, p_chain, p);
+        back.push(p);
+        base_cost.push(crate::mix::cost_q16(p, 1 << 32) as i64);
+        *uni.entry(y).or_insert(0) += 1;
+        for (m, key) in models.iter_mut().zip(keys) {
+            m.add(key, y);
+        }
+    }
+    (back, base_cost)
 }
 
 /// A program with the constants of its `GEN` zeroed (the salts): two programs that differ only
@@ -1203,6 +1210,22 @@ mod tests {
         0xfeae_b39a_7343_c8e6,
         0xc2ae_2822_5b8c_4dbe,
     ];
+
+    #[test]
+    fn future_vocabulary_cannot_change_prefix_costs() {
+        let run = |ids: &[u32]| {
+            let buffer: Vec<_> = ids.iter().map(|&id| (Window::default(), id)).collect();
+            base_predictions(&buffer, &[], &|i| ids[i])
+        };
+        let prefix = [7, 7, 9];
+        let (p, costs) = run(&prefix);
+        assert_eq!(p, [1 << 32, 3 * (1 << 30), (1u64 << 32) / 6]);
+        for suffix in [[0, 1, 2], [7, 7, 7]] {
+            let (long, long_costs) = run(&[prefix, suffix].concat());
+            assert_eq!(p, long[..3]);
+            assert_eq!(costs, long_costs[..3]);
+        }
+    }
 
     #[test]
     fn the_verifier_refuses_what_it_must() {
