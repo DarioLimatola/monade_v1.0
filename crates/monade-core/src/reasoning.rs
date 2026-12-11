@@ -366,4 +366,58 @@ mod tests {
             Verdict::Unknown
         );
     }
+    #[test]
+    fn all_three_node_positive_graphs_agree_with_boolean_closure() {
+        let names = ["q", "r", "s"];
+        for mask in 0u16..512 {
+            let mut adjacency = [[false; 3]; 3];
+            let mut g = Graph::default();
+            for (i, row) in adjacency.iter_mut().enumerate() {
+                for (j, edge) in row.iter_mut().enumerate() {
+                    *edge = mask & (1 << (3 * i + j)) != 0;
+                    if *edge {
+                        g.append([(claim(names[i], names[j]), obs())]).unwrap();
+                    }
+                }
+            }
+            // Independent Warshall oracle, including cycles back to the source.
+            for k in 0..3 {
+                for i in 0..3 {
+                    for j in 0..3 {
+                        adjacency[i][j] |= adjacency[i][k] && adjacency[k][j];
+                    }
+                }
+            }
+            for (i, row) in adjacency.iter().enumerate() {
+                for (j, &reachable) in row.iter().enumerate() {
+                    let result = reason(
+                        &g,
+                        &claim(names[i], names[j]),
+                        3,
+                        Rule::Transitive,
+                        MAX_FUEL,
+                    );
+                    assert_eq!(
+                        result.status,
+                        if reachable {
+                            Verdict::Supported
+                        } else {
+                            Verdict::Unknown
+                        },
+                        "mask {mask}, pair ({i},{j})"
+                    );
+                    if reachable {
+                        let mut prior = Argument::Entity(names[i].into());
+                        for id in result.evidence {
+                            let (witness, origin) = g.witness(id).unwrap();
+                            assert!(origin.positive);
+                            assert_eq!(witness.roles[0], prior);
+                            prior = witness.roles[1].clone();
+                        }
+                        assert_eq!(prior, Argument::Entity(names[j].into()));
+                    }
+                }
+            }
+        }
+    }
 }
