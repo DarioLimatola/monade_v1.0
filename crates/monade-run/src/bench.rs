@@ -286,6 +286,8 @@ pub struct Settings {
     pub per_work: Option<PathBuf>,
     /// The mixer in training (0.9.12): before each training work is learned in bulk, the mixer
     /// learns on its first so many bytes, coded by the mind as it is (frozen, as a held-out
+    /// Maximum concurrent independent frozen works (1..=8).
+    pub frozen_workers: usize,
     /// work is measured); 0: off (bulk learning alone does not teach the mixer).
     pub tune: u64,
     /// Save the trained mind in this folder, with the list of the works it learned, right after
@@ -620,8 +622,37 @@ fn peak_rss_mb() -> Option<u64> {
 
 /// The frozen-global measure, work by work: every text measured by the same mind, untouched
 /// (each starts from the state of `mind`).
-pub fn frozen_works(mind: &Mind, texts: &[&str]) -> Vec<Reading> {
-    texts.iter().map(|t| mind.measure_frozen(t)).collect()
+fn frozen_works(mind: &Mind, texts: &[&str], workers: usize) -> std::io::Result<Vec<Reading>> {
+    if !(1..=8).contains(&workers) {
+        return Err(std::io::Error::other("frozen-workers must be in 1..=8"));
+    }
+    if workers == 1 || texts.len() < 2 {
+        return Ok(texts.iter().map(|t| mind.measure_frozen(t)).collect());
+    }
+
+    // Disjoint output slices preserve input order independently of completion order.
+    // The trained model is shared. Each active measurement needs its own scratch.
+    let chunk = texts.len().div_ceil(workers);
+    let mut readings = vec![Reading::default(); texts.len()];
+    std::thread::scope(|scope| -> std::io::Result<()> {
+        let mut handles = Vec::new();
+        for (works, output) in texts.chunks(chunk).zip(readings.chunks_mut(chunk)) {
+            handles.push(std::thread::Builder::new().spawn_scoped(scope, move || {
+                for (text, slot) in works.iter().zip(output) {
+                    *slot = mind.measure_frozen(text);
+                }
+            })?);
+        }
+        let mut failed = false;
+        for handle in handles {
+            failed |= handle.join().is_err();
+        }
+        if failed {
+            return Err(std::io::Error::other("frozen measurement worker panicked"));
+        }
+        Ok(())
+    })?;
+    Ok(readings)
 }
 
 /// The sum of readings.
@@ -640,7 +671,7 @@ fn sum(rs: &[Reading]) -> Reading {
 /// from the state of `mind`); the sum does not depend on the order of the texts.
 #[cfg(test)]
 pub fn frozen_global(mind: &Mind, texts: &[&str]) -> Reading {
-    sum(&frozen_works(mind, texts))
+    sum(&frozen_works(mind, texts, 1).unwrap())
 }
 
 fn milli(bits_x1000: u128, chars: u64) -> u64 {
@@ -1180,7 +1211,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     // Frozen-global first, by the trained mind untouched; then prequential, learning.
     eprintln!("bench: held-out measure start (frozen-global)");
     let start = Instant::now();
-    let readings = frozen_works(&mind, &texts);
+    let readings = frozen_works(&mind, &texts, s.frozen_workers)?;
     let frozen = sum(&readings);
     let per_work: Vec<crate::stats::Work> = readings
         .iter()
@@ -1694,6 +1725,7 @@ mod tests {
         m.learn_bulk(&line.repeat(20));
         crate::mindstore::save(&saved, &m).unwrap();
         let before = crate::mindstore::current(&saved);
+            frozen_workers: 1,
         let out = run(&corpus, &s(Some(saved.clone()))).unwrap();
         assert!(out.contains("training    none, mind from"), "{out}");
         assert!(out.contains("training not read, validation 0"), "{out}");
@@ -1767,6 +1799,7 @@ mod tests {
         let mut alone = Mind::with_memory(64 << 20);
         alone.set_mixer(true);
         for w in &train {
+            frozen_workers: 1,
             alone.learn_bulk(&read_text(&w.path).unwrap());
         }
         let loaded = crate::mindstore::load(&saved).unwrap();
@@ -1857,6 +1890,7 @@ mod tests {
             "cold-pure ",
             "cold-structural ",
             "PPMd conditional ",
+            frozen_workers: 1,
             "xz conditional ",
             "boundaries  frozen-global: every held-out work starts from the trained mind",
             "invalid sequences replaced by U+FFFD and counted: training 0, validation 0",
@@ -1957,6 +1991,7 @@ mod tests {
             m
         };
         let held: Vec<String> = all
+            frozen_workers: 1,
             .iter()
             .filter(|w| split(w.bucket) == "validation")
             .map(|w| read_text(&w.path).unwrap())
@@ -1987,3 +2022,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 }
+        let serial = frozen_works(&m, &texts, 1).unwrap();
+        for workers in [2, 3, 8] {
+            assert_eq!(frozen_works(&m, &texts, workers).unwrap(), serial);
+            assert!(frozen_works(&m, &[], workers).unwrap().is_empty());
+        }
+        for workers in [0, 9] {
+            assert!(frozen_works(&m, &texts, workers).is_err());
+        }

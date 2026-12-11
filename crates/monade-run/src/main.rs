@@ -41,7 +41,7 @@ USAGE
   monade-run stats   [--mind M]
   monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE]
   monade-run specchio [--port P] [--open no] [--runs R] [--mind M]
-  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE]
+  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8]
   monade-run bench   [--corpus C] --mind M [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
   monade-run bench   [--corpus C] --write-held FILE
   monade-run compare A B
@@ -367,6 +367,7 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
                     "census",
                     "redundant",
                     "levels",
+                    "frozen-workers",
                     "logos",
                     "logos-mb",
                     "exchange",
@@ -895,6 +896,10 @@ fn bench_settings(
             Some("control") => bench::Logos::Control,
             Some("ordinary") => bench::Logos::Ordinary,
             Some(_) => {
+        frozen_workers: match number(a, "frozen-workers")?.unwrap_or(1) {
+            n @ 1..=8 => n as usize,
+            _ => return Err(CliError::Usage("--frozen-workers must be in 1..=8".into())),
+        },
                 return Err(CliError::Usage(
                     "--logos is yes, no, control or ordinary".into(),
                 ))
