@@ -270,6 +270,8 @@ pub struct Settings {
     /// `Some(8)` the control (a window of words that skips the last 8), `None` off. Only with
     /// the mixer; the trained, frozen and cold minds alike.
     pub words: Option<usize>,
+    /// Enable the unsaved word window for saved Logos when the CLI omitted --words.
+    pub checkpoint_words: bool,
     /// The concepts of the words in the window (0.9.12, plan P1; `None` off). The addresses
     /// are learned from the first [`CONCEPT_BYTES`] of the training works. Only with the mixer;
     /// the trained, frozen and cold minds alike. Turns the window over words on.
@@ -284,10 +286,10 @@ pub struct Settings {
     pub groups: bool,
     /// Write the frozen-global cost of every held-out work to this file (for `compare`).
     pub per_work: Option<PathBuf>,
-    /// The mixer in training (0.9.12): before each training work is learned in bulk, the mixer
-    /// learns on its first so many bytes, coded by the mind as it is (frozen, as a held-out
     /// Maximum concurrent independent frozen works (1..=8).
     pub frozen_workers: usize,
+    /// The mixer in training (0.9.12): before each training work is learned in bulk, the mixer
+    /// learns on its first so many bytes, coded by the mind as it is (frozen, as a held-out
     /// work is measured); 0: off (bulk learning alone does not teach the mixer).
     pub tune: u64,
     /// Save the trained mind in this folder, with the list of the works it learned, right after
@@ -813,11 +815,15 @@ impl ConceptRun {
         let mut counts = Counts::default();
         let mut used: Vec<&Work> = Vec::new();
         let mut read = 0u64;
+        let mut digest = blake3::Hasher::new();
         for (w, item) in works.iter().zip(prefetch(works)) {
             if read >= bytes {
                 break;
             }
             let (_, text, _) = item?;
+            digest.update(&(w.id.len() as u64).to_le_bytes());
+            digest.update(w.id.as_bytes());
+            digest.update(blake3::hash(text.as_bytes()).as_bytes());
             read += text.len() as u64;
             counts.add_text(&text, st.keep);
             used.push(w);
@@ -847,14 +853,14 @@ impl ConceptRun {
         }
         run.apply(mind);
         let line = format!(
-            "{} ({} words, 512 concepts, signatures of the first {} MB of training, {} ms)",
+            "{} ({} words, 512 concepts, signatures of {read} training bytes, corpus BLAKE3 {}, {} ms)",
             match mode {
                 Concepts::Control => "control: addresses of permuted signatures, rare words by ending",
                 Concepts::Exact => "exact: concept of the last word, of the last 2 (3 digits), of the last 3 (2 digits); rare words none",
                 Concepts::On => "on: concept of the last word, of the last 2 (3 digits), of the last 3 (2 digits); rare words by ending",
             },
             run.members.len(),
-            read >> 20,
+            digest.finalize().to_hex(),
             start.elapsed().as_millis()
         );
         Ok((run, line))
@@ -972,6 +978,9 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         return Err(std::io::Error::other("--logos needs --levels 2 or 3"));
     }
     match s.logos {
+        Logos::No if s.mind.is_some() => {
+            mind.set_logos(Vec::new()).map_err(std::io::Error::other)?
+        }
         Logos::Ordinary => {
             mind.set_logos(ordinary_logos())
                 .map_err(|e| std::io::Error::other(e.to_string()))?;
@@ -992,7 +1001,10 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let mut logos_outside = 0u64;
     let mut concept_outside = 0u64;
     let logos_learns = matches!(s.logos, Logos::Yes | Logos::Control) && s.mind.is_none();
-    set_words(&mut mind, s.words);
+    let words = s
+        .words
+        .or_else(|| (s.checkpoint_words && !mind.logos().is_empty()).then_some(0));
+    set_words(&mut mind, words);
     let mut concepts = match s.concepts {
         Some(mode) if s.mixer => {
             eprintln!("bench: learning the concepts of the words");
@@ -1254,7 +1266,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         m.set_near(s.near);
         m.set_mixer(s.mixer);
         m.set_levels(levels);
-        set_words(&mut m, s.words);
+        set_words(&mut m, words);
         m.set_skip_redundant(s.skip_redundant);
         if structural {
             m.set_logos(programs.clone())
@@ -1310,6 +1322,14 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     };
     let _ = writeln!(out, "provenance  training BLAKE3 {training_hash} · held BLAKE3 {} · training {read_bytes} UTF-8 bytes · held {} UTF-8 bytes", print.finalize().to_hex(), held_text.len());
     let _ = writeln!(out, "settings    {s:?}");
+    if s.mind.is_some() {
+        let lexicon_source = if concepts.is_some() {
+            "fitted from corpus training split by explicit option"
+        } else {
+            "none (lexicon is external to this checkpoint format)"
+        };
+        let _ = writeln!(out, "checkpoint  mixer levels {levels:?} · Logos slots {} · concepts {lexicon_source} · word window {} · mixer enabled {}", programs.len(), mind.words(), mind.mixer());
+    }
     match &from_mind {
         Some(line) => {
             let _ = writeln!(out, "{line}");
@@ -1352,7 +1372,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         } else {
             "vote with escapes"
         },
-        match s.words {
+        match words {
             None if concepts.is_some() => "concepts (below)".to_string(),
             None => "off".to_string(),
             Some(0) => "on (contexts of the last 2, 3, 4 words, test A)".to_string(),
@@ -1679,6 +1699,49 @@ mod tests {
     }
 
     #[test]
+    fn loaded_cli_defaults_leave_training_files_unopened() {
+        let d = std::env::temp_dir().join(format!("monade-loaded-concepts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let corpus = d.join("corpus");
+        std::fs::create_dir_all(&corpus).unwrap();
+        // Concept learning would try to decode the invalid training works.
+        for i in 0..40 {
+            let compressed = format!("train-{i}.txt.zst");
+            if split(bucket(&compressed)) == "training" {
+                std::fs::write(corpus.join(compressed), b"invalid zstd").unwrap();
+            }
+            let validation = format!("validation-{i}.txt");
+            if split(bucket(&validation)) == "validation" {
+                std::fs::write(corpus.join(validation), "un piccolo testo").unwrap();
+            }
+        }
+        let saved = d.join("mind");
+        let mut mind = Mind::with_memory(1 << 20);
+        mind.set_levels(monade_core::mixer::Levels::Two);
+        mind.set_logos(ordinary_logos()).unwrap();
+        crate::mindstore::save(&saved, &mind).unwrap();
+        let settings = |flags: &str| {
+            let mut args = vec!["--memory-mb".to_string(), "1".into()];
+            args.extend(flags.split_whitespace().map(str::to_owned));
+            crate::bench_settings(
+                &crate::Args::parse(&args).unwrap(),
+                Some(saved.clone()),
+                false,
+            )
+            .unwrap()
+        };
+        let report = run(&corpus, &settings("")).unwrap();
+        assert!(report.contains("mixer levels Two · Logos slots 4 · concepts none"));
+        assert!(report.contains("word window true"));
+        let ablated = run(&corpus, &settings("--words no --logos no")).unwrap();
+        assert!(ablated.contains("mixer levels Two · Logos slots 0"));
+        assert!(ablated.contains("word window false"));
+        assert!(run(&corpus, &settings("--concepts control")).is_err());
+        assert_eq!(crate::mindstore::load(&saved).unwrap().logos().len(), 4);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
     fn bench_from_a_saved_mind() {
         let d = std::env::temp_dir().join(format!("monade-bench-mind-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -1698,12 +1761,14 @@ mod tests {
             mind,
             mixer: true,
             words: None,
+            checkpoint_words: false,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
             concept_reorganize: false,
             groups: false,
             per_work: None,
+            frozen_workers: 1,
             tune: 0,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
@@ -1725,7 +1790,6 @@ mod tests {
         m.learn_bulk(&line.repeat(20));
         crate::mindstore::save(&saved, &m).unwrap();
         let before = crate::mindstore::current(&saved);
-            frozen_workers: 1,
         let out = run(&corpus, &s(Some(saved.clone()))).unwrap();
         assert!(out.contains("training    none, mind from"), "{out}");
         assert!(out.contains("training not read, validation 0"), "{out}");
@@ -1771,12 +1835,14 @@ mod tests {
             mind: None,
             mixer: true,
             words: None,
+            checkpoint_words: false,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
             concept_reorganize: false,
             groups: false,
             per_work: None,
+            frozen_workers: 1,
             tune: 0,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
@@ -1799,7 +1865,6 @@ mod tests {
         let mut alone = Mind::with_memory(64 << 20);
         alone.set_mixer(true);
         for w in &train {
-            frozen_workers: 1,
             alone.learn_bulk(&read_text(&w.path).unwrap());
         }
         let loaded = crate::mindstore::load(&saved).unwrap();
@@ -1861,12 +1926,14 @@ mod tests {
             mind: None,
             mixer: false,
             words: None,
+            checkpoint_words: false,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
             concept_reorganize: false,
             groups: false,
             per_work: None,
+            frozen_workers: 1,
             tune: 0,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
@@ -1890,7 +1957,6 @@ mod tests {
             "cold-pure ",
             "cold-structural ",
             "PPMd conditional ",
-            frozen_workers: 1,
             "xz conditional ",
             "boundaries  frozen-global: every held-out work starts from the trained mind",
             "invalid sequences replaced by U+FFFD and counted: training 0, validation 0",
@@ -1961,12 +2027,14 @@ mod tests {
             mind: None,
             mixer: false,
             words: None,
+            checkpoint_words: false,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
             concept_reorganize: false,
             groups: false,
             per_work: None,
+            frozen_workers: 1,
             tune: 0,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
@@ -1991,7 +2059,6 @@ mod tests {
             m
         };
         let held: Vec<String> = all
-            frozen_workers: 1,
             .iter()
             .filter(|w| split(w.bucket) == "validation")
             .map(|w| read_text(&w.path).unwrap())
@@ -1999,6 +2066,14 @@ mod tests {
         assert!(held.len() >= 2, "{}", held.len());
         let texts: Vec<&str> = held.iter().map(String::as_str).collect();
         let m = trained();
+        let serial = frozen_works(&m, &texts, 1).unwrap();
+        for workers in [2, 3, 8] {
+            assert_eq!(frozen_works(&m, &texts, workers).unwrap(), serial);
+            assert!(frozen_works(&m, &[], workers).unwrap().is_empty());
+        }
+        for workers in [0, 9] {
+            assert!(frozen_works(&m, &texts, workers).is_err());
+        }
         let global = frozen_global(&m, &texts);
         // The order of the works does not matter, and the mind is untouched.
         let reversed: Vec<&str> = texts.iter().rev().copied().collect();
@@ -2022,11 +2097,3 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 }
-        let serial = frozen_works(&m, &texts, 1).unwrap();
-        for workers in [2, 3, 8] {
-            assert_eq!(frozen_works(&m, &texts, workers).unwrap(), serial);
-            assert!(frozen_works(&m, &[], workers).unwrap().is_empty());
-        }
-        for workers in [0, 9] {
-            assert!(frozen_works(&m, &texts, workers).is_err());
-        }

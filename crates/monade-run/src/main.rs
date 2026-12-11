@@ -99,6 +99,11 @@ USAGE
            of each order along the training text (phase 0 of the memory plan);
            --redundant skip: a measure (0.9.12): the mixer leaves out the single
            contexts whose unit is their parent's first guess, as if pruned;
+           --mind M: reuse saved mixer levels and Logos. The lexicon is external:
+           default off for a loaded mind; --concepts yes|exact|control explicitly
+           fits a new one from the training split. --logos no disables saved programs.
+           Without --words, the loaded run enables word contexts for saved programs;
+           --words no disables them unless explicitly fitting concepts.
            --save M: saves the trained mind in M right after training, before any
            held-out work is read, with the list of the works learned, as a new
            generation (the previous one is kept; a lost or corrupt mind in M is
@@ -362,12 +367,12 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
                     "concept-reorganize",
                     "groups",
                     "per-work",
+                    "frozen-workers",
                     "tune-mixer",
                     "memory-mb",
                     "census",
                     "redundant",
                     "levels",
-                    "frozen-workers",
                     "logos",
                     "logos-mb",
                     "exchange",
@@ -847,6 +852,7 @@ fn bench_settings(
     from: Option<PathBuf>,
     unseal: bool,
 ) -> Result<bench::Settings, CliError> {
+    let checkpoint = from.is_some();
     Ok(bench::Settings {
         unseal,
         sleep_every: scaled_number(a, "sleep-every", 1000, 0)?,
@@ -866,6 +872,7 @@ fn bench_settings(
             Some("off") => false,
             Some(_) => return Err(CliError::Usage("--mixer is on or off".into())),
         },
+        checkpoint_words: checkpoint && a.flag("words").is_none(),
         words: match a.flag("words") {
             None | Some("no") => None,
             Some("yes") => Some(0),
@@ -873,6 +880,7 @@ fn bench_settings(
             Some(_) => return Err(CliError::Usage("--words is yes, no or control".into())),
         },
         concepts: match a.flag("concepts") {
+            None if checkpoint => None,
             Some("no") => None,
             None | Some("yes") => Some(bench::Concepts::On),
             Some("exact") => Some(bench::Concepts::Exact),
@@ -888,18 +896,24 @@ fn bench_settings(
         concept_reorganize: yes_no(a, "concept-reorganize", false)?,
         groups: yes_no(a, "groups", true)?,
         per_work: a.flag("per-work").map(PathBuf::from),
+        frozen_workers: match number(a, "frozen-workers")?.unwrap_or(1) {
+            n @ 1..=8 => n as usize,
+            _ => return Err(CliError::Usage("--frozen-workers must be in 1..=8".into())),
+        },
         tune: scaled_number(a, "tune-mixer", 1 << 10, 0)?.unwrap_or(0),
         logos: match a.flag("logos") {
+            None if checkpoint => bench::Logos::Yes,
+            Some("control") if checkpoint => {
+                return Err(CliError::Usage(
+                    "--logos control requires training a new mind".into(),
+                ))
+            }
             None if a.flag("levels") != Some("1") => bench::Logos::Yes,
             None | Some("no") => bench::Logos::No,
             Some("yes") => bench::Logos::Yes,
             Some("control") => bench::Logos::Control,
             Some("ordinary") => bench::Logos::Ordinary,
             Some(_) => {
-        frozen_workers: match number(a, "frozen-workers")?.unwrap_or(1) {
-            n @ 1..=8 => n as usize,
-            _ => return Err(CliError::Usage("--frozen-workers must be in 1..=8".into())),
-        },
                 return Err(CliError::Usage(
                     "--logos is yes, no, control or ordinary".into(),
                 ))
