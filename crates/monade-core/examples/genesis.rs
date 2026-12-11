@@ -89,11 +89,13 @@ fn transfer(
     id: FunctionId,
     seed: u64,
     shift: usize,
+    domain: u8,
+    last_case: u8,
 ) -> Result<(usize, usize), &'static str> {
     let mut correct = 0;
     let mut identity = 0;
-    for case in 0..=255 {
-        let bytes = hash(seed, 3, case);
+    for case in 0..=last_case {
+        let bytes = hash(seed, domain, case);
         let mask = (1u8 << (bytes[8] % 8)) | (1u8 << (bytes[9] % 8));
         let digits = std::array::from_fn(|i| 1 + bytes[i] % 7);
         let point = Address::from_digits(digits).map_err(|_| "invalid generated point")?;
@@ -186,14 +188,14 @@ fn experiment(seed: u64, path: &Path) -> Result<String, String> {
     }
 
     // Structural holdout: discovery and validation supplied no composed
-    // targets. Compose both orders and select by the reserved support only.
-    let composed = [
-        restored.compose(ids[0], ids[1], 2)?,
-        restored.compose(ids[1], ids[0], 3)?,
-    ];
+    // targets. Infer a call graph from support only; the engine nominates
+    // one ordered pair and validates it on the remainder of support.
     let probes = examples(&test, combine);
-    let selection_set = examples(&support, combine);
-    let chosen = choose(&restored, &composed, &selection_set)?.ok_or("stage E: ambiguous order")?;
+    let observations = examples(&support, combine);
+    let (fit, gate) = observations.split_at(8);
+    let chosen = restored
+        .discover_composition(fit, gate, 2, 4)?
+        .ok_or("stage E: no validated composition")?;
     let composition = score(&restored, chosen, &probes)?;
     let frozen = ids
         .iter()
@@ -202,10 +204,21 @@ fn experiment(seed: u64, path: &Path) -> Result<String, String> {
         .into_iter()
         .max()
         .unwrap_or(0);
-    let random_order = score(&restored, composed[usize::from(task[3] & 1)], &probes)?;
-    let reusable = choose(&restored, &ids, &examples(&support, rotate))?
-        .ok_or("stage F: ambiguous transform")?;
-    let (routed, identity) = transfer(&restored, reusable, seed, usize::from(shift))?;
+    // Uniform over the same four ordered pairs searched by the learner.
+    let random = usize::from(task[3] % 4);
+    let random_id = restored.compose(ids[random / 2], ids[random % 2], 3)?;
+    let random_order = score(&restored, random_id, &probes)?;
+    // Select reuse from complete labelled routing vectors. No byte/mask
+    // target or registry index is supplied as a hint in the transfer task.
+    let shift = usize::from(shift);
+    let support_0 = transfer(&restored, ids[0], seed, shift, 5, 15)?.0;
+    let support_1 = transfer(&restored, ids[1], seed, shift, 5, 15)?.0;
+    let reusable = match support_0.cmp(&support_1) {
+        std::cmp::Ordering::Greater => ids[0],
+        std::cmp::Ordering::Less => ids[1],
+        std::cmp::Ordering::Equal => return Err("stage F: ambiguous transform".into()),
+    };
+    let (routed, identity) = transfer(&restored, reusable, seed, shift, 3, 255)?;
     let pilot_level = if null_accepted {
         0
     } else if generalization != 320 {
@@ -217,7 +230,7 @@ fn experiment(seed: u64, path: &Path) -> Result<String, String> {
     } else {
         4
     };
-    Ok(format!("Genesis byte-function pilot seed={seed}\nA accepted={}/2 train=48 validation=32 per transform shuffled_accepted={null_accepted}\nB generalization={generalization}/320\nC reload_equivalent=512/512\nD selected={selection}/320 support=16 per goal\nE composition={composition}/160 best_single_oracle={frozen}/160 random_order={random_order}/160 support=16\nF routed_vectors={routed}/256 identity={identity}/256 adapter=supplied\npilot_level={pilot_level} domain=byte_transforms_only\n", ids.len()))
+    Ok(format!("Genesis byte-function pilot seed={seed}\nA accepted={}/2 train=48 validation=32 per transform shuffled_accepted={null_accepted}\nB generalization={generalization}/320\nC reload_equivalent=512/512\nD selected={selection}/320 support=16 per goal\nE composition={composition}/160 best_single_oracle={frozen}/160 random_order={random_order}/160 fit=8 gate=8 max_pairs=4\nF routed_vectors={routed}/256 identity={identity}/256 support=16 adapter=supplied\npilot_level={pilot_level} domain=byte_transforms_only\n", ids.len()))
 }
 
 fn main() -> Result<(), String> {
