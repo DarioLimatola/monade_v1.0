@@ -79,6 +79,7 @@ pub mod ticks;
 pub mod vector;
 pub mod vsa;
 pub mod word;
+pub mod world;
 
 #[cfg(any(test, feature = "oracle"))]
 pub mod oracle;
