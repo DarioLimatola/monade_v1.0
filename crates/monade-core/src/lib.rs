@@ -73,6 +73,7 @@ pub mod specs;
 pub mod spelling;
 pub mod table;
 pub mod tally;
+pub mod ticks;
 pub mod vector;
 pub mod vsa;
 pub mod word;
