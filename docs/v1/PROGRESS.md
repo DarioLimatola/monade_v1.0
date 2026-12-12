@@ -155,3 +155,30 @@ Sixteen deterministic rotations/polarities, 96 fit, 32 validation, 128 held out 
 The native route selects among 256 supplied atom/lane combinations and their signs. The hybrid learns weights on a supplied adjacent-XOR ring. Neither demonstrates discovery of XOR. Complementary inputs have identical ring features and opposite majority/parity labels, forcing exactly half correct on these paired sets. Even perfect validation on adjacent XOR missed two held examples. Threshold succeeded on majority. No route solved three-bit parity. No RRL winner or codec promotion.
 
 Per active fit the search spends 3072 Tensor8 calls, the two supervised routes spend 1536 calls plus eight products per call. Both total 24576 forward terms. Excludes comparison, wiring, allocation, updates, evaluation and unequal label exposures. True threshold updates across the 16 fits by table row were 13333, 13622, 188, 12016. Hybrid updates were 97, 12086, 13532, 14026. Each mistake attempts nine coefficient writes. Validation and evaluation cost 1280 terms for logic and 3584 for either adaptive route. The next comparison tests delayed feedback during intervening actions against exact replay, before assigning any temporal credit mechanism to the engine.
+
+## D-DELAY and integrated validation
+
+933c746 adds a development-only comparison for neural decision N2, test N3. Reproduce with `cargo run --locked --release -p monade-core --example delay_eval`. The output is 768 rows including validation, held accuracy, penalties, visits, nonzero credits to the due action and weight clipping. Five byte-identical release runs produced SHA256 6720adb4deb10d51175e13dd1d6070165ea633dc987785c7dc1328216dd6e1ae. Linux wait4 measured median elapsed 10293 µs, user 10224 µs, system 0 µs, peak RSS up to 1092 KiB. An uncontended repeat of D-LEARN also preserved its digest (five runs, median elapsed 33716 µs, user 32333 µs, system 0 µs, peak up to 1228 KiB).
+
+The teacher chooses a rotated bit or a three-bit majority and polarity. Sixteen fresh seeded byte permutations per task, each 96 fit / 32 validation / 128 held, repeated finite domain. Four passes give 384 greedy actions per fit. Feedback for an earlier decision arrives **after** the current action. At most nine unresolved actions. The learner receives a penalty for a wrong decision, zero otherwise. The binary outcome plus the action reveals the entire target. Aligned replay has the advantage of knowing the FIFO correspondence. The other routes update using the newest action, one pseudorandom pending action or a sum over unresolved actions with independently halved contributions. Frozen stays at zero. This tests attribution given fixed delays, without a value estimator, exploration or learned timing.
+
+| Task | Lag | Aligned | Trace Q4 | Trace Q8 | Newest | Blind | Frozen |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Single | 0 | 2048 | 2048 | 2048 | 2048 | 2048 | 993 |
+| Single | 1 | 2046 | 1737 | 1737 | 1137 | 2046 | 993 |
+| Single | 4 | 2046 | 992 | 992 | 1122 | 1561 | 993 |
+| Single | 8 | 2046 | 1017 | 941 | 1030 | 1413 | 993 |
+| Majority | 0 | 2042 | 2042 | 2042 | 2042 | 2042 | 1013 |
+| Majority | 1 | 2037 | 1325 | 1325 | 1134 | 1954 | 1013 |
+| Majority | 4 | 2043 | 1076 | 1076 | 1087 | 1314 | 1013 |
+| Majority | 8 | 2040 | 1039 | 1147 | 1146 | 1353 | 1013 |
+
+Correct out of 2048 dependent evaluations per cell. Q4 uses 16 shifted right by age, so the due term vanishes after four ticks. The exploratory Q8 control suggested during review uses 256. At lag eight it retains the due term but gives it 1/256 of the current action's magnitude. No weight clipping occurred. The higher precision helped majority and hurt single. Neither trace warrants integration. Equal action counts leave unequal update cost. At lag eight on majority, Q4 visited 27572 actions including zero contributions and credited zero due actions. Q8 visited 27183 and included all 3051 due actions with nonzero weight. Aligned made 301 visits. Rebuilding these traces uses a queue. The pilot has no persistent in-flight resume or production state.
+
+### Integrated checks on develop
+
+- Rust 1.97.0 `cargo check --workspace --locked` and `cargo all --locked` passed including integer-only scan, formatting, Clippy, 309 tests and 203 doctests in each of debug and release. D-DELAY was added during the suite. After its last edit, workspace format, check and all-feature all-target Clippy passed again. Five D-DELAY tests passed debug and release, and `cargo test --locked --release --workspace --examples` passed all 25 example tests.
+- `tools/.venv/bin/python -m unittest discover -s tools/tests` passed 43 tests. Optional Lean audit and D34 conformance passed as recorded above. Release CLI check passed 18/18.
+- Rebuilt release CLI, repeated diagnostic bench with 64 MiB table, held 1, limit 1, four frozen workers on the retained 143/24 shared-source development fixture. Fingerprint e13427fdba42e79e. Per-work CSV matched the prior baseline byte for byte. Frozen 3.240, prequential 2.225, cold-pure 3.473, cold-structural 3.441, plain PPM 3.682 bits per character. Cold decode identical. Peak RSS 153 MB, 935 ms end to end. PPMd unavailable. No additional compression gain or independent corpus claim. No sealed access.
+
+Open items from Remaining dependencies still apply. The readout and fixed-lag pilots are partial D evidence only. Next implement a bounded counterfactual gate comparison using a fixed two-unit DAG in a new example. First exhaustively check that replacing a single legal atom and replaying its descendants agrees with a clean rebuild for all 256 bytes. Compare a frozen proposal and a blind proposal at the same replay budget on fresh development partitions. Never alter production weights or promote from this pilot alone.
