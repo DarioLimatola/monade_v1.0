@@ -138,3 +138,20 @@ Resumed 20ef98e. Fetch found no remote-only commits. Eight new independent speci
 Rust 1.97.0 passed 6 ticks unit tests, 5 adaptive_resume tests, 1 readout_oracle test and core Clippy with warnings denied. The independent oracle covered all byte/mask pairs at six parameter sets (393216 decisions, 1179648 label cases). A 256-tick run reproduced snapshots across repeated mid-feedback restores. Malformed second records failed atomically. Commit b318916 adds four named Lean arithmetic results with pinned axioms. Lean 4.19.0 bash formal/check.sh passed including 1807 D34 rows and two negative controls. The model establishes widened accumulation and saturation bounds. Rust refinement, generalization, training-data provenance and learning efficacy remain separate questions.
 
 Next run D-LEARN using the existing native gate search with polarity, signed raw threshold and a fixed adjacent XOR feature bank. Group complements before splitting to prevent feature overlap. Keep comparison external to Mind.
+
+## D-LEARN, grouped development pilot
+
+07875ab. Reproduce with `cargo run --locked --release -p monade-core --example readout_eval`. The two new example tests and five existing RRL tests passed, including separation by byte AND by XOR feature identity. Clippy passed. Five release runs emitted identical 512-row CSV data, SHA256 3fc06023f02fcccbf63f6ba17131deb4bd0575e999e36b81580c323c98ea8256. During concurrent workspace tests, median elapsed 167626 µs, user 59291 µs, system 0 µs, maximum child RSS 1200 KiB (Linux wait4, compiled launcher). These are whole-process observations including CSV output. No CPU ranking.
+
+Sixteen deterministic rotations/polarities, 96 fit, 32 validation, 128 held out per trial. Each split keeps complement pairs together and shuffles within partitions. The 2048 evaluations per cell reuse a finite byte domain. They are dependent. Labels come from a separate bit count. The validation columns record accuracy during training without changing selection. Reported cells give total correct with real / shuffled training labels. Frozen zero weights predict true everywhere.
+
+| Task | Native gate with sign | Threshold | Hybrid | Frozen | True threshold validation at epochs 1/4/16 of 512 | True hybrid validation |
+|---|---:|---:|---:|---:|---:|---:|
+| Adjacent XOR | 2048 / 1060 | 1047 / 1031 | 2046 / 1138 | 1040 | 246/239/246 | 512/512/512 |
+| Separated XOR | 2048 / 938 | 993 / 996 | 960 / 1004 | 994 | 261/262/267 | 258/244/240 |
+| Majority of three | 1490 / 1003 | 2029 / 1126 | 1024 / 1024 | 1024 | 502/509/509 | 256/256/256 |
+| Parity of three | 908 / 1023 | 944 / 1034 | 1024 / 1024 | 1024 | 246/259/265 | 256/256/256 |
+
+The native route selects among 256 supplied atom/lane combinations and their signs. The hybrid learns weights on a supplied adjacent-XOR ring. Neither demonstrates discovery of XOR. Complementary inputs have identical ring features and opposite majority/parity labels, forcing exactly half correct on these paired sets. Even perfect validation on adjacent XOR missed two held examples. Threshold succeeded on majority. No route solved three-bit parity. No RRL winner or codec promotion.
+
+Per active fit the search spends 3072 Tensor8 calls, the two supervised routes spend 1536 calls plus eight products per call. Both total 24576 forward terms. Excludes comparison, wiring, allocation, updates, evaluation and unequal label exposures. True threshold updates across the 16 fits by table row were 13333, 13622, 188, 12016. Hybrid updates were 97, 12086, 13532, 14026. Each mistake attempts nine coefficient writes. Validation and evaluation cost 1280 terms for logic and 3584 for either adaptive route. The next comparison tests delayed feedback during intervening actions against exact replay, before assigning any temporal credit mechanism to the engine.
