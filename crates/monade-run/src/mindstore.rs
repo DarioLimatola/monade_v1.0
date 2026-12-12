@@ -23,7 +23,7 @@
 use monade_core::mind::Mind;
 use std::fmt;
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 /// The manifest file.
@@ -70,38 +70,44 @@ fn io_err(p: &Path) -> impl FnOnce(io::Error) -> MindStoreError + '_ {
     move |e| MindStoreError::Io(p.to_path_buf(), e)
 }
 
-/// Writes pages and remembers the hash of each.
+/// The arena length precedes the page rows on disk but is known only at
+/// finish. Keep up to 256 KiB of rows per arena in RAM, then spill inside
+/// the unpublished generation. The limit excludes the fixed I/O buffers.
+const HASH_SPOOL: usize = 256 << 10;
+
+/// Writes pages and spools the hash of each.
 struct PagedWriter<W: Write> {
     inner: W,
     page: Vec<u8>,
-    hashes: Vec<String>,
+    hashes: BufWriter<tempfile::SpooledTempFile>,
     size: u64,
 }
 
 impl<W: Write> PagedWriter<W> {
-    fn new(inner: W) -> Self {
+    fn new(inner: W, spool: tempfile::SpooledTempFile) -> Self {
         PagedWriter {
             inner,
             page: Vec::with_capacity(PAGE),
-            hashes: Vec::new(),
+            hashes: BufWriter::new(spool),
             size: 0,
         }
     }
 
     fn flush_page(&mut self) -> io::Result<()> {
         if !self.page.is_empty() {
-            self.hashes
-                .push(blake3::hash(&self.page).to_hex().to_string());
+            writeln!(self.hashes, "page {}", blake3::hash(&self.page))?;
             self.inner.write_all(&self.page)?;
             self.page.clear();
         }
         Ok(())
     }
 
-    fn finish(mut self) -> io::Result<(u64, Vec<String>, W)> {
+    fn finish(mut self) -> io::Result<(u64, tempfile::SpooledTempFile, W)> {
         self.flush_page()?;
         self.inner.flush()?;
-        Ok((self.size, self.hashes, self.inner))
+        let mut rows = self.hashes.into_inner().map_err(|e| e.into_error())?;
+        rows.rewind()?;
+        Ok((self.size, rows, self.inner))
     }
 }
 
@@ -116,7 +122,10 @@ impl<W: Write> Write for PagedWriter<W> {
                 self.flush_page()?;
             }
         }
-        self.size += n as u64;
+        self.size = self
+            .size
+            .checked_add(n as u64)
+            .ok_or_else(|| io::Error::other("arena length overflow"))?;
         Ok(n)
     }
 
@@ -764,42 +773,56 @@ fn write_synced(p: &Path, bytes: &[u8]) -> Result<(), MindStoreError> {
     f.sync_all().map_err(io_err(p))
 }
 
-/// Writes one arena file through `fill`, flushes it to disk; returns its size and page hashes.
+/// Sync one arena, then append its size and ordered page hashes.
 fn write_arena(
-    p: &Path,
+    dir: &Path,
+    name: &str,
+    manifest: &mut BufWriter<File>,
     fill: impl FnOnce(&mut PagedWriter<BufWriter<File>>) -> io::Result<()>,
-) -> Result<(u64, Vec<String>), MindStoreError> {
+) -> Result<(), MindStoreError> {
+    let p = &dir.join(format!("{name}.arena"));
     let f = File::create(p).map_err(io_err(p))?;
-    let mut w = PagedWriter::new(BufWriter::with_capacity(1 << 20, f));
+    let spool = tempfile::spooled_tempfile_in(HASH_SPOOL, dir);
+    let mut w = PagedWriter::new(BufWriter::with_capacity(1 << 20, f), spool);
     fill(&mut w).map_err(io_err(p))?;
-    let (size, pages, inner) = w.finish().map_err(io_err(p))?;
+    let (size, mut pages, inner) = w.finish().map_err(io_err(p))?;
     let f = inner
         .into_inner()
         .map_err(|e| MindStoreError::Io(p.to_path_buf(), e.into_error()))?;
     f.sync_all().map_err(io_err(p))?;
-    Ok((size, pages))
+    let path = dir.join(MANIFEST);
+    writeln!(manifest, "arena {name} {size}").map_err(io_err(&path))?;
+    let copied = io::copy(&mut pages, manifest).map_err(io_err(&path))?;
+    // "page ", 64 hex digits and LF. A short spool must not be published.
+    if copied != size.div_ceil(PAGE as u64) * 70 {
+        return Err(MindStoreError::Invalid(format!(
+            "arena {name}: incomplete page rows"
+        )));
+    }
+    Ok(())
 }
 
-/// Writes a whole generation in the new folder `dir`: the arenas, then the manifest.
+/// Build the manifest incrementally in the unpublished generation. Publish
+/// its final name only after every arena and the manifest have been synced.
 fn save_gen(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreError> {
     fs::create_dir_all(dir).map_err(io_err(dir))?;
-    let mut text = format!("{HEADER}\n");
-    let mut add = |name: &str, (size, pages): (u64, Vec<String>)| {
-        text.push_str(&format!("arena {name} {size}\n"));
-        for h in pages {
-            text.push_str(&format!("page {h}\n"));
-        }
-    };
+    let tmp = dir.join(format!("{MANIFEST}{TMP}"));
+    let mut manifest = BufWriter::new(File::create(&tmp).map_err(io_err(&tmp))?);
+    writeln!(manifest, "{HEADER}").map_err(io_err(&tmp))?;
     for name in Mind::ARENAS {
-        let p = dir.join(format!("{name}.arena"));
-        add(name, write_arena(&p, |w| mind.write_arena(name, w))?);
+        write_arena(dir, name, &mut manifest, |w| mind.write_arena(name, w))?;
         fault("arena")?;
     }
     if !learned.is_empty() {
-        let p = dir.join(format!("{LEARNED}.arena"));
-        add(LEARNED, write_arena(&p, |w| w.write_all(learned))?);
+        write_arena(dir, LEARNED, &mut manifest, |w| w.write_all(learned))?;
     }
-    write_synced(&dir.join(MANIFEST), text.as_bytes())
+    let file = manifest
+        .into_inner()
+        .map_err(|e| MindStoreError::Io(tmp.clone(), e.into_error()))?;
+    file.sync_all().map_err(io_err(&tmp))?;
+    drop(file);
+    fault("manifest")?;
+    fs::rename(&tmp, dir.join(MANIFEST)).map_err(io_err(&tmp))
 }
 
 /// A failure injected by the tests at the step `at` of a save; outside tests, nothing.
@@ -829,6 +852,32 @@ fn fault(at: &str) -> Result<(), MindStoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_rows_match_legacy_bytes_across_spill_and_partial_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        for limit in [1, HASH_SPOOL] {
+            for len in [0, 1, PAGE, 2 * PAGE + 3] {
+                let input: Vec<u8> = (0..len).map(|i| (i / 11) as u8).collect();
+                let spool = tempfile::spooled_tempfile_in(limit, dir.path());
+                let mut writer = PagedWriter::new(Vec::new(), spool);
+                for chunk in input.chunks(97) {
+                    writer.write_all(chunk).unwrap();
+                }
+                let (size, mut rows, arena) = writer.finish().unwrap();
+                assert_eq!(size, len as u64);
+                assert_eq!(arena, input);
+                assert_eq!(rows.is_rolled(), limit == 1 && len > 0);
+                let mut actual = String::new();
+                rows.read_to_string(&mut actual).unwrap();
+                let expected: String = input
+                    .chunks(PAGE)
+                    .map(|page| format!("page {}\n", blake3::hash(page).to_hex()))
+                    .collect();
+                assert_eq!(actual, expected);
+            }
+        }
+    }
 
     /// An empty folder for one test.
     fn folder(name: &str) -> PathBuf {
@@ -1214,7 +1263,7 @@ mod tests {
 
     #[test]
     fn an_interrupted_save_keeps_the_previous_generation() {
-        for at in ["arena", "folder", "current"] {
+        for at in ["arena", "manifest", "folder", "current"] {
             let (d, _, b) = two_generations("interrupted");
             let (mut c, _) = minds();
             c.read("a third mind, different from the other two ");
