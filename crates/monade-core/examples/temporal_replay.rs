@@ -3,6 +3,9 @@
 //! This graph deliberately isolates external lane zero behind one identity
 //! gate. Substituting its value can emulate a one-tick replacement of that
 //! gate without importing a checkpoint under a different topology.
+//! Append `-- --credit` for the separate development experiment.
+#[path = "temporal_replay/credit.rs"]
+mod credit;
 use monade_core::{
     atom::{input_gates, Atom, Logic, Tensor8},
     ticks::{Context, Lanes, Network, Source, Unit, UnitId},
@@ -14,12 +17,16 @@ const TICKS: usize = 8;
 type State = [Lanes; 2];
 
 fn graph(c: Context, gate: Atom) -> Network {
+    wired(c, gate, Source::Previous(B, 0))
+}
+
+fn wired(c: Context, gate: Atom, delay: Source) -> Network {
     let mut first = Unit {
         id: A,
         gates: input_gates(),
         inputs: std::array::from_fn(|i| Source::Input(i as u8)),
     };
-    first.inputs[7] = Source::Previous(B, 0);
+    first.inputs[7] = delay;
     first.gates.0[0] = gate;
     let last = Unit {
         id: B,
@@ -149,6 +156,15 @@ fn inputs(seed: u8, partial: bool) -> [Lanes; TICKS] {
 }
 
 fn main() {
+    match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => (),
+        [flag] if flag == "--credit" => return credit::run(None),
+        [flag, arm] if flag == "--credit" => return credit::run(Some(arm)),
+        _ => {
+            eprintln!("usage: temporal_replay [--credit [ARM]]");
+            std::process::exit(2);
+        }
+    }
     for partial in [false, true] {
         let mut cases = 0;
         let mut delayed = 0;
