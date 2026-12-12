@@ -44,7 +44,9 @@ use crate::atom::{input_gates, route, CharClass, Tensor8};
 use crate::coder::{Decoder, Encoder, Fenwick};
 use crate::dict::Dict;
 use crate::mix::{cost_q16, fixed_map, mix64, FixedMap};
-use crate::mixer::{Io, Mixer, Probe, Trie};
+#[cfg(test)]
+use crate::mixer::Probe;
+use crate::mixer::{Io, Mixer, Trie};
 use crate::scars::Scars;
 use crate::score::Score;
 use crate::see::See;
@@ -1827,7 +1829,7 @@ impl Mind {
     /// Up to 8 known candidates for the unit after `prompt`, most probable first (does not learn).
     pub fn predict(&self, prompt: &str) -> Vec<Candidate> {
         let (history, window) = self.prompt_context(prompt);
-        self.candidates(&history, &window)
+        self.candidates(&history, &window, &mut None)
     }
 
     /// The probability of a known unit after a chain, in Q32 (integers only).
@@ -1910,11 +1912,15 @@ impl Mind {
         }
     }
 
-    fn candidates(&self, history: &[u32], window: &Words) -> Vec<Candidate> {
+    fn candidates(
+        &self,
+        history: &[u32],
+        window: &Words,
+        own: &mut Option<Trie>,
+    ) -> Vec<Candidate> {
         let chain = self.chain_mixed(history, window);
         let mut vote = Vote::default();
-        let mut own = None;
-        let mixed = self.mixed.then(|| self.trie(&mut own));
+        let mixed = self.mixed.then(|| self.trie(own));
         let mut out: Vec<(u64, u32)> = Vec::with_capacity(SLOTS + 1);
         let mut offer = |id, p| {
             let pos = out.partition_point(|&(other, oid)| {
@@ -1924,24 +1930,14 @@ impl Mind {
                 out.insert(pos, (p, id));
                 out.truncate(SLOTS);
             }
+            out.get(SLOTS - 1).map_or(0, |&(score, _)| score)
         };
         if let Some(trie) = mixed {
-            let mut trace = Vec::new();
-            for id in 0..self.counts.len() as u32 {
-                let mut p = Probe(1 << 32);
-                trace.clear();
-                self.mixer.code(
-                    trie,
-                    &self.contexts,
-                    &chain,
-                    Some(id),
-                    &mut Io::Put(&mut p),
-                    &mut trace,
-                );
-                offer(id, p.0 as u64);
-            }
+            self.mixer.known_scores(trie, &self.contexts, &chain, offer);
         } else {
-            self.vote_scores(&chain, &mut vote, offer);
+            self.vote_scores(&chain, &mut vote, |id, p| {
+                offer(id, p);
+            });
         }
         let mut evidence = [None; SLOTS];
         vote.ex.clear();
@@ -1984,8 +1980,13 @@ impl Mind {
         let (mut history, mut window) = self.prompt_context(prompt);
         let mut out = String::new();
         let mut orders = Vec::new();
+        let mut own = None;
         for _ in 0..n {
-            let Some(c) = self.candidates(&history, &window).into_iter().next() else {
+            let Some(c) = self
+                .candidates(&history, &window, &mut own)
+                .into_iter()
+                .next()
+            else {
                 break;
             };
             out.push_str(&c.unit);
@@ -2690,6 +2691,56 @@ mod tests {
         assert!(real + real / 50 + 64 >= measured, "{real} vs {measured}");
         assert_eq!(r, Mind::new().read(&text));
         assert!(Mind::new().decode(&bytes[..4]).is_err());
+    }
+
+    #[test]
+    fn shared_prefix_scores_match_each_coded_path() {
+        use crate::mixer::Levels;
+        for level in [Levels::One, Levels::Two, Levels::Three] {
+            let mut m = Mind::with_memory(1 << 20);
+            m.set_levels(level);
+            m.set_mixer(true);
+            m.set_words(true);
+            for text in [
+                String::new(),
+                "singleton".into(),
+                (0..96)
+                    .map(|i| format!("one two three four five w{i} "))
+                    .collect(),
+            ] {
+                m.read(&text);
+                for skip in [false, true] {
+                    m.set_skip_redundant(skip);
+                    for prompt in ["", "one two three four five ", "unknown w12 one two "] {
+                        let (h, w) = m.prompt_context(prompt);
+                        let chain = m.chain_mixed(&h, &w);
+                        let trie = Trie::build(&m.counts);
+                        let mut scores = vec![None; m.counts.len()];
+                        m.mixer.known_scores(&trie, &m.contexts, &chain, |id, p| {
+                            assert!(scores[id as usize].replace(p).is_none());
+                            0
+                        });
+                        let mut expected = Vec::new();
+                        for (id, score) in scores.into_iter().enumerate() {
+                            let p = m.probability_q32(
+                                &chain,
+                                id as u32,
+                                &mut Vote::default(),
+                                Some(&trie),
+                            );
+                            assert_eq!(score, Some(p));
+                            expected.push((core::cmp::Reverse(p), m.units.unit(id as u32)));
+                        }
+                        expected.sort_unstable();
+                        let ranked = m.predict(prompt);
+                        assert!(ranked
+                            .iter()
+                            .map(|c| c.unit.as_str())
+                            .eq(expected.iter().take(SLOTS).map(|x| x.1)));
+                    }
+                }
+            }
+        }
     }
 
     #[test]
