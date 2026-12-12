@@ -156,6 +156,9 @@ OPTIONS
              go back to the previous generation, never starts a new mind
   checkpoint MONADE_TABLE_LOAD_BYTES sets the context-table load budget (positive bytes,
              default 16 GiB, includes keys, records and doorkeepers).
+             MONADE_INDEX_LOAD_BYTES limits the checkpoint page hashes across all
+             arenas at load and publication (positive bytes, default 256 MiB).
+             Each 4096-byte page or fraction costs 32 bytes per arena.
   data       MONADE_DATA if set; else D:\\monade-data (C:\\monade-data without a D: drive)
 ";
 

@@ -324,6 +324,44 @@ fn corrupt(dir: &Path, g: &Path, e: MindStoreError) -> MindStoreError {
     }
 }
 
+const INDEX_LIMIT: &str = "MONADE_INDEX_LOAD_BYTES";
+const DEFAULT_INDEX_BYTES: usize = 256 << 20;
+
+/// One charge per page, including the last partial page of each arena.
+/// This bounds hash slots only. Allocator overhead and the table are separate.
+struct IndexBudget {
+    remaining: usize,
+}
+
+impl IndexBudget {
+    fn configured() -> Result<Self, MindStoreError> {
+        let bytes = match std::env::var_os(INDEX_LIMIT) {
+            None => DEFAULT_INDEX_BYTES,
+            Some(raw) => raw
+                .to_str()
+                .and_then(|v| v.parse::<usize>().ok())
+                .filter(|&n| n > 0)
+                .ok_or_else(|| {
+                    MindStoreError::Invalid(format!(
+                        "{INDEX_LIMIT} must be a positive byte count that fits this platform"
+                    ))
+                })?,
+        };
+        Ok(Self { remaining: bytes })
+    }
+
+    fn charge(&mut self, name: &str, size: u64) -> Result<(), MindStoreError> {
+        let remaining = usize::try_from(size.div_ceil(PAGE as u64))
+            .ok()
+            .and_then(|n| n.checked_mul(std::mem::size_of::<blake3::Hash>()))
+            .and_then(|bytes| self.remaining.checked_sub(bytes));
+        self.remaining = remaining.ok_or_else(|| {
+            MindStoreError::Invalid(format!("page index exceeds {INDEX_LIMIT} at arena {name}"))
+        })?;
+        Ok(())
+    }
+}
+
 /// One arena of the manifest.
 struct Entry {
     name: String,
@@ -332,6 +370,13 @@ struct Entry {
 }
 
 fn manifest(dir: &Path) -> Result<(Vec<Entry>, blake3::Hash), MindStoreError> {
+    manifest_with_budget(dir, IndexBudget::configured()?)
+}
+
+fn manifest_with_budget(
+    dir: &Path,
+    mut budget: IndexBudget,
+) -> Result<(Vec<Entry>, blake3::Hash), MindStoreError> {
     let mut digest = blake3::Hasher::new();
     let mpath = dir.join(MANIFEST);
     let mut input = BufReader::new(File::open(&mpath).map_err(io_err(&mpath))?);
@@ -396,6 +441,7 @@ fn manifest(dir: &Path) -> Result<(Vec<Entry>, blake3::Hash), MindStoreError> {
                         "arena {name}: {physical} bytes, the manifest says {size}"
                     )));
                 }
+                budget.charge(name, size)?;
                 out.push(Entry {
                     name: name.to_string(),
                     size,
@@ -411,9 +457,15 @@ fn manifest(dir: &Path) -> Result<(Vec<Entry>, blake3::Hash), MindStoreError> {
                 }
                 let hash =
                     blake3::Hash::from_hex(hash).map_err(|_| bad("invalid page hash".into()))?;
-                e.pages
-                    .try_reserve(1)
-                    .map_err(|_| bad("page hash index does not fit memory".into()))?;
+                // Charge at declaration but allocate only as verified rows arrive.
+                // Cap geometric growth at this arena's charged number of slots.
+                if e.pages.len() == e.pages.capacity() {
+                    let left = e.size.div_ceil(PAGE as u64) as usize - e.pages.len();
+                    let additional = left.min(e.pages.len().max(1));
+                    e.pages.try_reserve_exact(additional).map_err(|_| {
+                        MindStoreError::Invalid("page hash index does not fit memory".into())
+                    })?;
+                }
                 e.pages.push(hash);
             }
             (Some(""), None, None, None) => {}
@@ -778,6 +830,7 @@ fn write_arena(
     dir: &Path,
     name: &str,
     manifest: &mut BufWriter<File>,
+    budget: &mut IndexBudget,
     fill: impl FnOnce(&mut PagedWriter<BufWriter<File>>) -> io::Result<()>,
 ) -> Result<(), MindStoreError> {
     let p = &dir.join(format!("{name}.arena"));
@@ -786,6 +839,7 @@ fn write_arena(
     let mut w = PagedWriter::new(BufWriter::with_capacity(1 << 20, f), spool);
     fill(&mut w).map_err(io_err(p))?;
     let (size, mut pages, inner) = w.finish().map_err(io_err(p))?;
+    budget.charge(name, size)?;
     let f = inner
         .into_inner()
         .map_err(|e| MindStoreError::Io(p.to_path_buf(), e.into_error()))?;
@@ -806,15 +860,20 @@ fn write_arena(
 /// its final name only after every arena and the manifest have been synced.
 fn save_gen(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreError> {
     fs::create_dir_all(dir).map_err(io_err(dir))?;
+    let mut budget = IndexBudget::configured()?;
     let tmp = dir.join(format!("{MANIFEST}{TMP}"));
     let mut manifest = BufWriter::new(File::create(&tmp).map_err(io_err(&tmp))?);
     writeln!(manifest, "{HEADER}").map_err(io_err(&tmp))?;
     for name in Mind::ARENAS {
-        write_arena(dir, name, &mut manifest, |w| mind.write_arena(name, w))?;
+        write_arena(dir, name, &mut manifest, &mut budget, |w| {
+            mind.write_arena(name, w)
+        })?;
         fault("arena")?;
     }
     if !learned.is_empty() {
-        write_arena(dir, LEARNED, &mut manifest, |w| w.write_all(learned))?;
+        write_arena(dir, LEARNED, &mut manifest, &mut budget, |w| {
+            w.write_all(learned)
+        })?;
     }
     let file = manifest
         .into_inner()
@@ -1112,6 +1171,32 @@ mod tests {
         let m = assert_lost(&d, "which does not exist");
         assert!(m.contains("no other generation is kept"), "{m}");
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn index_allowance_is_shared_and_rounds_each_arena_up() {
+        let d = tempfile::tempdir().unwrap();
+        let mut text = format!("{HEADER}\n");
+        for (name, size) in [("units", 2 * PAGE + 1), ("near", 0), (LEARNED, PAGE)] {
+            let bytes = vec![0; size];
+            fs::write(d.path().join(format!("{name}.arena")), &bytes).unwrap();
+            text.push_str(&format!("arena {name} {size}\n"));
+            for page in bytes.chunks(PAGE) {
+                text.push_str(&format!("page {}\n", blake3::hash(page)));
+            }
+        }
+        fs::write(d.path().join(MANIFEST), text).unwrap();
+        let read = |remaining| manifest_with_budget(d.path(), IndexBudget { remaining });
+        for bytes in [3 * 32, 4 * 32 - 1] {
+            let err = read(bytes).err().unwrap();
+            assert!(matches!(err, MindStoreError::Invalid(_)));
+            assert!(err.to_string().contains("arena learned"));
+        }
+        let (entries, _) = read(128).unwrap();
+        assert_eq!(entries.iter().map(|e| e.pages.capacity()).sum::<usize>(), 4);
+        let mut tiny = IndexBudget { remaining: 32 };
+        assert!(tiny.charge("units", u64::MAX).is_err());
+        assert_eq!(tiny.remaining, 32);
     }
 
     #[test]
