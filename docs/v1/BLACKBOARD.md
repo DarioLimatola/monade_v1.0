@@ -71,3 +71,20 @@ C-LOGOS and H-GENESIS VERIFIED for the restricted finite-domain pilot at f8f0bad
 B-MEM VERIFIED f6d72d2 and ask command exercised through the real CLI on three queries. D-TICK 77a2225 provides an isolated synchronous Tensor8 substrate. Next E-REASON is limited to declared inference rules and bounded, traceable traversal; F-WORLD owns the independent sparse world/renderer experiment, pending source and safety gates. The diagnostic TSV is independent of the legacy mind checkpoint.
 
 E-REASON VERIFIED 4854912, G-PERCEPTION VERIFIED 695f2b4 for synthetic four-class associations, C-REFINE VERIFIED f09a2b2 for finite D34 comparison, F-WORLD VERIFIED 4868120 for sparse parametric worlds. E-MODES is an isolated local-session controller experiment; analyst must report measured reward components and supplied primitives separately. No production adaptive topology, general grounded language or release approval follows from these checks.
+
+## Recovery on develop at f872595
+
+The fetched 0566375 is already an ancestor. No stash to apply. Retained the pending scars reader, modes.rs and its module export. CI on the archived 96d382b tree passed. A-ZSTD VERIFIED 184f221. A-BUDGET manifest VERIFIED 61a19ff. Subsequent coordinated scopes are as follows.
+
+| ID | Owner | Scope and dependency | Budget and acceptance |
+|---|---|---|---|
+| A-SCARS | Coordinator | recovered mind.rs reader only | legacy and truncated streams in debug and release |
+| A-RANKFAST | Coordinator | mind.rs, mixer.rs after f872595 | exact encoder Q32 parity, same six digests, repeated timings |
+| E-SESSION | Neural specialist | recovered modes.rs only after C-LOGOS | one local goal, honest signals, source independence, feedback and rollback limits |
+| E-CRITIC | Independent skeptic and QA | read-only assessment of E-SESSION | find falsifying examples and review judge and budget boundaries |
+| ADG-1a | Storage and geometry specialist | standalone tools differential experiment after 11b0969 | single immutable temporal base, exact bytes and failure tests, compare full stored size on diagnostic data |
+| A-RANKQA | Independent Rust performance specialist | read-only review of ranking and oracle | check exact pruning and causal edge cases for A-RANKFAST |
+
+No production format change or learned scheduler is authorized by these experiments.
+
+A-SCARS VERIFIED c4ea053, legacy round trip and four wrong-length or short-stream cases passed in both profiles. Global memory accounting still open.

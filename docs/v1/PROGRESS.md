@@ -55,3 +55,9 @@ E-REASON 6ada153/1de3b6c exhaustively matched an independent three-node transiti
 F-WORLD 4868120 passed four tests for bounded private scene edits, immutable parents and an integer renderer. G-PERCEPTION 695f2b4 passed two tests. Both trained prototype methods got 1,536/1,536 forward and reverse retrievals on the same 192 held-out synthetic stimuli under eight label remappings. The weighted shuffled-pair control abstained throughout; the equal-weight shuffled control got 344 forward and 352 reverse. Supplied segmentation and silhouette features restrict what these measurements establish. Learned weighting did not improve accuracy over equal weights.
 
 One earlier integrated release CI run caught a changed diagnostic for a missing arena. A-BUDGET 61a19ff corrected the diagnostic in the streaming manifest reader; verify the full CI on the integrated revision.
+
+## Recovery on 2026-12-12
+
+Fetched origin/develop 0566375, already included. The archived 96d382b run passed cargo check --workspace --locked, cargo all --locked (289 unit/integration and 203 doc tests per profile) and 15 release example tests. This includes A-BUDGET 61a19ff and A-ZSTD 184f221. The latter checks concatenated and skippable frames and rejects truncated or corrupt compressed input in the benchmark and audit. The manifest reader now streams, while the writer still materializes its manifest.
+
+Recovered A-SCARS c4ea053. The scars reader grows only as words arrive and rejects unequal/truncated filter lengths without replacing the prior filters. Both debug and release cargo test --locked -p monade-core --lib scars_stream passed. The Python suite passed 38 tests. A real large stream can still consume large memory. Next use cargo run --release --locked --example rank_cost (f872595) to compare exact rankings and cost before and after sharing work across candidates. Review the recovered local session controller independently.
