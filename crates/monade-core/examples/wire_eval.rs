@@ -1,6 +1,10 @@
 //! Single-connection selection in two fixed Tensor8 units. Each example is
 //! a fresh two-tick episode. Run cargo run --locked --release -p monade-core
 //! --example wire_eval. The contrast is provided by the experimenter.
+//! Append `-- --guard` for the two-label corruption census.
+#[path = "wire_eval/guard.rs"]
+mod guard;
+
 use monade_core::{
     atom::{input_gates, Atom, Logic},
     mix::mix64,
@@ -71,17 +75,17 @@ fn training(xs: &[u8], seed: u64, mode: History) -> Vec<Pair> {
     if mode == History::Varied {
         return varied(xs, seed);
     }
-    // Swap an entire pair, independent of teacher. No change in either
-    // marginal distribution. The other 94 episodes remain ambiguous.
+    contrasts(xs, usize::from(mode != History::Aliased))
+}
+
+// Swapping whole complementary pairs preserves both byte marginals.
+fn contrasts(xs: &[u8], count: usize) -> Vec<Pair> {
+    assert!(count <= xs.len() / 2);
     xs.iter()
         .enumerate()
         .map(|(i, &now)| Pair {
             now,
-            prev: if i < 2 && mode != History::Aliased {
-                !now
-            } else {
-                now
-            },
+            prev: if i < 2 * count { !now } else { now },
         })
         .collect()
 }
@@ -234,6 +238,14 @@ fn labels(pairs: &[Pair], source: usize, mode: History) -> Vec<bool> {
 }
 
 fn main() {
+    match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
+        [] => (),
+        [flag] if flag == "--guard" => return guard::run(),
+        _ => {
+            eprintln!("usage: wire_eval [--guard]");
+            std::process::exit(2);
+        }
+    }
     println!("seed,history,source,policy,train_best,train_gap,tied,choice_mask,exact_wire,valid_hits,valid_answered,balanced_hits,balanced_answered,reversed_hits,reversed_answered");
     for seed in 0..SEEDS {
         let xs = split(seed);
