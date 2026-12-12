@@ -116,8 +116,16 @@ fn audit(c: Context, inputs: &[Lanes; TICKS]) -> (usize, usize) {
                 };
                 let actual = step(&mut branch, c, x);
                 assert_eq!(actual, oracle[t]);
-                if t == at + 1 && actual[1] != original[t][1] {
-                    delayed += 1;
+                if t == at + 1 {
+                    // The single delay can reach only A7 and B6/B7.
+                    for (unit, unaffected) in [(0, 0x7f), (1, 0x3f)] {
+                        let (x, k) = actual[unit].parts();
+                        let (y, m) = original[t][unit].parts();
+                        assert_eq!(((x ^ y) | (k ^ m)) & unaffected, 0);
+                    }
+                    delayed += usize::from(actual[1] != original[t][1]);
+                } else if t > at + 1 {
+                    assert_eq!(actual, original[t]);
                 }
             }
             cases += 1;

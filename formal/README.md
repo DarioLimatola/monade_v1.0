@@ -26,3 +26,7 @@ Run `bash formal/check.sh` from the repository root with the pinned Rust and Lea
 ## Masked signed readout
 
 The same script runs `lake env lean Readout.lean`. Its independent integer model bounds every signed contribution and the accumulator for any prefix of at most eight lanes, including a signed 32-bit bias. It checks the clamped unit update and invariance of an unknown lane. Two examples show why narrow intermediate negation and accumulation are unsafe. The four named results pin their transitive axioms via `#guard_msgs`. Three use `propext`, `Classical.choice` and `Quot.sound`. The unknown-lane result uses only `propext`. These arithmetic claims leave the Rust correspondence, all-missing abstention, feedback scheduling, persistence and empirical learning to separate checks.
+
+## Temporal replay
+
+`lake env lean Temporal.lean` checks the two-unit graph in the temporal replay example, including unknown lanes. A transient replacement of A0 at tick t can change only A7, B6 and B7 on the following tick. With identical subsequent inputs and known masks the trajectories coincide from t+2 for any finite suffix. Both theorems use only `propext` under Lean 4.19.0. The premise is a single delayed edge from B0 to A7 with fixed future wiring. Other graphs, Rust refinement and learning efficacy remain outside this result.
