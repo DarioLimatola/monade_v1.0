@@ -30,3 +30,9 @@ The same script runs `lake env lean Readout.lean`. Its independent integer model
 ## Temporal replay
 
 `lake env lean Temporal.lean` checks the two-unit graph in the temporal replay example, including unknown lanes. A transient replacement of A0 at tick t can change only A7, B6 and B7 on the following tick. With identical subsequent inputs and known masks the trajectories coincide from t+2 for any finite suffix. Both theorems use only `propext` under Lean 4.19.0. The premise is a single delayed edge from B0 to A7 with fixed future wiring. Other graphs, Rust refinement and learning efficacy remain outside this result.
+
+## Bounded label errors in wire selection
+
+`lake env lean WireGuard.lean` checks the Hamming triangle inequality on finite Boolean signatures. If the true wire belongs to the candidate family, its observed labels have at most E errors, and every other wire differs from its clean signature in more than 2E positions, exactly the true wire survives. An example at distance 2E shows why strict separation matters. When the true wire survives, every unanimous answer is correct even without separation. Coverage may be zero.
+
+Lean 4.19.0 reports `propext` and `Quot.sound` for the triangle and recovery claims and no axioms for the unanimity implication. The theorems assume a fixed teacher and externally justified error bound. They do not establish the bound, the empirical Rust signature distances or any reliability result outside that model.
