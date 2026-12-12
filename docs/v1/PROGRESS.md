@@ -103,3 +103,7 @@ On the same 24 diagnostic works, training with default concepts gave 3.240 froze
 ## Replay regression
 
 502bee3 adds a 64-work synthetic CLI-settings regression. cargo test --locked -p monade-run replay_with_explicit and workspace clippy passed. The test checks the actual CSV, unchanged current generation and no score output on a bad digest. Next make the previous ephemeral fixture reproducible from its source commit for future comparisons.
+
+## Reproducible diagnostic corpus
+
+44d3864 rebuilds the development fixture from 58c6ee6d9bb5921fd65e1034cc3dd9c3f314f002. From repository root run `tools/.venv/bin/python -m monade_tools.diagnostic_fixture NEW_DIR` then `target/release/monade-run bench --corpus NEW_DIR --held 1 --memory-mb 64 --limit 1 --per-work scores.csv`. The two fixture tests passed in a 43-test Python run. All 167 emitted files matched the previous development files. The 36 test entries are omitted. Rust reproduced the original training and validation digests and frozen CSV. There are 143 training works and 24 validation works. They share source documents and cannot support an independent scaling claim. Next reconcile integrated results and establish a bounded allocation test for the next checkpoint.

@@ -104,3 +104,5 @@ A-PIN VERIFIED a2fcb69 with paired report/score swaps, ledger keys, saved-genera
 A-WINDOW VERIFIED 809a1e8 on a fixed concept and group layout. The missing transient window explained the 3.191 versus 3.240 discrepancy. A-WINDOW-QA coordinator owns the bench regression with a synthetic corpus, per-work byte equality, negative control and unchanged saved generation.
 
 A-WINDOW-QA VERIFIED 502bee3. A-FIXTURE assigned to coordinator in tools/src/monade_tools/diagnostic_fixture.py, no production data. Recreate only the 167 unsealed works from 58c6ee6 and verify the actual Rust training and validation digests. Source overlap makes this a regression fixture only.
+
+A-FIXTURE VERIFIED 44d3864 including byte comparison and CLI remeasurement. Shallow checkouts may lack the pinned source commit. Default development reconstruction excludes the sealed split.
