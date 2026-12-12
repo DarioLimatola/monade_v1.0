@@ -2,6 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from blake3 import blake3
+
 from monade_tools.experiment import HEADER, Run, compare, read_run, sign_test
 
 
@@ -30,6 +32,28 @@ class FamilyComparison(unittest.TestCase):
                 compare(a, {"b": b}, blocks)
         with self.assertRaises(ValueError):
             compare(a, {"a": a}, {"aa": "x"})
+
+    def test_bound_scores_reject_swaps_even_when_the_aggregate_is_identical(self):
+        with tempfile.TemporaryDirectory() as d:
+            score, report = Path(d)/"scores", Path(d)/"report"
+            score.write_bytes((HEADER + "\na 2 32768\nb 2 98304\n").encode())
+            digest = blake3(score.read_bytes()).hexdigest()
+            source = ("checkpoint-source manifest BLAKE3 " + "b"*64 + " · ledger BLAKE3 " + "c"*64
+                      + " · shared held keys 1 · training content unverified\n")
+            body = ("provenance  training BLAKE3 unavailable (checkpoint) · held BLAKE3 " + "a"*64 +
+                    " · training 0 UTF-8 bytes\nvalidation  2 works · 4 characters · 2 units\n"
+                    "  monade frozen-global 0.500  details\n" + f"frozen-file BLAKE3 {digest}\n")
+            report.write_text(body + source + source)
+            with self.assertRaisesRegex(ValueError, "checkpoint provenance"):
+                read_run(score, report)
+            report.write_text(body + source)
+            run = read_run(score, report)
+            self.assertEqual(run.score_digest, digest)
+            self.assertEqual(run.checkpoint["shared_held_keys"], 1)
+            self.assertFalse(run.checkpoint["training_content_verified"])
+            score.write_bytes((HEADER + "\na 2 98304\nb 2 32768\n").encode())
+            with self.assertRaisesRegex(ValueError, "file hash"):
+                read_run(score, report)
 
     def test_report_and_spaces_and_duplicate(self):
         with tempfile.TemporaryDirectory() as d:

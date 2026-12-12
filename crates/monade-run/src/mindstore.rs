@@ -322,7 +322,8 @@ struct Entry {
     pages: Vec<blake3::Hash>,
 }
 
-fn manifest(dir: &Path) -> Result<Vec<Entry>, MindStoreError> {
+fn manifest(dir: &Path) -> Result<(Vec<Entry>, blake3::Hash), MindStoreError> {
+    let mut digest = blake3::Hasher::new();
     let mpath = dir.join(MANIFEST);
     let mut input = BufReader::new(File::open(&mpath).map_err(io_err(&mpath))?);
     let bad = |m: String| MindStoreError::Lost(format!("{}: {m}", mpath.display()));
@@ -355,6 +356,7 @@ fn manifest(dir: &Path) -> Result<Vec<Entry>, MindStoreError> {
         if n > maximum {
             return Err(bad("manifest line too long".into()));
         }
+        digest.update(line.as_bytes());
         let row = line.trim_end_matches(['\r', '\n']);
         if !header_seen {
             if row != HEADER {
@@ -417,7 +419,7 @@ fn manifest(dir: &Path) -> Result<Vec<Entry>, MindStoreError> {
             return Err(bad(format!("arena {}: page count", e.name)));
         }
     }
-    Ok(out)
+    Ok((out, digest.finalize()))
 }
 
 /// Opens the arena `e` of the generation `dir`, checking its size; the reader checks every page.
@@ -477,20 +479,27 @@ pub struct Loaded {
     pub mind: Mind,
     pub learned: Vec<u8>,
     pub revision: Revision,
+    /// Hash of the exact manifest bytes parsed under the snapshot lock.
+    /// A legacy learned.txt may be external to that manifest.
+    pub manifest_hash: Option<blake3::Hash>,
 }
 
 /// Reads a mind and its work list from the same pinned manifest.
 pub fn load_with_learned(dir: &Path) -> Result<Loaded, MindStoreError> {
     read_snapshot(dir, || {
         let generation = locate(dir)?;
-        let (mind, learned) = match &generation {
-            None => (Mind::new(), Vec::new()),
-            Some(g) => load_gen(g).map_err(|e| corrupt(dir, g, e))?,
+        let (mind, learned, manifest_hash) = match &generation {
+            None => (Mind::new(), Vec::new(), None),
+            Some(g) => {
+                let (mind, learned, hash) = load_gen(g).map_err(|e| corrupt(dir, g, e))?;
+                (mind, learned, Some(hash))
+            }
         };
         Ok(Loaded {
             mind,
             learned,
             revision: Revision(generation),
+            manifest_hash,
         })
     })
 }
@@ -524,13 +533,16 @@ fn table_load_budget(value: Option<&std::ffi::OsStr>) -> Result<u64, MindStoreEr
         })
 }
 
-fn load_gen(dir: &Path) -> Result<(Mind, Vec<u8>), MindStoreError> {
+fn load_gen(dir: &Path) -> Result<(Mind, Vec<u8>, blake3::Hash), MindStoreError> {
     let budget = table_load_budget(std::env::var_os("MONADE_TABLE_LOAD_BYTES").as_deref())?;
     load_gen_with_budget(dir, budget)
 }
 
-fn load_gen_with_budget(dir: &Path, budget: u64) -> Result<(Mind, Vec<u8>), MindStoreError> {
-    let entries = manifest(dir)?;
+fn load_gen_with_budget(
+    dir: &Path,
+    budget: u64,
+) -> Result<(Mind, Vec<u8>, blake3::Hash), MindStoreError> {
+    let (entries, hash) = manifest(dir)?;
     let mut mind = Mind::new();
     for name in Mind::ARENAS {
         if Mind::OPTIONAL_ARENAS.contains(&name) && !entries.iter().any(|e| e.name == name) {
@@ -556,13 +568,13 @@ fn load_gen_with_budget(dir: &Path, budget: u64) -> Result<(Mind, Vec<u8>), Mind
              (the contexts and the dictionary are kept); the next save writes the new one"
         );
     }
-    Ok((mind, learned))
+    Ok((mind, learned, hash))
 }
 
 /// The quick check of the generation `g`: its manifest, and every arena it names present with
 /// its size (the pages are checked by every load). Returns the manifest.
 fn complete(g: &Path) -> Result<Vec<Entry>, MindStoreError> {
-    let entries = manifest(g)?;
+    let (entries, _) = manifest(g)?;
     for e in &entries {
         open(g, e)?;
     }
@@ -911,7 +923,8 @@ mod tests {
         assert_eq!(folders(&d), ["gen-000001", "gen-000002"]);
         for name in folders(&d) {
             let g = d.join(name);
-            let (restored, learned) = load_gen(&g).unwrap();
+            let (restored, learned, digest) = load_gen(&g).unwrap();
+            assert_eq!(digest, blake3::hash(&fs::read(g.join(MANIFEST)).unwrap()));
             match learned.as_slice() {
                 b"first" => assert_eq!(restored.to_arenas(), first.to_arenas()),
                 b"second" => assert_eq!(restored.to_arenas(), second.to_arenas()),
@@ -934,7 +947,7 @@ mod tests {
         save_with(&d, &Mind::new(), b"item").unwrap();
         let generation = current(&d);
         assert!(load_gen_with_budget(&generation, 1).is_err());
-        let (_, learned) = load_gen_with_budget(&generation, default).unwrap();
+        let (_, learned, _) = load_gen_with_budget(&generation, default).unwrap();
         assert_eq!(learned, b"item");
         fs::remove_dir_all(d).unwrap();
     }
@@ -1061,7 +1074,7 @@ mod tests {
         let hash = blake3::hash(b"x").to_hex();
         let valid = format!("{HEADER}\r\narena units 1\r\npage {hash}");
         fs::write(&mp, &valid).unwrap();
-        assert_eq!(manifest(&d).unwrap()[0].pages.len(), 1);
+        assert_eq!(manifest(&d).unwrap().0[0].pages.len(), 1);
         let rejects = [
             (format!("{HEADER}\narena units {}\n", u64::MAX), "bytes"),
             (format!("{valid}\npage {hash}"), "too many pages"),

@@ -1017,6 +1017,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let bench_started = Instant::now();
     let all = works(dir)?;
     let held = if s.unseal { "test" } else { "validation" };
+    let mut checkpoint_source = None;
     let (mut mind, train_works, learned_count) = match &s.mind {
         Some(m) => {
             if !crate::mindstore::exists(m) {
@@ -1028,9 +1029,17 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             eprintln!("bench: loading the mind in {}", m.display());
             let checkpoint = crate::mindstore::load_with_learned(m)
                 .map_err(|e| std::io::Error::other(e.to_string()))?;
-            let learned = std::str::from_utf8(&checkpoint.learned)
+            let manifest = checkpoint.manifest_hash.ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "checkpoint disappeared before loading",
+                )
+            })?;
+            let ledger = String::from_utf8(checkpoint.learned)
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-            (checkpoint.mind, Vec::new(), learned.lines().count())
+            let count = ledger.lines().count();
+            checkpoint_source = Some((manifest, ledger));
+            (checkpoint.mind, Vec::new(), count)
         }
         None => {
             eprintln!("bench: allocating training mind ({} MB)", s.memory >> 20);
@@ -1303,9 +1312,13 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             cost_q16: r.cost_q16,
         })
         .collect();
-    if let Some(path) = &s.per_work {
-        std::fs::write(path, crate::stats::per_work_text(&per_work))?;
-    }
+    let score_hash = if let Some(path) = &s.per_work {
+        let bytes = crate::stats::per_work_text(&per_work);
+        std::fs::write(path, &bytes)?;
+        Some(blake3::hash(bytes.as_bytes()))
+    } else {
+        None
+    };
     let frozen_ms = start.elapsed().as_millis();
     eprintln!("bench: frozen-global complete in {frozen_ms} ms; prequential start");
     let start = Instant::now();
@@ -1390,6 +1403,21 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         training_digest.finalize().to_hex().to_string()
     };
     let _ = writeln!(out, "provenance  training BLAKE3 {training_hash} · held BLAKE3 {} · training {read_bytes} UTF-8 bytes · held {} UTF-8 bytes", print.finalize().to_hex(), held_text.len());
+    if let Some(hash) = score_hash {
+        let _ = writeln!(out, "frozen-file BLAKE3 {hash}");
+    }
+    if let Some((manifest, ledger)) = checkpoint_source {
+        // The ledger stores identifiers, not content. Less specific stems can
+        // collide across works and an empty ledger says nothing about training.
+        let mut keys: std::collections::BTreeSet<_> =
+            held_ids.iter().map(|id| work_key(id)).collect();
+        let unique = keys.len();
+        for id in ledger.lines() {
+            keys.remove(&work_key(id));
+        }
+        let _ = writeln!(out, "checkpoint-source manifest BLAKE3 {manifest} · ledger BLAKE3 {} · shared held keys {} · training content unverified",
+            blake3::hash(ledger.as_bytes()), unique - keys.len());
+    }
     let _ = writeln!(out, "settings    {s:?}");
     if s.mind.is_some() {
         let lexicon_source = if concepts.is_some() {
@@ -1881,6 +1909,12 @@ mod tests {
         let before = crate::mindstore::current(&saved);
         let out = run(&corpus, &s(Some(saved.clone()))).unwrap();
         assert!(out.contains("training    none, mind from"), "{out}");
+        let manifest = std::fs::read(before.join(crate::mindstore::MANIFEST)).unwrap();
+        assert!(out.contains(&format!(
+            "checkpoint-source manifest BLAKE3 {}",
+            blake3::hash(&manifest)
+        )));
+        assert!(out.contains("shared held keys 0 · training content unverified"));
         assert!(out.contains("training not read, validation 0"), "{out}");
         assert!(
             out.contains("PPMd conditional     not measured  (mind loaded"),
@@ -1898,6 +1932,27 @@ mod tests {
         assert_eq!(print(&out), print(&trained));
         // The loaded mind is never saved back.
         assert_eq!(crate::mindstore::current(&saved), before);
+        let held = works(&corpus)
+            .unwrap()
+            .into_iter()
+            .find(|w| split(w.bucket) == "validation")
+            .unwrap();
+        let key = work_key(&held.id);
+        let ledger = format!("other/en-{key}.txt.zst\nother/{key}.txt\n");
+        crate::mindstore::save_with(&saved, &m, ledger.as_bytes()).unwrap();
+        let mut loaded = s(Some(saved.clone()));
+        let path = d.join("per-work.csv");
+        loaded.per_work = Some(path.clone());
+        let again = run(&corpus, &loaded).unwrap();
+        assert!(again.contains("shared held keys 1 · training content unverified"));
+        assert!(again.contains(&format!(
+            "ledger BLAKE3 {}",
+            blake3::hash(ledger.as_bytes())
+        )));
+        assert!(again.contains(&format!(
+            "frozen-file BLAKE3 {}",
+            blake3::hash(&std::fs::read(path).unwrap())
+        )));
         let _ = std::fs::remove_dir_all(&d);
     }
 
