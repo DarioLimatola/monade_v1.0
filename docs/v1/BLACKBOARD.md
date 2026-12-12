@@ -156,3 +156,22 @@ D-SUFFIX next, coordinator scope new example for bounded temporal replay, depend
 D-SUFFIX VERIFIED 5bcec72. Coordinator implemented the isolated temporal example. All 131072 trajectories compared exactly with a separate full-episode oracle. This input substitution requires exclusive wiring to one identity gate. It establishes no general cross-topology migration and no learning. PROGRESS records scope, resource observation and controls. Final examples 31 passed.
 
 D-CREDIT next, coordinator scope examples/temporal_replay.rs and optional sibling helper only. Keep the 2-unit 8-tick ceiling and 32 variants. Begin with the existing three temporal tests. Establish delayed outcomes and controls on development episodes, freeze train-only gate choice before evaluation, report masks, ties and ablations. Ongoing dependencies and approval gates unchanged.
+
+### D-CREDIT assignments after c9176f0
+
+Fetched develop includes no unseen commits. Baseline temporal_replay passed 3 tests. Coordinator handles architecture and Rust integration in examples/temporal_replay.rs and examples/temporal_replay/credit.rs, connects formal/check.sh and README. D-CREDIT follows D-SUFFIX, using two Tensor8 units, 8 ticks, 32 training alternatives, 16 development seeds. Independent targets on the next B6, with a second-tick negative control, masks, abstentions, scrambled labels, frozen and blind arms. Preserve no-argument audit. All tasks inside Monade. No production edits or test access.
+
+| Task | Specialist | Scope and acceptance, 2–5 min each |
+|---|---|---|
+| DC-LEAN | leancons | formal/Temporal.lean only. Prove masked one-step influence boundary and coalescence for the specified graph, pin axioms. |
+| DC-MATH | matcons | Read-only. Check observable equivalence of 32 gates and causal task ceilings. |
+| DC-SKEPTIC | skeptic14 | Read-only. Review split and causal confound controls. |
+| DC-NEURAL | neural14 | Read-only. Challenge reward attribution and matched baselines. |
+| DC-SEM | sem14 | Read-only. Check missingness and outcome semantics. |
+| DC-PERF | perf14 | Read-only. Check cost units and measurement protocol. |
+| DC-RUST | rust14 | Read-only after implementation. Check replay and context boundaries. |
+| DC-QA | qa14 | Read-only after implementation. Check falsification tests and held-data isolation. |
+
+DC-LEAN VERIFIED 74d9d99. Independent proof by leancons and Rust checks by coordinator. DC-MATH and DC-NEURAL identified equivalent operators and majority shortcuts. DC-SKEPTIC recommended grouped shuffling, DC-SEM paired masks and a common denominator, DC-PERF separate tick and process accounting. All are independent reviews.
+
+D-CREDIT protocol fixed before running. For each of 16 seeds, group by all eight assignments of a,b (A0 and A1 inputs) and c (one of A2–A7, including previous B0). Split 4/2/2. Pair both values of next A6 (d) and balance nuisance lanes. Targets are parity or majority of a,b,c combined with d by parity. Full observations and separate balanced occlusions. Select B6 at t+1 by total correct, abstention earns zero, original wins a tie then lowest code. Controls include scoring at t+2, permuting latent labels by training group before recombining with d, blind, frozen, direct projection, masked values zeroed and cutting the delayed value while preserving missingness. Evaluate locked choices aligned. Never count multiple views of a group as independent evidence.
