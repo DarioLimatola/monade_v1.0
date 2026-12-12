@@ -109,6 +109,21 @@ cargo run -p monade-run -- tools doctor                     # the Python tools (
 
 Where Rust 1.97.0 cannot be downloaded, `$env:RUSTUP_TOOLCHAIN = "stable"` overrides it.
 
+## Reproducing the benchmark word window
+
+A saved benchmark mind contains the unit history. Its transient word window and concept lexicon are external. The following example restores the window from the training works in a bench checkpoint. Use a fresh output directory and keep the corpus unchanged.
+
+```bash
+cargo build --release --locked -p monade-run
+runner=target/release/monade-run
+"$runner" bench --corpus corpus --memory-mb 64 --save mind --concepts yes --groups yes --per-work first.csv > first.log
+window=$(awk '/^window +BLAKE3/ {print $3}' first.log)
+"$runner" bench --corpus corpus --memory-mb 64 --mind mind --concepts yes --groups yes --replay-window "$window" --per-work replay.csv > replay.log
+cmp first.csv replay.csv
+```
+
+The optional replay reads the ordered training prefix recorded by `bench --save`. It checks the training digest and rebuilt window before scoring. The checkpoint remains unchanged. A missing ledger, a changed prefix or a different window prevents replay. Use the same concept settings when refitting the external lexicon. The window digest covers only the training prefix and transient window. Check the per-work comparison separately, especially when using adaptive concept layouts. With ordinary `--mind`, fitting the lexicon and replaying the window each require an explicit option.
+
 ## Experimental evidence queries
 
 From the repository root, query observations with a source, context and inclusive time interval:

@@ -695,6 +695,48 @@ impl Mind {
         self.words = on;
     }
 
+    /// Reconstruct the transient word window from one training work, in original
+    /// order, using the active word/concept settings. Does not learn, change the
+    /// stored history or update any prediction counts. Begin with a fresh reload.
+    pub fn replay_words(&mut self, text: &str) -> Result<(), MindError> {
+        if !self.words {
+            return Err(MindError("word window is disabled".into()));
+        }
+        let mut window = self.window.clone();
+        for unit in units(text) {
+            let id = self
+                .units
+                .get(unit)
+                .ok_or_else(|| MindError("replayed training unit absent from checkpoint".into()))?;
+            self.push_window(&mut window, Some(id), unit);
+        }
+        self.window = window;
+        Ok(())
+    }
+
+    /// Identify the actual transient word window and the ordered training
+    /// corpus used to populate it. This does not identify the entire model.
+    pub fn window_digest(&self, training: blake3::Hash) -> blake3::Hash {
+        let w = &self.window;
+        let mut hash = blake3::Hasher::new();
+        hash.update(b"monade.prediction.window.v1");
+        hash.update(training.as_bytes());
+        hash.update(&[self.words as u8, w.concepts as u8]);
+        hash.update(&(w.lag as u64).to_le_bytes());
+        hash.update(&w.tail.to_le_bytes());
+        for v in [&w.last, &w.ids] {
+            hash.update(&(v.len() as u64).to_le_bytes());
+            for id in v {
+                hash.update(&id.to_le_bytes());
+            }
+        }
+        for g in std::iter::once(&w.group).chain(&w.groups) {
+            hash.update(&[u8::from(g.is_some())]);
+            hash.update(&g.unwrap_or_default().to_le_bytes());
+        }
+        hash.finalize()
+    }
+
     /// The control of the window over words: the window skips the last `lag` words (0: the
     /// window itself). Not saved.
     pub fn set_words_lag(&mut self, lag: usize) {

@@ -319,6 +319,8 @@ pub struct Settings {
     pub words: Option<usize>,
     /// Enable the unsaved word window for saved Logos when the CLI omitted --words.
     pub checkpoint_words: bool,
+    /// Rebuild the transient window from the saved training prefix and verify its digest.
+    pub replay_window: Option<blake3::Hash>,
     /// The concepts of the words in the window (0.9.12, plan P1; `None` off). The addresses
     /// are learned from the first [`CONCEPT_BYTES`] of the training works. Only with the mixer;
     /// the trained, frozen and cold minds alike. Turns the window over words on.
@@ -1007,6 +1009,49 @@ fn cold_roundtrip(
     Ok((coded.len() as u64, reading))
 }
 
+fn hash_work(hash: &mut blake3::Hasher, id: &str, text: &str) {
+    hash.update(&(id.len() as u64).to_le_bytes());
+    hash.update(id.as_bytes());
+    hash.update(blake3::hash(text.as_bytes()).as_bytes());
+}
+
+/// Replay only a prefix of this corpus's deterministic training order. A
+/// ledger is never used as a list of paths to open. Failure discards the
+/// local benchmark mind before any held-out scoring or checkpoint write.
+fn replay_window(
+    mind: &mut Mind,
+    all: &[Work],
+    ledger: &str,
+    expected: blake3::Hash,
+) -> std::io::Result<u64> {
+    let order = training(all);
+    if !mind.words()
+        || ledger.is_empty()
+        || !ledger.lines().eq(order
+            .iter()
+            .take(ledger.lines().count())
+            .map(|w| w.id.as_str()))
+    {
+        return Err(std::io::Error::other(
+            "window replay requires words and an ordered bench training prefix",
+        ));
+    }
+    let mut digest = blake3::Hasher::new();
+    let mut replaced = 0;
+    for w in order.iter().take(ledger.lines().count()) {
+        let (text, n) = read_text_counted(&w.path)?;
+        hash_work(&mut digest, &w.id, &text);
+        replaced += n;
+        mind.replay_words(&text).map_err(std::io::Error::other)?;
+    }
+    if mind.window_digest(digest.finalize()) != expected {
+        return Err(std::io::Error::other(
+            "training prefix or word window digest mismatch",
+        ));
+    }
+    Ok(replaced)
+}
+
 /// Runs a bench; returns the report.
 pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     if s.mind.is_some() && s.save.is_some() {
@@ -1104,6 +1149,14 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         mind.set_exchange(s.exchange, EXCHANGE_WORDS);
     }
     mind.set_skip_redundant(s.skip_redundant);
+    let replay_replaced = if let Some(expected) = s.replay_window {
+        let (_, ledger) = checkpoint_source
+            .as_ref()
+            .ok_or_else(|| std::io::Error::other("window replay needs a checkpoint"))?;
+        Some(replay_window(&mut mind, &all, ledger, expected)?)
+    } else {
+        None
+    };
     let setup_ms = bench_started.elapsed().as_millis();
     let mut train = Reading::default();
     let mut read_bytes = 0u64;
@@ -1136,9 +1189,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             break;
         }
         let (_, text, replaced) = item?;
-        training_digest.update(&(w.id.len() as u64).to_le_bytes());
-        training_digest.update(w.id.as_bytes());
-        training_digest.update(blake3::hash(text.as_bytes()).as_bytes());
+        hash_work(&mut training_digest, &w.id, &text);
         learned.push(w);
         train_replaced += replaced;
         read_bytes += text.len() as u64;
@@ -1241,6 +1292,8 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         }
         consolidated = Some((c.at, c.observed, t.elapsed().as_millis()));
     }
+    let window_digest = (s.mind.is_none() && mind.words() && !learned.is_empty())
+        .then(|| mind.window_digest(training_digest.finalize()));
     let evicted = mind.evicted();
     let train_ms = start.elapsed().as_millis();
     eprintln!("bench: training complete in {} ms", train_ms);
@@ -1403,6 +1456,18 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         training_digest.finalize().to_hex().to_string()
     };
     let _ = writeln!(out, "provenance  training BLAKE3 {training_hash} · held BLAKE3 {} · training {read_bytes} UTF-8 bytes · held {} UTF-8 bytes", print.finalize().to_hex(), held_text.len());
+    if let Some(hash) = window_digest {
+        let _ = writeln!(
+            out,
+            "window      BLAKE3 {hash} · training prefix and word window"
+        );
+    }
+    if let Some(hash) = s.replay_window {
+        let _ = writeln!(
+            out,
+            "window      verified replay BLAKE3 {hash} · {learned_count} training works"
+        );
+    }
     if let Some(hash) = score_hash {
         let _ = writeln!(out, "frozen-file BLAKE3 {hash}");
     }
@@ -1455,7 +1520,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let _ = writeln!(
         out,
         "text        UTF-8; invalid sequences replaced by U+FFFD and counted: training {}, {held} {held_replaced} (0 on a clean corpus); held-out works joined as they are, no separator: the same bytes for every cold row",
-        if from_mind.is_some() {
+        if let Some(n) = replay_replaced {
+            format!("{n} during window replay")
+        } else if from_mind.is_some() && concepts.is_some() {
+            "external concept fit only".to_string()
+        } else if from_mind.is_some() {
             "not read".to_string()
         } else {
             train_replaced.to_string()
@@ -1859,6 +1928,55 @@ mod tests {
     }
 
     #[test]
+    fn replay_is_bound_to_training_order_content_and_window() {
+        let d = tempfile::tempdir().unwrap();
+        for i in 0..24 {
+            std::fs::write(
+                d.path().join(format!("part-{i}.txt")),
+                format!("word {i} and other words "),
+            )
+            .unwrap();
+        }
+        let all = works(d.path()).unwrap();
+        let train = training(&all);
+        let mut mind = Mind::with_memory(1 << 20);
+        mind.set_mixer(true);
+        mind.set_words(true);
+        let mut ledger = String::new();
+        let mut digest = blake3::Hasher::new();
+        for w in train.iter().take(4) {
+            let text = read_text(&w.path).unwrap();
+            hash_work(&mut digest, &w.id, &text);
+            mind.learn_bulk(&text);
+            writeln!(ledger, "{}", w.id).unwrap();
+        }
+        let hash = mind.window_digest(digest.finalize());
+        let saved = d.path().join("store");
+        crate::mindstore::save_with(&saved, &mind, ledger.as_bytes()).unwrap();
+        let fresh = || {
+            let mut m = crate::mindstore::load(&saved).unwrap();
+            m.set_mixer(true);
+            m.set_words(true);
+            m
+        };
+        let mut restored = fresh();
+        assert_ne!(restored.window_digest(digest.finalize()), hash);
+        replay_window(&mut restored, &all, &ledger, hash).unwrap();
+        assert_eq!(restored.window_digest(digest.finalize()), hash);
+        assert_eq!(
+            restored.measure_frozen("words and other"),
+            mind.measure_frozen("words and other")
+        );
+        assert!(replay_window(&mut fresh(), &all, "../secret.txt", hash).is_err());
+        let mut lagged = fresh();
+        lagged.set_words_lag(8);
+        assert!(replay_window(&mut lagged, &all, &ledger, hash).is_err());
+        // Alter an early work using only known units, preserving the final window.
+        std::fs::write(&train[0].path, "other words ").unwrap();
+        assert!(replay_window(&mut fresh(), &all, &ledger, hash).is_err());
+    }
+
+    #[test]
     fn bench_from_a_saved_mind() {
         let d = std::env::temp_dir().join(format!("monade-bench-mind-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -1879,6 +1997,7 @@ mod tests {
             mixer: true,
             words: None,
             checkpoint_words: false,
+            replay_window: None,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
@@ -1980,6 +2099,7 @@ mod tests {
             mixer: true,
             words: None,
             checkpoint_words: false,
+            replay_window: None,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
@@ -2071,6 +2191,7 @@ mod tests {
             mixer: false,
             words: None,
             checkpoint_words: false,
+            replay_window: None,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
@@ -2193,6 +2314,7 @@ mod tests {
             mixer: false,
             words: None,
             checkpoint_words: false,
+            replay_window: None,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,

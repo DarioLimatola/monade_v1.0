@@ -45,7 +45,7 @@ USAGE
   monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE]
   monade-run specchio [--port P] [--open no] [--runs R] [--mind M]
   monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8]
-  monade-run bench   [--corpus C] --mind M [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
+  monade-run bench   [--corpus C] --mind M [--replay-window HASH] [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
   monade-run bench   [--corpus C] --write-held FILE
   monade-run compare A B
   monade-run parallel [--dir D] [--control yes]
@@ -107,6 +107,9 @@ USAGE
            fits a new one from the training split. --logos no disables saved programs.
            Without --words, the loaded run enables word contexts for saved programs;
            --words no disables them unless explicitly fitting concepts.
+           --replay-window HASH with --mind reconstructs the transient word window
+           from the ordered bench training prefix. Use the window BLAKE3 from the
+           training report and the original word and concept options.
            --save M: saves the trained mind in M right after training, before any
            held-out work is read, with the list of the works learned, as a new
            generation (the previous one is kept; a lost or corrupt mind in M is
@@ -373,6 +376,7 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
                     "groups",
                     "per-work",
                     "frozen-workers",
+                    "replay-window",
                     "tune-mixer",
                     "memory-mb",
                     "census",
@@ -878,6 +882,17 @@ fn bench_settings(
             Some(_) => return Err(CliError::Usage("--mixer is on or off".into())),
         },
         checkpoint_words: checkpoint && a.flag("words").is_none(),
+        replay_window: match a.flag("replay-window") {
+            None => None,
+            Some(_) if !checkpoint => {
+                return Err(CliError::Usage("--replay-window needs --mind".into()))
+            }
+            Some(hash) => Some(blake3::Hash::from_hex(hash).map_err(|_| {
+                CliError::Usage(
+                    "--replay-window expects the window BLAKE3 from a training report".into(),
+                )
+            })?),
+        },
         words: match a.flag("words") {
             None | Some("no") => None,
             Some("yes") => Some(0),
