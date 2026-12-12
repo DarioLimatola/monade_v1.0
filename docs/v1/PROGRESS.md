@@ -219,3 +219,26 @@ Next D-CREDIT. Start with `cargo test --locked -p monade-core --example temporal
 ## D-CREDIT prerequisite — temporal influence boundary
 
 Recovered c9176f0 on develop, clean working tree, fetch showed zero remote-only commits. Baseline temporal_replay passed 3/3. Commit 74d9d99 adds the independent DC-LEAN proof and extends the Rust audit. With identical future inputs and masks, the transient A0 change can affect only A7 and B6/B7 one step later. The entire finite suffix agrees from two steps later. Lean 4.19.0 pins only propext for both claims. bash formal/check.sh passed including 1807 D34 rows and both negative controls. The 3 Rust tests passed again and the release audit matched 65536 full + 65536 masked trajectories with 22144 + 10607 changed next B outputs. Neither a Rust refinement proof nor a learning claim follows. Next implement training-only scoring inside the existing example.
+
+## D-CREDIT — delayed supervised gate selection
+
+Commit 3d24c76. Run `cargo run --locked --release -p monade-core --example temporal_replay -- --credit` or append one arm name. Rust 1.97.0 baseline cargo check and cargo test --workspace --locked passed 309 tests and 203 doctests. A CSV formatting error and a nested test module path error were fixed before measurement. The 10 temporal tests passed debug and release, targeted Clippy passed, and the original no-argument audit reproduced all counts.
+
+The first four of eight shuffled assignments to a, b and c train the gate. Two are validation and two held. Here a,b are the two low bits at t, c rotates over A2–A7, including previous B0. Both values of d (next A6) appear with identical masks. The target is parity or majority of a,b,c combined with d by parity. Training uses the most hits out of 160 observations. A tie favors identity then lowest atom byte. One gate is fixed before scoring validation and held groups, with 80 views each. Sixteen seeded splits per task. The total 1280 held views per cell represent only 32 held group occurrences, with repetitions of the same eight assignments. Sealed data were never used.
+
+| Arm | Parity full | Majority full | Parity occlusion | Majority occlusion | wall / CPU µs | KiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Aligned | 1160 | 680 | 648/776 | 440/896 | 214942 / 214064 | 1336 |
+| Shifted | 520 | 680 | 364/896 | 476/896 | 218076 / 217842 | 1332 |
+| Shuffled | 560 | 560 | 380/880 | 416/888 | 216899 / 216754 | 1316 |
+| Blind | 720 | 640 | 464/824 | 412/824 | 211811 / 211629 | 1336 |
+| Frozen | 520 | 680 | 364/896 | 476/896 | 240039 / 239935 | 1328 |
+| Projection | 560 | 880 | 392/896 | 616/896 | 210454 / 210362 | 1328 |
+| Masks | 640 | 640 | 512/1024 | 512/1024 | 238972 / 238881 | 1208 |
+| Cut | 640 | 560 | 512/1024 | 448/1024 | 214212 / 214110 | 1332 |
+
+Full columns are correct out of 1280. Occlusion columns give correct / answered, with the same primary denominator of 1280 including abstentions. Ten views comprise one intact, eight single-lane occlusions at intervention and one hidden d. Aligned validation correct (full parity, majority, occluded parity, majority) was 1240, 760, 696, 444. Best-score ties occurred in 3, 9, 4, 6 of 16 fits. In 200 of 1280 occluded views the observable A inputs and d also occurred in training. On the other 1080 views aligned parity scored 648 correct, 768 answered, majority 408 correct, 836 answered. The observations-only check is separate from the latent group split. Mask-only predictions were at chance among answers. Distinct worlds and opaque episode IDs keep experimental snapshots apart. A regression changes context identifiers and checks the same predictions.
+
+At t+2 every candidate ties by construction, yielding identity. The Cut control clamps the feedback value at t+1 while preserving knownness. Shuffling happens at group level before applying d. Three parity and four majority shuffles preserved all four latent labels. The parity gain is consistent with selecting supplied XOR. With full observations d cancels exactly, and tests matched a direct single-step reduction for all 32 candidates and all six signal lanes. No evidence of learned timing. Majority failed to beat identity and trailed a projection. No production change.
+
+Two complete CSV runs matched SHA256 283044a96630585d9e3a21c5e28c0606dcd1c785e07fbb7e12235776a2afd85d. Each of five interleaved release runs per arm reproduced its 64 corresponding rows. Linux wait4 median elapsed and user+system, maximum whole-process RSS above. One row uses 960 prefix ticks, 5280 restores and 15840 suffix ticks. Frozen and blind controls also pay for the candidate table. These are padded protocol costs. Full fitting has 5120 known comparisons, occluded fitting 3312 except shifted 5120. Next check sensitivity over all 70 four-group training subsets without tuning the selection rule.
