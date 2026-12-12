@@ -264,3 +264,18 @@ df943ad. `cargo run --locked --release -p monade-core --example wire_eval`. The 
 When histories were identical, first-code tie breaking selected current for every target. It identified 112/112 current sources and 0/112 delayed ones. Consensus among tied leaders answered 28672/57344 balanced queries correctly with no errors and abstained on all reversed queries. Requiring a unique source abstained everywhere. With both contrast labels wrong, all policies relying on the unique best fit picked the wrong time. Two labels can reverse the result with identical apparent training quality. Varied histories gave 15/224 exact blind, 16/224 frozen and 112/224 current-only. The swap is supplied and the hypothesis class contains every teacher. This measures supervised selection of one connection, with no autonomous sampling, new operator discovery or persistent graph edits.
 
 Four D-WIRE tests passed debug and release, 44 release example tests passed. Workspace check, format and all-target all-feature Clippy passed. cargo all --locked passed after DC-CENSUS with 309 tests and 203 doctests per profile. Five release D-WIRE runs emitted identical 6720-row CSV SHA256 80b8c0847403950e0b941c8447bf0c929e3438d4314294bae5019f4e6e6051ef. Linux wait4 median wall 43625 µs, CPU 43401 µs, maximum RSS 1220 KiB. Next stress a declared label-error bound and determine how many independent contrasts the small wire family actually requires.
+
+## D-GUARD — robustness under an explicit label-error bound
+
+Commit 4c191f0. Run `cargo run --locked --release -p monade-core --example wire_eval -- --guard`. Each of 16 seeds and 14 fixed teaching wires uses 96 rows. Swap the history of the first 0, 1, 2 or 3 complementary pairs. Keep all 16 candidate wires whose observed error count is at most two. Answer only when the retained set is nonempty and unanimous. This is a declared corruption model, with the teacher known to belong to the family. No estimate that two errors is realistic.
+
+| Swapped pairs | Ambiguous with 0 flips of 1 | With 1 of 96 | With 2 of 4560 | Total of 4657 |
+|---|---:|---:|---:|---:|
+| 0 | 1 | 96 | 4560 | 4657 |
+| 1 | 1 | 2 | 189 | 192 |
+| 2 | 0 | 0 | 6 | 6 |
+| 3 | 0 | 0 | 0 | 0 |
+
+Counts identical for each teacher and seed. All 4172672 fits were checked via the aggregated CSV, including teacher membership and correctness at each reported coverage. This enumerates repeated corruptions, not independent trials or probabilities. With two compatible sources the rule answered 32/64 validation, 128/256 balanced and 0/128 reversed queries. With one it answered every query correctly. The opposite-time wire differs on exactly twice the swapped pair count. Two independent enumerations found the nearest unrelated wire at distance 28 or higher. At three swaps six differing rows exceed twice the error bound. Outside it, three targeted flips can empty the set. Four can force the wrong source and 0/128 on reversed queries. Data alone do not certify the error bound.
+
+Seven wire tests passed debug and release. Baseline wire CSV unchanged. Five runs of 3360 aggregate rows matched SHA256 83e07ff7a82df42214e4c4cc70d335282da88d917ee102e2da00bdb09ecc4ec9. Median elapsed 267315 µs, CPU 267042 µs and maximum RSS 1228 KiB. Workspace format, locked check, all-target all-feature Clippy and 47 release example tests passed. Next prove the separation argument with explicit premises in optional Lean.
