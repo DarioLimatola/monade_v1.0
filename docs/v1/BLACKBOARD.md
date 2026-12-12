@@ -102,3 +102,5 @@ E-QUESTION VERIFIED 438778f on the public diagnostic, including the null result 
 A-PIN VERIFIED a2fcb69 with paired report/score swaps, ledger keys, saved-generation checks and real CLI reads. A-WINDOW assigned to coordinator in mind.rs, main.rs, bench.rs. Opt-in replay of training IDs only with a digest supplied by the prior report, no new arena. Verify frozen equality with words and concepts, reject wrong data and preserve the default no-training-access path.
 
 A-WINDOW VERIFIED 809a1e8 on a fixed concept and group layout. The missing transient window explained the 3.191 versus 3.240 discrepancy. A-WINDOW-QA coordinator owns the bench regression with a synthetic corpus, per-work byte equality, negative control and unchanged saved generation.
+
+A-WINDOW-QA VERIFIED 502bee3. A-FIXTURE assigned to coordinator in tools/src/monade_tools/diagnostic_fixture.py, no production data. Recreate only the 167 unsealed works from 58c6ee6 and verify the actual Rust training and validation digests. Source overlap makes this a regression fixture only.

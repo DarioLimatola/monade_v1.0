@@ -99,3 +99,7 @@ On the same 24 diagnostic works, training with default concepts gave 3.240 froze
 ## Restoring the benchmark word window
 
 809a1e8 provides opt-in bench --mind M --replay-window HASH. Use the training report's window BLAKE3 and original concept and word options (README). Only a matching ordered training prefix is replayed. The hash covers IDs, decoded text and window state. This does not certify every model setting or persist external concepts. No stored bytes changed. The 143-work training prefix and explicit --concepts yes --groups yes recovered 3.240 frozen and 2.225 prequential BPC after reload. cmp confirmed identical 24-work CSVs with BLAKE3 fe9efca197d24b7face3f422be007528e9754f329b5b679da97566f5a8b012a9. An incompatible words-only attempt failed without emitting a CSV. cargo check --workspace --locked, clippy, the targeted debug replay test and 62 release monade-run tests passed. Next retain this comparison in regression coverage.
+
+## Replay regression
+
+502bee3 adds a 64-work synthetic CLI-settings regression. cargo test --locked -p monade-run replay_with_explicit and workspace clippy passed. The test checks the actual CSV, unchanged current generation and no score output on a bad digest. Next make the previous ephemeral fixture reproducible from its source commit for future comparisons.
