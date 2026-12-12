@@ -7,6 +7,7 @@ trap 'rm -rf "$work"' EXIT
 
 lake build
 lake env lean Audit.lean
+lake env lean Readout.lean
 (cd .. && cargo run --locked --quiet -p monade-core --example d34_vectors) > "$work/rows"
 lake env lean --run Conformance.lean < "$work/rows"
 
