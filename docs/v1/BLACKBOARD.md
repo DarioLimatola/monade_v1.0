@@ -106,3 +106,7 @@ A-WINDOW VERIFIED 809a1e8 on a fixed concept and group layout. The missing trans
 A-WINDOW-QA VERIFIED 502bee3. A-FIXTURE assigned to coordinator in tools/src/monade_tools/diagnostic_fixture.py, no production data. Recreate only the 167 unsealed works from 58c6ee6 and verify the actual Rust training and validation digests. Source overlap makes this a regression fixture only.
 
 A-FIXTURE VERIFIED 44d3864 including byte comparison and CLI remeasurement. Shallow checkouts may lack the pinned source commit. Default development reconstruction excludes the sealed split.
+
+A-SPOOL assigned to coordinator in mindstore.rs, after A-PIN. Replace full manifest strings and per-page heap strings with a bounded per-arena spool. Verify legacy bytes exactly, force the temporary-file path, inject failure before publication, and report disk overhead and reader limitations.
+
+A-SPOOL VERIFIED 05b60d4 in 15 storage tests and 64 monade-run tests per profile including integration. Cross-load and exact generation bytes verified under actual spill. Median save time unchanged in small runs. No global memory guarantee. A-INDEX OPEN for Rust specialist after 05b60d4, exclusive mindstore.rs, one bounded reader-index patch. Check a multi-arena aggregate limit before allocation, retain old readers, test atomic rejection and document measured scope. Coordinator owns integrated tests. D-SIDECAR remains a separate experimental task with no codec change.
