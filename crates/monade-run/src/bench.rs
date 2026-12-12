@@ -1928,6 +1928,53 @@ mod tests {
     }
 
     #[test]
+    fn replay_with_explicit_concepts_reproduces_the_frozen_file() {
+        let d = tempfile::tempdir().unwrap();
+        let corpus = d.path().join("corpus");
+        let checkpoint = d.path().join("mind");
+        std::fs::create_dir(&corpus).unwrap();
+        for i in 0..64 {
+            let text = format!("word{i} on the table by the river and the wind {i} ");
+            std::fs::write(corpus.join(format!("work-{i}.txt")), text.repeat(3)).unwrap();
+        }
+        let settings = |from, extra: &[&str]| {
+            let args = ["--memory-mb", "2", "--concepts", "yes", "--groups", "yes"];
+            let args: Vec<_> = args.iter().chain(extra).map(|s| s.to_string()).collect();
+            crate::bench_settings(&crate::Args::parse(&args).unwrap(), from, false).unwrap()
+        };
+        let mut first = settings(None, &[]);
+        first.save = Some(checkpoint.clone());
+        first.per_work = Some(d.path().join("first.csv"));
+        let report = run(&corpus, &first).unwrap();
+        let hash = report
+            .lines()
+            .find_map(|line| line.strip_prefix("window      BLAKE3 "))
+            .unwrap()
+            .split_whitespace()
+            .next()
+            .unwrap();
+        let generation = crate::mindstore::current(&checkpoint);
+        let mut second = settings(Some(checkpoint.clone()), &["--replay-window", hash]);
+        let replay = d.path().join("replay.csv");
+        second.per_work = Some(replay.clone());
+        let again = run(&corpus, &second).unwrap();
+        assert!(again.contains("verified replay BLAKE3"));
+        assert_eq!(
+            std::fs::read(first.per_work.unwrap()).unwrap(),
+            std::fs::read(&replay).unwrap()
+        );
+        let rejected = d.path().join("rejected.csv");
+        second.per_work = Some(rejected.clone());
+        second.replay_window = Some(blake3::hash(b"incorrect"));
+        assert!(run(&corpus, &second)
+            .unwrap_err()
+            .to_string()
+            .contains("digest mismatch"));
+        assert!(!rejected.exists());
+        assert_eq!(crate::mindstore::current(&checkpoint), generation);
+    }
+
+    #[test]
     fn replay_is_bound_to_training_order_content_and_window() {
         let d = tempfile::tempdir().unwrap();
         for i in 0..24 {
