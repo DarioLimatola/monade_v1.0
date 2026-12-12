@@ -90,3 +90,5 @@ No production format change or learned scheduler is authorized by these experime
 A-SCARS VERIFIED c4ea053, legacy round trip and four wrong-length or short-stream cases passed in both profiles. Global memory accounting still open.
 
 ADG-1a VERIFIED 1548c3f for two counter arrays on a single transition. Dense input regressed. The compressed comparison also includes the base. Chain depth stays one, with no persisted ABI change.
+
+E-SESSION VERIFIED 88efec7 for a private single-goal pilot. E-CRITIC identified possible rejection of corrections when the log fills, reuse of feedback sources and a masked overlap test. The regression suite exercises each fix. No causal claim about communication follows. H-SESSION assigned to independent QA, only crates/monade-core/examples/session_eval.rs, one deterministic bounded multi-seed test after 88efec7 with independently generated transformations, confounds, identity, withheld queries and no sealed feedback.
