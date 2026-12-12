@@ -4,6 +4,8 @@
 
 use crate::atom::{Logic, Tensor8};
 
+pub mod adaptive;
+
 /// Stable identifier within a network, independent of the order of its definition.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct UnitId(pub u32);
@@ -244,6 +246,12 @@ impl Network {
 
     /// Restore a complete snapshot atomically after checking size, digest, topology and context.
     pub fn restore(&mut self, data: &[u8]) -> Result<(), &'static str> {
+        let (tick, payload) = self.validate_snapshot(data)?;
+        self.install(tick, payload);
+        Ok(())
+    }
+
+    fn validate_snapshot<'a>(&self, data: &'a [u8]) -> Result<(u64, &'a [u8]), &'static str> {
         let header = self.snapshot_header();
         if data.len() != header.len() + 8 + 2 * self.nodes.len() + 32 || !data.starts_with(&header)
         {
@@ -261,11 +269,14 @@ impl Network {
         {
             return Err("invalid recurrent lanes");
         }
+        Ok((tick, payload))
+    }
+
+    fn install(&mut self, tick: u64, payload: &[u8]) {
         self.tick = tick;
         for (v, pair) in self.previous.iter_mut().zip(payload.chunks_exact(2)) {
             *v = Lanes::new(pair[0], pair[1]);
         }
-        Ok(())
     }
 
     fn snapshot_header(&self) -> Vec<u8> {
