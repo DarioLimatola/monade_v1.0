@@ -193,3 +193,7 @@ D-GUARD VERIFIED 4c191f0. DC-GUARD-MATH and DC-GUARD-QA independently obtained a
 A-EXAMPLES coordinator scope crates/xtask/src/main.rs. Found cargo all in CI compiles example targets for Clippy but omits their tests. Add explicit debug and release example tests alongside normal tests, keeping doctests and all existing checks. Forward the optional --locked request to nested check commands. Acceptance requires the complete integrated run with the new temporal and wiring tests.
 
 DC-GUARD-LEAN VERIFIED a4c877f. Independent Lean specialist proof, coordinator integrated into formal/check.sh and reran all formal checks. Assumptions recorded in formal/README.md. No architectural approval or training efficacy implied.
+
+A-EXAMPLES VERIFIED a05a981. Final cargo all --locked passed 512 ordinary/doc plus 47 example tests per profile. Python, CLI self-check, optional Lean and legacy development benchmark confirmed in PROGRESS. Work remains local to develop.
+
+D-SHORTLIST next, coordinator scope examples/wire_eval.rs and a sibling helper. P8 after D-WIRE and D-GUARD. First rerun the seven wire tests. Compare learned relevance and blind shortlists of four connections against exhaustive search with proposal costs and identical supervision explicitly measured. Keep training, validation and evaluation distinct. Preserve both baseline CSVs. Continue other open dependencies from PROGRESS, no release authorization.
