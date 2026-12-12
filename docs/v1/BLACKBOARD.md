@@ -100,3 +100,5 @@ A-RANKFAST VERIFIED 33597a2 including all-leaf tests and six archived mixed code
 E-QUESTION VERIFIED 438778f on the public diagnostic, including the null result on XOR. A-PIN assigned to coordinator in mindstore.rs, bench.rs and the Python family comparator with its tests. Hash the exact streamed checkpoint manifest, report ledger limitations and observed held-out key overlaps, bind frozen file bytes to reports, reject swapped files even at equal aggregate cost. Preserve legacy readers.
 
 A-PIN VERIFIED a2fcb69 with paired report/score swaps, ledger keys, saved-generation checks and real CLI reads. A-WINDOW assigned to coordinator in mind.rs, main.rs, bench.rs. Opt-in replay of training IDs only with a digest supplied by the prior report, no new arena. Verify frozen equality with words and concepts, reject wrong data and preserve the default no-training-access path.
+
+A-WINDOW VERIFIED 809a1e8 on a fixed concept and group layout. The missing transient window explained the 3.191 versus 3.240 discrepancy. A-WINDOW-QA coordinator owns the bench regression with a synthetic corpus, per-work byte equality, negative control and unchanged saved generation.
