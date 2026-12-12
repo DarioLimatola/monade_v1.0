@@ -112,3 +112,23 @@ A-SPOOL assigned to coordinator in mindstore.rs, after A-PIN. Replace full manif
 A-SPOOL VERIFIED 05b60d4 in 15 storage tests and 64 monade-run tests per profile including integration. Cross-load and exact generation bytes verified under actual spill. Median save time unchanged in small runs. No global memory guarantee. A-INDEX OPEN for Rust specialist after 05b60d4, exclusive mindstore.rs, one bounded reader-index patch. Check a multi-arena aggregate limit before allocation, retain old readers, test atomic rejection and document measured scope. Coordinator owns integrated tests. D-SIDECAR remains a separate experimental task with no codec change.
 
 Final checkpoint b5c1f4e VERIFIED for the integrated regression suite after A-SPOOL. 504 Rust tests per profile, 18 release example tests, 43 Python tests, 1807 D34 conformance vectors and two rejected negative controls. A-INDEX remains next. No release decision.
+
+## Continuation from c95fa1d
+
+Fetched develop 0566375 remains included. The initial storage filter passed 15 tests. The following assignments use separate write scopes and the pinned Rust toolchain. Each is a single experimental slice, with no change to legacy formats.
+
+| ID | Owner | Dependency and exclusive scope | Gate |
+|---|---|---|---|
+| A-INDEX | Rust engineer | 05b60d4, mindstore.rs only | aggregate hash capacity before reservation, fallible growth, exact boundary, atomic failure, explicit override |
+| A-INDEX-QA | QA | CLI process regression in tests/index_budget.rs only | observed low-limit refusal, same generation on failure, exact fit, invalid limits |
+| D-SIDECAR | Coordinator | D-TICK, ticks.rs and ticks/adaptive.rs | sparse optional local signed readout, masked inference, single-use feedback, atomic exact combined resume |
+| D-ORACLE2 | Mathematics | tests/readout_oracle.rs only | independent masked integer oracle and unknown controls |
+| D-LEARN | Neural researcher | examples/readout_eval.rs only | fixed seeds, withheld byte inputs, logic vs threshold vs hybrid with blind controls, measured budget and no integration claim |
+| D-PROOF | Formal verification | formal/Readout.lean only | check signed masked sum and update bounds independently, disclose trusted assumptions |
+| D-CRITIC | Scientific skeptic | read-only | challenge learning experiment, provenance, leakage, counterexamples and exact resumption |
+| A-MEASURE | Performance | read-only after A-INDEX | independently check aggregate memory limits and resource tradeoffs |
+| D-SEM | Semantic expert | read-only after D-SIDECAR | review unknown, context, evidence and identity boundaries |
+
+Recovery after interruption. All four dispatched agents (index13, indexqa13, readoutmath, neuro13) reported quota failures before returning patches. Only this board had changed. The coordinator takes the scopes directly. Additional specialist reviews in this continuation are simulated unless independent evidence is recorded. Automated oracles and Lean checks are separate from specialist review.
+
+A-INDEX and A-INDEX-QA VERIFIED 621872e by coordinator, including refused publication and retry. A-MEASURE exercised the real 240672-byte boundary. No independent specialist review was available. D-SIDECAR proceeds outside Mind. Any change to a readout requires the caller's context, tick and unit identity. State restoration must preserve the single-use label guard.
