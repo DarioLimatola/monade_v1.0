@@ -274,6 +274,10 @@ fn fit(arm: Arm, seed: u64, mut train: Vec<Sample>, cost: &mut Cost) -> Fit {
     }
     // Blind, frozen and projection controls pay for the same score table.
     std::hint::black_box(&scores);
+    choose(arm, seed, scores, changed)
+}
+
+fn choose(arm: Arm, seed: u64, scores: [Score; 32], changed: usize) -> Fit {
     let best = scores.iter().map(|s| s.hits).max().unwrap();
     let ties = scores.iter().filter(|s| s.hits == best).count();
     let index = match arm {
@@ -285,7 +289,7 @@ fn fit(arm: Arm, seed: u64, mut train: Vec<Sample>, cost: &mut Cost) -> Fit {
     };
     Fit {
         scores,
-        choice: gates[index],
+        choice: Atom::from_byte(index as u8).unwrap(),
         ties,
         changed,
     }
@@ -383,6 +387,10 @@ pub(super) fn run(filter: Option<&str>) {
         }
     }
 }
+
+#[path = "credit/census.rs"]
+mod census;
+pub(super) use census::run as census;
 
 #[cfg(test)]
 #[path = "credit/tests.rs"]

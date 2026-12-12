@@ -3,7 +3,8 @@
 //! This graph deliberately isolates external lane zero behind one identity
 //! gate. Substituting its value can emulate a one-tick replacement of that
 //! gate without importing a checkpoint under a different topology.
-//! Append `-- --credit` for the separate development experiment.
+//! Append `-- --credit` for the separate development experiment or
+//! `-- --credit-census` for the full-observation subset diagnostic.
 #[path = "temporal_replay/credit.rs"]
 mod credit;
 use monade_core::{
@@ -158,10 +159,11 @@ fn inputs(seed: u8, partial: bool) -> [Lanes; TICKS] {
 fn main() {
     match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
         [] => (),
+        [flag] if flag == "--credit-census" => return credit::census(),
         [flag] if flag == "--credit" => return credit::run(None),
         [flag, arm] if flag == "--credit" => return credit::run(Some(arm)),
         _ => {
-            eprintln!("usage: temporal_replay [--credit [ARM]]");
+            eprintln!("usage: temporal_replay [--credit [ARM] | --credit-census]");
             std::process::exit(2);
         }
     }
