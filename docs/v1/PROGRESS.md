@@ -182,3 +182,26 @@ Correct out of 2048 dependent evaluations per cell. Q4 uses 16 shifted right by 
 - Rebuilt release CLI, repeated diagnostic bench with 64 MiB table, held 1, limit 1, four frozen workers on the retained 143/24 shared-source development fixture. Fingerprint e13427fdba42e79e. Per-work CSV matched the prior baseline byte for byte. Frozen 3.240, prequential 2.225, cold-pure 3.473, cold-structural 3.441, plain PPM 3.682 bits per character. Cold decode identical. Peak RSS 153 MB, 935 ms end to end. PPMd unavailable. No additional compression gain or independent corpus claim. No sealed access.
 
 Open items from Remaining dependencies still apply. The readout and fixed-lag pilots are partial D evidence only. Next implement a bounded counterfactual gate comparison using a fixed two-unit DAG in a new example. First exhaustively check that replacing a single legal atom and replaying its descendants agrees with a clean rebuild for all 256 bytes. Compare a frozen proposal and a blind proposal at the same replay budget on fresh development partitions. Never alter production weights or promote from this pilot alone.
+
+## D-FORK — finite counterfactual replay
+
+Commit 4cc38b3. Run `cargo run --locked --release -p monade-core --example gate_replay`. An identity Tensor8 feeds an adjacent XOR ring through current-tick edges. A proposal actually replaces one first-layer atom, preserves unrelated lanes, then recomputes the descendant tensor. Input, original tensors, slot and context are bound to a local cache. Evaluating a choice builds a fresh Network. The original wins tied fits if eligible, then lowest byte wins. The operator library, intervention slot, readout lane, two relevant positions and downstream XOR stage are supplied. Only the operator and its neighbor are selected.
+
+The three debug example tests passed. All 8 slots × 32 candidates × 256 known inputs matched both layers of a clean graph, including unaffected downstream lanes. Mismatched context, slot and gates were rejected. Full-domain best scores were 256/256 parity, 192/256 majority. A single projected bit can also reach 192/256 majority. This correspondence is limited to this graph family and fully known inputs.
+
+Each task and split uses 16 seeded trials, 96 fit / 32 validation / 128 held examples. The grouped split partitions the eight relevant three-bit assignments into 3/1/4 groups. Labels use bit counts. Per table, cache construction uses 96 × 8 gate terms. Each of 32 interventions uses 96 × 9 terms, totaling 28416 including cache creation. Blind and frozen choices ignore the shared real-label scores. Shuffled labels use a second table. The separate projection baseline scores eight individual input lanes. These are replay budgets, without a CPU equivalence claim.
+
+| Task and split | Selected | Shuffled | Blind | Frozen | Projection | Unique best fits of 16 | Selected validation of 512 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Parity, byte | 2048 | 976 | 1024 | 1014 | 975 | 16 | 512 |
+| Parity, grouped | 1664 | 992 | 992 | 1088 | 736 | 4 | 384 |
+| Majority, byte | 1489 | 987 | 1088 | 1026 | 1491 | 16 | 371 |
+| Majority, grouped | 1056 | 1104 | 1152 | 1088 | 1248 | 9 | 288 |
+
+Correct out of 2048 dependent evaluations. Withheld byte identity overstates generalization to unseen assignments. On grouped parity 12 trials had tied leaders, 11 achieved perfect held scores. On grouped majority selection trailed even the blind control. The supplied XOR scaffold changes the hypothesis space relative to D-LEARN. There is no evidence here of autonomous discovery of an architecture, transfer or an overall winner.
+
+Five release runs produced the same 320 CSV rows, SHA256 3d72e074a04ba16c66dbc61108108788c7abd5add0ca8f9557362b98931debc2. Linux wait4 median elapsed 11942 µs, user 7842 µs, system 4166 µs, peak RSS up to 1212 KiB. After D-FORK, workspace check, format, all-feature all-target Clippy and all 28 release example tests passed. No change to production behavior after the integrated suite.
+
+### Resume point after 4cc38b3
+
+Keep A–H dependencies listed above open. Next D-SUFFIX starts with `cargo test --locked -p monade-core --example gate_replay`. In an isolated example, add one Previous edge to the two-unit graph. Compare full replay from episode start under a fixed one-tick intervention against replay from the immediately preceding checkpoint. Preserve state at the intervention boundary explicitly because the topology digest changes with an atom. Reject raw cross-topology restore. Check unknown masks, context, bounded replay length, unchanged pre-intervention outputs, divergent delayed effects, and rollback of the untouched original. Establish exact trajectory equivalence before scoring a training intervention. No change to MTICK, MREAD, the mixer or the constitution.
