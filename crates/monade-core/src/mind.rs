@@ -2337,15 +2337,19 @@ impl Mind {
             }
             "scars" => {
                 let marked = rd.u64().ok_or_else(bad)?;
-                let words = (rd.left / 16) as usize;
-                let mut cur = Vec::with_capacity(words);
-                let mut prev = Vec::with_capacity(words);
-                for k in 0..words * 2 {
-                    let x = rd.u64().ok_or_else(bad)?;
-                    if k < words {
-                        cur.push(x);
-                    } else {
-                        prev.push(x);
+                // Each filter contains the same positive number of words. The
+                // declared size is untrusted until the stream delivers the data.
+                if rd.left == 0 || !rd.left.is_multiple_of(16) {
+                    return Err(bad());
+                }
+                let words = rd.left / 16;
+                let mut cur = Vec::new();
+                let mut prev = Vec::new();
+                for filter in [&mut cur, &mut prev] {
+                    for _ in 0..words {
+                        let word = rd.u64().ok_or_else(bad)?;
+                        filter.try_reserve(1).map_err(|_| bad())?;
+                        filter.push(word);
                     }
                 }
                 self.scars = Scars::from_words(cur, prev, marked).ok_or_else(bad)?;
@@ -3680,6 +3684,31 @@ mod tests {
         assert_eq!(ra, rb);
         assert_eq!(a.to_arenas(), b.to_arenas());
         assert!(a.predict("e il topo bianco e il ").len() <= SLOTS);
+    }
+
+    #[test]
+    fn scars_stream_accepts_legacy_widths_and_rejects_bad_lengths_atomically() {
+        let bytes: Vec<u8> = [2u64, 1, 0x80, 0x100, 4]
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .collect();
+        let mut mind = Mind::new();
+        mind.read_arena("scars", &mut bytes.as_slice(), bytes.len() as u64)
+            .unwrap();
+        let mut restored = Vec::new();
+        mind.write_arena("scars", &mut restored).unwrap();
+        assert_eq!(restored, bytes);
+        let before = mind.scars.clone();
+        let other = [0u8; 25];
+        for (size, stream) in [
+            (25, &other[..]),
+            (24, &other[..16]),
+            (8, &other[..8]),
+            (u64::MAX - 7, &other[..8]),
+        ] {
+            assert!(mind.read_arena("scars", &mut &*stream, size).is_err());
+            assert_eq!(mind.scars, before);
+        }
     }
 
     #[test]
