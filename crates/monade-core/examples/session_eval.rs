@@ -4,7 +4,7 @@
 //! bit is clear. All final queries have it set. Report hits, coverage, admission
 //! and rollbacks separately. Public synthetic controls cannot certify general learning.
 
-use monade_core::modes::{Event, Observation, Phase, Session};
+use monade_core::modes::{Event, Observation, Phase, QuestionPolicy, Session};
 
 const SEEDS: u8 = 35;
 const QUERIES: usize = 64;
@@ -18,6 +18,17 @@ enum Arm {
     Confounded,
     JudgeChallenge,
     DelayedChallenge,
+    QueryAdd(QuestionPolicy),
+    QueryXor(QuestionPolicy),
+}
+
+impl Arm {
+    fn policy(self) -> Option<QuestionPolicy> {
+        match self {
+            Self::QueryAdd(policy) | Self::QueryXor(policy) => Some(policy),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Default, Debug)]
@@ -35,6 +46,16 @@ struct Counts {
 fn oracle(input: u8, offset: u8, arm: Arm) -> u8 {
     if arm == Arm::Identity {
         return input;
+    }
+    if matches!(arm, Arm::QueryXor(_)) {
+        // Toggle a single bit by arithmetic on a wider type.
+        let x = u16::from(input);
+        let step = u16::from(offset);
+        return (if (x / step).is_multiple_of(2) {
+            x + step
+        } else {
+            x - step
+        }) as u8;
     }
     ((u16::from(input) + u16::from(offset)) % 256) as u8
 }
@@ -54,6 +75,16 @@ fn partition(seed: u8, offset: u8, arm: Arm) -> (Vec<u8>, Vec<u8>) {
             .flat_map(|(a, b)| [a, b])
             .take(48)
             .collect(),
+        Arm::QueryAdd(_) | Arm::QueryXor(_) => {
+            // The first 48 observations hide the difference. Eight inputs from
+            // each stratum form a separate unlabeled acquisition pool.
+            let mut pool = clear[48..56].to_vec();
+            pool.extend(&set[..8]);
+            pool.sort_by_cached_key(|&x| *blake3::hash(&[3, seed, x]).as_bytes());
+            clear.truncate(48);
+            clear.extend(pool);
+            clear
+        }
         Arm::JudgeChallenge => {
             clear.truncate(32);
             clear.extend(&set[..16]);
@@ -84,7 +115,8 @@ fn evaluate(seed: u8, arm: Arm, totals: &mut Counts) -> Result<(), &'static str>
             .map(|&x| sample(i as u64 + 1, x))
             .collect::<Vec<_>>()
     };
-    let mut session = Session::new(FUEL);
+    let fuel = if arm.policy().is_some() { 30_000 } else { FUEL };
+    let mut session = Session::new(fuel);
     let mut fit = split(0);
     if arm == Arm::Shuffled {
         // Preserve the label histogram, break every fitting pair.
@@ -96,6 +128,10 @@ fn evaluate(seed: u8, arm: Arm, totals: &mut Counts) -> Result<(), &'static str>
         }
     }
     session.study(&fit)?;
+    if let Some(policy) = arm.policy() {
+        let x = session.question(&inputs[48..], policy)?;
+        session.teach(sample(4, x))?;
+    }
     session.explore(&split(1))?;
     if session.phase() == Phase::Somnium {
         totals.proposed += 1;
@@ -138,9 +174,16 @@ fn main() -> Result<(), &'static str> {
         Arm::Confounded,
         Arm::JudgeChallenge,
         Arm::DelayedChallenge,
+        Arm::QueryAdd(QuestionPolicy::First),
+        Arm::QueryAdd(QuestionPolicy::Disagreement),
+        Arm::QueryXor(QuestionPolicy::First),
+        Arm::QueryXor(QuestionPolicy::Disagreement),
     ] {
         let mut c = Counts::default();
-        for seed in 0..SEEDS {
+        // New permutations for the acquisition comparison. The four query
+        // arms share data partitions, oracle call counts and fuel limits.
+        let start = if arm.policy().is_some() { 105 } else { 0 };
+        for seed in start..start + SEEDS {
             evaluate(seed, arm, &mut c)?;
         }
         println!(
@@ -179,6 +222,30 @@ mod tests {
                 assert!(queries
                     .iter()
                     .all(|x| x & offset != 0 && !support.contains(x)));
+            }
+        }
+    }
+
+    #[test]
+    fn acquisition_never_uses_held_inputs_and_policies_share_the_same_budget() {
+        for seed in 140..161 {
+            let offset = 1 << (seed % 7);
+            let mut fuel = None;
+            let mut assignment = None;
+            for family in [Arm::QueryAdd, Arm::QueryXor] {
+                for policy in [QuestionPolicy::First, QuestionPolicy::Disagreement] {
+                    let arm = family(policy);
+                    let split = partition(seed, offset, arm);
+                    assert!(split.1.iter().all(|x| !split.0.contains(x)));
+                    assert_eq!(&split, assignment.get_or_insert_with(|| split.clone()));
+                    let mut c = Counts::default();
+                    evaluate(seed, arm, &mut c).unwrap();
+                    assert_eq!(c.fuel, *fuel.get_or_insert(c.fuel));
+                    assert_eq!(c.answered, QUERIES);
+                    if policy == QuestionPolicy::Disagreement {
+                        assert_eq!(c.hits, QUERIES);
+                    }
+                }
             }
         }
     }

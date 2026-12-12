@@ -151,6 +151,42 @@ fn validate_split(train: &[Example], validation: &[Example]) -> Result<(), &'sta
     Ok(())
 }
 
+/// Number of byte-to-byte hypotheses considered by discovery.
+pub(crate) const BYTE_CHOICES: usize = 1 + 8 + 256 + 256;
+
+fn byte_choices() -> impl Iterator<Item = Primitive> {
+    std::iter::once(Primitive::Reverse)
+        .chain((0..8).map(Primitive::Rotate))
+        .chain((0..=255).map(Primitive::Xor))
+        .chain((0..=255).map(Primitive::Add))
+}
+
+fn fits(p: Primitive, set: &[Example]) -> bool {
+    set.iter()
+        .all(|e| p.execute(Value::Byte(e.input)) == Ok(Value::Byte(e.target)))
+}
+
+/// For each offered input, count unordered pairs of fitting programs that
+/// predict different outputs. Only fitting labels are visible here.
+pub(crate) fn disagreements(train: &[Example], pool: &[u8]) -> Vec<u32> {
+    let fits: Vec<_> = byte_choices().filter(|&p| fits(p, train)).collect();
+    pool.iter()
+        .map(|&x| {
+            let mut counts = [0u32; 256];
+            let mut pairs = 0;
+            for (i, &p) in fits.iter().enumerate() {
+                let Ok(Value::Byte(y)) = p.execute(Value::Byte(x)) else {
+                    unreachable!("only byte transforms in discovery");
+                };
+                let n = &mut counts[usize::from(y)];
+                pairs += i as u32 - *n;
+                *n += 1;
+            }
+            pairs
+        })
+        .collect()
+}
+
 impl Library {
     /// Maximum number of entries per registry.
     pub const CAPACITY: usize = 256;
@@ -251,15 +287,7 @@ impl Library {
         source: u64,
     ) -> Result<Option<FunctionId>, &'static str> {
         validate_split(train, validation)?;
-        let choices = std::iter::once(Primitive::Reverse)
-            .chain((0..8).map(Primitive::Rotate))
-            .chain((0..=255).map(Primitive::Xor))
-            .chain((0..=255).map(Primitive::Add));
-        let fits = |p: Primitive, set: &[Example]| {
-            set.iter()
-                .all(|e| p.execute(Value::Byte(e.input)) == Ok(Value::Byte(e.target)))
-        };
-        let Some(p) = choices.into_iter().find(|&p| fits(p, train)) else {
+        let Some(p) = byte_choices().find(|&p| fits(p, train)) else {
             return Ok(None);
         };
         if !fits(p, validation) {

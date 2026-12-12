@@ -5,7 +5,16 @@
 //! Scheduling, the identity control and verification rules are supplied. Only the transform
 //! is selected from examples. This session cannot modify a compression mind.
 
-use crate::functions::{Example, FunctionId, Library, Value};
+use crate::functions::{disagreements, Example, FunctionId, Library, Value, BYTE_CHOICES};
+
+/// Policy for one additional training observation before proposing a function.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum QuestionPolicy {
+    /// Blind control, use the first offered input regardless of predictions.
+    First,
+    /// Seek the largest number of disagreeing pairs, keeping the first tie.
+    Disagreement,
+}
 
 /// One observed transformation and the external source that supplied it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -36,6 +45,15 @@ pub enum Phase {
 pub enum Event {
     /// Observations share this session's goal. Both agreements and failures are retained.
     Observed(Phase, Observation),
+    /// A request for one fresh observation. The pool contains training inputs only.
+    Question {
+        /// Selection policy fixed before receiving the answer.
+        policy: QuestionPolicy,
+        /// Offered inputs and counts of disagreeing pairs of fitting programs.
+        pool: Vec<(u8, u32)>,
+        /// The only input authorized for the subsequent teaching step.
+        selected: u8,
+    },
     /// A candidate passed or failed the discovery and independent validation split.
     Proposed(Option<FunctionId>),
     /// Admission comparison with a supplied identity control on the same inputs.
@@ -109,6 +127,7 @@ pub struct Session {
     seen: [bool; 256],
     sources: Vec<u64>,
     train: Vec<Example>,
+    awaiting: Option<u8>,
     registry: Library,
     pending: Option<(FunctionId, Library)>,
     active: Option<FunctionId>,
@@ -127,6 +146,7 @@ impl Session {
             seen: [false; 256],
             sources: Vec::new(),
             train: Vec::new(),
+            awaiting: None,
             registry: Library::default(),
             pending: None,
             active: None,
@@ -200,12 +220,75 @@ impl Session {
         Ok(())
     }
 
+    /// Optional one-shot acquisition. The caller offers only fresh training
+    /// inputs, with no labels. Even unchosen inputs are excluded from later
+    /// splits. Both policies perform the same search under the same ceiling.
+    pub fn question(&mut self, pool: &[u8], policy: QuestionPolicy) -> Result<u8, &'static str> {
+        if self.phase != Phase::Ludus
+            || self.awaiting.is_some()
+            || self.train.len() >= 32
+            || !(1..=32).contains(&pool.len())
+            || self
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::Question { .. }))
+        {
+            return Err("question outside acquisition window");
+        }
+        let mut seen = self.seen;
+        for &input in pool {
+            if std::mem::replace(&mut seen[usize::from(input)], true) {
+                return Err("repeated question input");
+            }
+        }
+        self.reserve(BYTE_CHOICES * (self.train.len() + pool.len()) + 1, 2)?;
+        let scores = disagreements(&self.train, pool);
+        let mut best = 0;
+        for i in 1..scores.len() {
+            if scores[i] > scores[best] {
+                best = i;
+            }
+        }
+        let selected = pool[if policy == QuestionPolicy::First {
+            0
+        } else {
+            best
+        }];
+        self.seen = seen;
+        self.awaiting = Some(selected);
+        self.events.push(Event::Question {
+            policy,
+            pool: pool.iter().copied().zip(scores).collect(),
+            selected,
+        });
+        Ok(selected)
+    }
+
+    /// Supply an external observation for the selected input before validation.
+    /// The question's reservation already covers recording this observation.
+    pub fn teach(&mut self, e: Observation) -> Result<(), &'static str> {
+        if self.awaiting != Some(e.input) || self.sources.contains(&e.source) {
+            return Err("unexpected answer or reused origin");
+        }
+        self.record_split(&[e]);
+        self.train.push(Example {
+            input: e.input,
+            target: e.target,
+        });
+        self.signals.new_inputs += 1;
+        self.awaiting = None;
+        Ok(())
+    }
+
     /// Discover a primitive in a private registry and validate on a disjoint split.
     pub fn explore(&mut self, validation: &[Observation]) -> Result<(), &'static str> {
+        if self.awaiting.is_some() {
+            return Err("missing answer to training question");
+        }
         self.check_split(Phase::Ludus, validation)?;
         // Current Library::discover enumerates at most 521 primitives (1 + 8 + 256 + 256).
         self.reserve(
-            521 * self.train.len() + validation.len(),
+            BYTE_CHOICES * self.train.len() + validation.len(),
             validation.len() + 1,
         )?;
         let mut fork = self.registry.clone();
@@ -496,6 +579,46 @@ mod tests {
             assert!(s.events().len() <= 256);
             assert!(s.signals().reserved_fuel <= initial);
         }
+    }
+
+    #[test]
+    fn one_training_question_cannot_probe_the_judge_or_reuse_an_origin() {
+        let mut s = Session::new(30000);
+        let mut train = sample(1, 0);
+        for e in &mut train {
+            e.target = e.input + 32;
+        }
+        s.study(&train).unwrap();
+        assert!(s.question(&[0, 32], QuestionPolicy::First).is_err());
+        assert!(s.question(&[32, 32], QuestionPolicy::First).is_err());
+        let x = s
+            .question(&[8, 32, 33], QuestionPolicy::Disagreement)
+            .unwrap();
+        assert_eq!(x, 32);
+        assert!(s.explore(&sample(2, 16)).is_err());
+        let e = Observation {
+            source: 4,
+            input: x,
+            target: x + 32,
+        };
+        assert!(s.teach(Observation { source: 1, ..e }).is_err());
+        assert!(s.teach(Observation { input: 33, ..e }).is_err());
+        s.teach(e).unwrap();
+        assert!(s.teach(e).is_err());
+        assert!(s.question(&[99], QuestionPolicy::First).is_err());
+        assert_eq!(s.explore(&sample(2, 8)), Err("repeated input"));
+        assert_eq!(
+            s.explore(&sample(4, 16)),
+            Err("shared provenance across splits")
+        );
+        assert_eq!(s.signals().new_inputs, 9);
+        let mut low = Session::new(8);
+        low.study(&train).unwrap();
+        assert_eq!(
+            low.question(&[32], QuestionPolicy::Disagreement),
+            Err("session fuel exhausted")
+        );
+        assert_eq!(low.events().len(), train.len());
     }
 
     #[test]
