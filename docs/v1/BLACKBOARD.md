@@ -88,3 +88,5 @@ The fetched 0566375 is already an ancestor. No stash to apply. Retained the pend
 No production format change or learned scheduler is authorized by these experiments.
 
 A-SCARS VERIFIED c4ea053, legacy round trip and four wrong-length or short-stream cases passed in both profiles. Global memory accounting still open.
+
+ADG-1a VERIFIED 1548c3f for two counter arrays on a single transition. Dense input regressed. The compressed comparison also includes the base. Chain depth stays one, with no persisted ABI change.
