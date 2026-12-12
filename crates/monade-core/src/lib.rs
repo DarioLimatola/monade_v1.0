@@ -61,6 +61,7 @@ pub mod logos;
 pub mod mind;
 pub mod mix;
 pub mod mixer;
+pub mod modes;
 pub mod origin;
 pub mod reasoning;
 pub mod record;
