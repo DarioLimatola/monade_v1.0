@@ -1831,6 +1831,7 @@ impl Mind {
     }
 
     /// The probability of a known unit after a chain, in Q32 (integers only).
+    #[cfg(test)]
     fn probability_q32(
         &self,
         chain: &[(i8, u64)],
@@ -1870,14 +1871,52 @@ impl Mind {
         (p * u128::from(c) / u128::from(t + d)) as u64
     }
 
+    /// Score first hits in the same order as step. A large context does not
+    /// exclude its units from later denominators, even though a token found
+    /// there must never be scored again. Keep these two sets distinct.
+    fn vote_scores(&self, chain: &[(i8, u64)], vote: &mut Vote, mut emit: impl FnMut(u32, u64)) {
+        let Vote { ex, view } = vote;
+        ex.clear();
+        let mut scored = vec![false; self.counts.len()];
+        let mut p: u128 = 1 << 32;
+        for &(order, key) in chain {
+            let Some((t, d)) = self.contexts.view(key, ex, view) else {
+                continue;
+            };
+            if d == 0 {
+                continue;
+            }
+            let e = self.see.escape(order, d, t);
+            for (id, done) in scored.iter_mut().enumerate() {
+                if !*done {
+                    if let Some((_, count)) = self.contexts.locate(view, id as u32, ex) {
+                        emit(
+                            id as u32,
+                            (p * u128::from(count) / u128::from(t + e)) as u64,
+                        );
+                        *done = true;
+                    }
+                }
+            }
+            p = p * u128::from(e) / u128::from(t + e);
+            self.exclude(view, ex);
+        }
+        let (t, d) = self.dictionary(ex);
+        for (id, (&count, done)) in self.counts.iter().zip(scored).enumerate() {
+            if !done {
+                let score = p * u128::from(count) / u128::from((t + d).max(1));
+                emit(id as u32, score as u64);
+            }
+        }
+    }
+
     fn candidates(&self, history: &[u32], window: &Words) -> Vec<Candidate> {
         let chain = self.chain_mixed(history, window);
         let mut vote = Vote::default();
         let mut own = None;
         let mixed = self.mixed.then(|| self.trie(&mut own));
         let mut out: Vec<(u64, u32)> = Vec::with_capacity(SLOTS + 1);
-        for id in 0..self.counts.len() as u32 {
-            let p = self.probability_q32(&chain, id, &mut vote, mixed);
+        let mut offer = |id, p| {
             let pos = out.partition_point(|&(other, oid)| {
                 other > p || (other == p && self.units.unit(oid) < self.units.unit(id))
             });
@@ -1885,6 +1924,24 @@ impl Mind {
                 out.insert(pos, (p, id));
                 out.truncate(SLOTS);
             }
+        };
+        if let Some(trie) = mixed {
+            let mut trace = Vec::new();
+            for id in 0..self.counts.len() as u32 {
+                let mut p = Probe(1 << 32);
+                trace.clear();
+                self.mixer.code(
+                    trie,
+                    &self.contexts,
+                    &chain,
+                    Some(id),
+                    &mut Io::Put(&mut p),
+                    &mut trace,
+                );
+                offer(id, p.0 as u64);
+            }
+        } else {
+            self.vote_scores(&chain, &mut vote, offer);
         }
         let mut evidence = [None; SLOTS];
         vote.ex.clear();
@@ -2633,6 +2690,42 @@ mod tests {
         assert!(real + real / 50 + 64 >= measured, "{real} vs {measured}");
         assert_eq!(r, Mind::new().read(&text));
         assert!(Mind::new().decode(&bytes[..4]).is_err());
+    }
+
+    #[test]
+    fn shared_vote_scores_match_individual_probes_even_without_large_exclusions() {
+        let mut m = Mind::with_memory(8 << 20);
+        m.set_mixer(false);
+        m.set_near(64);
+        let text: String = (0..400).map(|i| format!("start next w{i} ")).collect();
+        m.read(&text);
+        let mut large = false;
+        for prompt in [
+            "",
+            "start next ",
+            "w15 start next ",
+            "unknown w17 start next ",
+        ] {
+            let h = m.prompt_context(prompt).0;
+            let chain = m.chain(&h);
+            let mut vote = Vote::default();
+            let mut scores = vec![None; m.counts.len()];
+            m.vote_scores(&chain, &mut vote, |id, score| {
+                assert!(scores[id as usize].replace(score).is_none());
+            });
+            for &(_, key) in &chain {
+                if let Some((_, d)) = m.contexts.view(key, &Excluded::new(), &mut vote.view) {
+                    large |= d > EXCLUDE_MAX;
+                }
+            }
+            for (id, score) in scores.into_iter().enumerate() {
+                assert_eq!(
+                    score,
+                    Some(m.probability_q32(&chain, id as u32, &mut vote, None))
+                );
+            }
+        }
+        assert!(large);
     }
 
     #[test]
