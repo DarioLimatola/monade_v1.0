@@ -3,6 +3,9 @@
 //! starts after proposal. The exhaustive reference is a separate fit.
 use super::*;
 
+#[path = "joint.rs"]
+pub(super) mod joint;
+
 const LIMIT: usize = 4;
 const PILOT: usize = 8;
 
@@ -119,35 +122,41 @@ fn propose(arm: Arm, seed: u64, pairs: &[Pair], labels: &[bool]) -> Proposal {
 #[derive(Debug, PartialEq, Eq)]
 struct Search {
     proposal: Proposal,
-    leaders: u16,
+    // One bit per (logic code, wire), including all equal-loss choices.
+    leaders: u64,
     errors: usize,
     certified: bool,
     episodes: usize,
 }
 
 impl Search {
-    // The mask in the CSV is the set actually executed, including any
-    // extra work needed to certify an exact result.
-    fn extend(&mut self, mask: u16, world: u64, pairs: &[Pair], labels: &[bool]) {
+    fn xor_wires(&self) -> u16 {
+        (self.leaders >> (16 * Logic::Xor.code())) as u16
+    }
+
+    // The reported mask includes any extra wires needed to certify the fit.
+    fn extend(&mut self, mask: u16, world: u64, pairs: &[Pair], labels: &[bool], gates: &[Logic]) {
         assert_eq!(self.proposal.mask & mask, 0);
-        let votes = predict_mask(pairs, world, mask, &mut self.episodes);
         self.proposal.mask |= mask;
-        for wire in 0..16 {
-            let bit = 1 << wire;
-            if mask & bit == 0 {
-                continue;
-            }
-            let missed = votes
-                .iter()
-                .zip(labels)
-                .filter(|&(&v, &y)| (v & bit != 0) != y)
-                .count();
-            if missed < self.errors {
-                self.leaders = 0;
-                self.errors = missed;
-            }
-            if missed == self.errors {
-                self.leaders |= bit;
+        for &gate in gates {
+            let votes = predict_logic(pairs, world, mask, gate, &mut self.episodes);
+            for wire in 0..16 {
+                let bit = 1 << wire;
+                if mask & bit == 0 {
+                    continue;
+                }
+                let missed = votes
+                    .iter()
+                    .zip(labels)
+                    .filter(|&(&v, &y)| (v & bit != 0) != y)
+                    .count();
+                if missed < self.errors {
+                    self.leaders = 0;
+                    self.errors = missed;
+                }
+                if missed == self.errors {
+                    self.leaders |= u64::from(bit) << (16 * gate.code());
+                }
             }
         }
     }
@@ -173,7 +182,24 @@ impl Search {
 }
 
 fn select(arm: Arm, seed: u64, world: u64, pairs: &[Pair], labels: &[bool]) -> Search {
-    let mut proposal = propose(arm, seed, pairs, labels);
+    search(
+        propose(arm, seed, pairs, labels),
+        arm == Arm::Exact,
+        world,
+        pairs,
+        labels,
+        &[Logic::Xor],
+    )
+}
+
+fn search(
+    mut proposal: Proposal,
+    expand: bool,
+    world: u64,
+    pairs: &[Pair],
+    labels: &[bool],
+    gates: &[Logic],
+) -> Search {
     let initial = std::mem::take(&mut proposal.mask);
     let mut result = Search {
         proposal,
@@ -182,16 +208,16 @@ fn select(arm: Arm, seed: u64, world: u64, pairs: &[Pair], labels: &[bool]) -> S
         certified: false,
         episodes: 0,
     };
-    result.extend(initial, world, pairs, labels);
+    result.extend(initial, world, pairs, labels, gates);
     while let Some(next) = result.next_level() {
         if next == 0 {
             result.certified = true;
             break;
         }
-        if arm != Arm::Exact {
+        if !expand {
             break;
         }
-        result.extend(next, world, pairs, labels);
+        result.extend(next, world, pairs, labels, gates);
     }
     result
 }
@@ -225,7 +251,7 @@ fn experiment(arm: Arm, seed: u64, mode: History, fit_only: bool) {
     let neutral = balanced(held, seed);
     let stress = reversed(held);
     for (index, tasks) in fits.iter().enumerate() {
-        let slots = tasks.each_ref().map(|s| s.leaders);
+        let slots = tasks.each_ref().map(Search::xor_wires);
         for (slot, fit) in tasks.iter().enumerate() {
             let source = index + 1 + 8 * slot;
             let world = 0x534c_4f54_0000 + dataset * 8;

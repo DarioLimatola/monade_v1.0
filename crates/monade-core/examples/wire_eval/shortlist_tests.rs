@@ -94,7 +94,7 @@ fn execute_and_score_only_proposals_under_matched_budgets() {
             let k = if arm == Arm::Full { 16 } else { LIMIT };
             assert_eq!(mask.count_ones() as usize, k);
             assert_eq!(result.episodes, k * TRAIN);
-            assert_eq!(result.leaders & !mask, 0);
+            assert_eq!(result.xor_wires() & !mask, 0);
             let mut episodes = 0;
             let partial = predict_mask(&pairs, 99, mask, &mut episodes);
             assert_eq!(episodes, k * TRAIN);
@@ -109,7 +109,10 @@ fn execute_and_score_only_proposals_under_matched_budgets() {
                     .filter(|&(&p, &label)| target(p, wire) != label)
                     .count();
                 assert!(errors >= result.errors);
-                assert_eq!(errors == result.errors, result.leaders & (1 << wire) != 0);
+                assert_eq!(
+                    errors == result.errors,
+                    result.xor_wires() & (1 << wire) != 0
+                );
             }
             if arm == Arm::Charged {
                 assert_eq!(mask, blind.mask);
@@ -118,7 +121,7 @@ fn execute_and_score_only_proposals_under_matched_budgets() {
                 assert_eq!(mask, mask.rotate_left(8));
             }
             if arm == Arm::Full || result.certified {
-                assert_eq!(result.leaders, oracle.top);
+                assert_eq!(result.xor_wires(), oracle.top);
                 assert_eq!(result.errors, TRAIN - oracle.hits);
             }
             if !matches!(arm, Arm::Ranked | Arm::Paired) {
@@ -133,21 +136,24 @@ fn an_excluded_equal_loss_can_create_a_confidently_wrong_singleton() {
     let (pairs, y) = dataset(4, History::Aliased, 3);
     let full = select(Arm::Full, 4, 1, &pairs, &y);
     let ranked = select(Arm::Ranked, 4, 2, &pairs, &y);
-    assert_eq!(full.leaders, (1 << 3) | (1 << 11));
-    assert_eq!(ranked.leaders, 1 << 11);
+    assert_eq!(full.xor_wires(), (1 << 3) | (1 << 11));
+    assert_eq!(ranked.xor_wires(), 1 << 11);
     assert_eq!(ranked.errors, 0);
     assert_eq!(ranked.proposal.bounds.unwrap()[3], 0);
     assert!(!ranked.certified);
     let stress = reversed(&split(4)[TRAIN + VALID..]);
     let votes = predict(&stress, 3);
     assert_eq!(
-        evaluate(ranked.leaders, &votes, &stress, 3),
+        evaluate(ranked.xor_wires(), &votes, &stress, 3),
         Score {
             hits: 0,
             answered: 128
         }
     );
-    assert_eq!(evaluate(full.leaders, &votes, &stress, 3), Score::default());
+    assert_eq!(
+        evaluate(full.xor_wires(), &votes, &stress, 3),
+        Score::default()
+    );
 }
 
 #[test]
@@ -165,7 +171,7 @@ fn indistinguishable_corrupted_tasks_produce_identical_choices() {
 fn exact_recovers_the_missing_tie_and_never_rescores_a_wire() {
     let (pairs, y) = dataset(4, History::Aliased, 3);
     let exact = select(Arm::Exact, 4, 0, &pairs, &y);
-    assert_eq!(exact.leaders, (1 << 3) | (1 << 11));
+    assert_eq!(exact.xor_wires(), (1 << 3) | (1 << 11));
     assert!(exact.certified);
     assert!(exact.episodes > 4 * TRAIN);
     assert_eq!(
@@ -188,7 +194,7 @@ fn exact_matches_all_leaders_even_for_unrepresentable_labels() {
             let full = fit(&predict(&pairs, seed), &y);
             let result = select(Arm::Exact, seed, 0, &pairs, &y);
             assert!(result.certified);
-            assert_eq!(result.leaders, full.top);
+            assert_eq!(result.xor_wires(), full.top);
             assert_eq!(result.errors, TRAIN - full.hits);
             assert_eq!(
                 result.episodes,
@@ -203,6 +209,6 @@ fn uninformative_pilot_can_require_the_whole_search() {
     let rows = vec![Pair { now: 0, prev: 0 }; TRAIN];
     let result = select(Arm::Exact, 0, 0, &rows, &[false; TRAIN]);
     assert!(result.certified);
-    assert_eq!(result.leaders, u16::MAX);
+    assert_eq!(result.xor_wires(), u16::MAX);
     assert_eq!(result.episodes, 16 * TRAIN);
 }

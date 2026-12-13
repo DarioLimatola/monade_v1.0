@@ -5,6 +5,7 @@
 //! Append `-- --shortlist [ARM]` to compare four proposals with full search.
 //! Use `-- --shortlist Exact` to preserve all optima with variable work.
 //! Use `-- --shortlist-fit ARM` to measure training without evaluation.
+//! Use `-- --joint [ARM]` or `-- --joint-fit ARM` for the unknown gate task.
 #[path = "wire_eval/guard.rs"]
 mod guard;
 #[path = "wire_eval/shortlist.rs"]
@@ -106,7 +107,7 @@ fn reversed(xs: &[u8]) -> Vec<Pair> {
     xs.iter().map(|&now| Pair { now, prev: !now }).collect()
 }
 
-fn network(wire: usize, c: Context) -> Network {
+fn network(wire: usize, logic: Logic, c: Context) -> Network {
     let sensor = Unit {
         id: SENSOR,
         gates: input_gates(),
@@ -117,7 +118,7 @@ fn network(wire: usize, c: Context) -> Network {
         gates: input_gates(),
         inputs: [Source::Empty; 8],
     };
-    out.gates.0[0] = Atom::new(Logic::Xor, 1).unwrap();
+    out.gates.0[0] = Atom::new(logic, 1).unwrap();
     out.inputs[0] = Source::Current(SENSOR, 0);
     out.inputs[1] = match wire {
         0..=7 => Source::Current(SENSOR, wire as u8),
@@ -135,12 +136,22 @@ fn predict(pairs: &[Pair], world: u64) -> Vec<u16> {
 
 // Excluded bits are placeholders. Callers must mask them out of scoring.
 fn predict_mask(pairs: &[Pair], world: u64, selected: u16, episodes: &mut usize) -> Vec<u16> {
+    predict_logic(pairs, world, selected, Logic::Xor, episodes)
+}
+
+fn predict_logic(
+    pairs: &[Pair],
+    world: u64,
+    selected: u16,
+    logic: Logic,
+    episodes: &mut usize,
+) -> Vec<u16> {
     let mut out = vec![0; pairs.len()];
     for wire in 0..16 {
         if selected & (1 << wire) == 0 {
             continue;
         }
-        let mut net = network(wire, Context { world, episode: 0 });
+        let mut net = network(wire, logic, Context { world, episode: 0 });
         for (i, p) in pairs.iter().enumerate() {
             let c = Context {
                 world,
@@ -255,12 +266,16 @@ fn main() {
     match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
         [] => (),
         [flag] if flag == "--guard" => return guard::run(),
+        [flag] if flag == "--joint" => return shortlist::joint::run(None, false),
+        [flag, arm] if flag == "--joint" || flag == "--joint-fit" => {
+            return shortlist::joint::run(Some(arm), flag == "--joint-fit")
+        }
         [flag] if flag == "--shortlist" => return shortlist::run(None, false),
         [flag, arm] if flag == "--shortlist" || flag == "--shortlist-fit" => {
             return shortlist::run(Some(arm), flag == "--shortlist-fit")
         }
         _ => {
-            eprintln!("usage: wire_eval [--guard | --shortlist [ARM] | --shortlist-fit ARM]");
+            eprintln!("usage: wire_eval [--guard | --shortlist [ARM] | --shortlist-fit ARM | --joint [ARM] | --joint-fit ARM]");
             std::process::exit(2);
         }
     }
@@ -350,7 +365,7 @@ mod tests {
             episode: 0,
         };
         for wire in 0..16 {
-            let mut net = network(wire, c);
+            let mut net = network(wire, Logic::Xor, c);
             for episode in 0..2 {
                 let c = Context { episode, ..c };
                 net.reset(c);
