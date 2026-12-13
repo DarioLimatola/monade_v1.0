@@ -160,3 +160,49 @@ fn indistinguishable_corrupted_tasks_produce_identical_choices() {
         assert_eq!(select(arm, 19, 3, &a, &y), select(arm, 19, 77, &b, &z));
     }
 }
+
+#[test]
+fn exact_recovers_the_missing_tie_and_never_rescores_a_wire() {
+    let (pairs, y) = dataset(4, History::Aliased, 3);
+    let exact = select(Arm::Exact, 4, 0, &pairs, &y);
+    assert_eq!(exact.leaders, (1 << 3) | (1 << 11));
+    assert!(exact.certified);
+    assert!(exact.episodes > 4 * TRAIN);
+    assert_eq!(
+        exact.episodes,
+        exact.proposal.mask.count_ones() as usize * TRAIN
+    );
+}
+
+#[test]
+fn exact_matches_all_leaders_even_for_unrepresentable_labels() {
+    for seed in 0..8 {
+        for mode in HISTORIES {
+            let (pairs, mut y) = dataset(seed, mode, 1 + seed as usize % 7);
+            // Change labels outside the original two-row corruption model.
+            for (i, label) in y.iter_mut().enumerate() {
+                if mix64((seed << 8) + i as u64) % 3 == 1 {
+                    *label = !*label;
+                }
+            }
+            let full = fit(&predict(&pairs, seed), &y);
+            let result = select(Arm::Exact, seed, 0, &pairs, &y);
+            assert!(result.certified);
+            assert_eq!(result.leaders, full.top);
+            assert_eq!(result.errors, TRAIN - full.hits);
+            assert_eq!(
+                result.episodes,
+                result.proposal.mask.count_ones() as usize * TRAIN
+            );
+        }
+    }
+}
+
+#[test]
+fn uninformative_pilot_can_require_the_whole_search() {
+    let rows = vec![Pair { now: 0, prev: 0 }; TRAIN];
+    let result = select(Arm::Exact, 0, 0, &rows, &[false; TRAIN]);
+    assert!(result.certified);
+    assert_eq!(result.leaders, u16::MAX);
+    assert_eq!(result.episodes, 16 * TRAIN);
+}

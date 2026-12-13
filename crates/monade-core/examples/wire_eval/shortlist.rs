@@ -15,6 +15,7 @@ enum Arm {
     Ranked,
     Paired,
     BlindPairs,
+    Exact,
 }
 
 const ARMS: [Arm; 7] = [
@@ -93,7 +94,7 @@ fn propose(arm: Arm, seed: u64, pairs: &[Pair], labels: &[bool]) -> Proposal {
             std::hint::black_box(order);
             order = blind;
         }
-        if matches!(arm, Arm::Ranked | Arm::Paired) {
+        if matches!(arm, Arm::Ranked | Arm::Paired | Arm::Exact) {
             bounds = Some(lower);
         }
     }
@@ -124,43 +125,75 @@ struct Search {
     episodes: usize,
 }
 
+impl Search {
+    // The mask in the CSV is the set actually executed, including any
+    // extra work needed to certify an exact result.
+    fn extend(&mut self, mask: u16, world: u64, pairs: &[Pair], labels: &[bool]) {
+        assert_eq!(self.proposal.mask & mask, 0);
+        let votes = predict_mask(pairs, world, mask, &mut self.episodes);
+        self.proposal.mask |= mask;
+        for wire in 0..16 {
+            let bit = 1 << wire;
+            if mask & bit == 0 {
+                continue;
+            }
+            let missed = votes
+                .iter()
+                .zip(labels)
+                .filter(|&(&v, &y)| (v & bit != 0) != y)
+                .count();
+            if missed < self.errors {
+                self.leaders = 0;
+                self.errors = missed;
+            }
+            if missed == self.errors {
+                self.leaders |= bit;
+            }
+        }
+    }
+
+    // Expand one lower-bound level at a time. A better incumbent can
+    // eliminate later levels. Equality must be explored to preserve ties.
+    fn next_level(&self) -> Option<u16> {
+        let lower = self.proposal.bounds.as_ref()?;
+        let mut threshold = self.errors;
+        let mut next = 0;
+        for (i, &bound) in lower.iter().enumerate() {
+            if self.proposal.mask & (1 << i) != 0 || bound > threshold {
+                continue;
+            }
+            if bound < threshold {
+                threshold = bound;
+                next = 0;
+            }
+            next |= 1 << i;
+        }
+        Some(next)
+    }
+}
+
 fn select(arm: Arm, seed: u64, world: u64, pairs: &[Pair], labels: &[bool]) -> Search {
-    let proposal = propose(arm, seed, pairs, labels);
-    let mut episodes = 0;
-    let votes = predict_mask(pairs, world, proposal.mask, &mut episodes);
-    let mut errors = usize::MAX;
-    let mut leaders = 0;
-    for wire in 0..16 {
-        let bit = 1 << wire;
-        if proposal.mask & bit == 0 {
-            continue;
-        }
-        let missed = votes
-            .iter()
-            .zip(labels)
-            .filter(|&(&v, &y)| (v & bit != 0) != y)
-            .count();
-        if missed < errors {
-            leaders = 0;
-            errors = missed;
-        }
-        if missed == errors {
-            leaders |= bit;
-        }
-    }
-    let certified = proposal.bounds.is_some_and(|lower| {
-        lower
-            .iter()
-            .enumerate()
-            .all(|(i, &bound)| proposal.mask & (1 << i) != 0 || bound > errors)
-    });
-    Search {
+    let mut proposal = propose(arm, seed, pairs, labels);
+    let initial = std::mem::take(&mut proposal.mask);
+    let mut result = Search {
         proposal,
-        leaders,
-        errors,
-        certified,
-        episodes,
+        leaders: 0,
+        errors: usize::MAX,
+        certified: false,
+        episodes: 0,
+    };
+    result.extend(initial, world, pairs, labels);
+    while let Some(next) = result.next_level() {
+        if next == 0 {
+            result.certified = true;
+            break;
+        }
+        if arm != Arm::Exact {
+            break;
+        }
+        result.extend(next, world, pairs, labels);
     }
+    result
 }
 
 // Fit a pair of opposed tasks on the same examples. The learners see no
@@ -226,14 +259,21 @@ fn experiment(arm: Arm, seed: u64, mode: History, fit_only: bool) {
 }
 
 pub(super) fn run(filter: Option<&str>, fit_only: bool) {
-    if filter.is_some_and(|name| !ARMS.iter().any(|a| format!("{a:?}") == name)) {
-        eprintln!("available arms: {ARMS:?}");
+    if filter.is_some_and(|name| name != "Exact" && !ARMS.iter().any(|a| format!("{a:?}") == name))
+    {
+        eprintln!("available arms: {ARMS:?} and Exact");
         std::process::exit(2);
     }
     if !fit_only {
         println!("seed,history,source,arm,proposal,leaders,errors,pilot_rows,first_two_rows,certified,fit_episodes,eval_episodes,revisit_episodes,valid_hits,valid_answered,balanced_hits,balanced_answered,reversed_hits,reversed_answered,overwrite_hits,overwrite_answered");
     }
-    for arm in ARMS {
+    // Keep the fixed-width comparison and the variable-cost run separate.
+    let arms: &[Arm] = if filter == Some("Exact") {
+        &[Arm::Exact]
+    } else {
+        &ARMS
+    };
+    for &arm in arms {
         if filter.is_some_and(|name| name != format!("{arm:?}")) {
             continue;
         }

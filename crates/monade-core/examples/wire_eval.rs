@@ -3,6 +3,7 @@
 //! --example wire_eval. The contrast is provided by the experimenter.
 //! Append `-- --guard` for the two-label corruption census.
 //! Append `-- --shortlist [ARM]` to compare four proposals with full search.
+//! Use `-- --shortlist Exact` to preserve all optima with variable work.
 //! Use `-- --shortlist-fit ARM` to measure training without evaluation.
 #[path = "wire_eval/guard.rs"]
 mod guard;
