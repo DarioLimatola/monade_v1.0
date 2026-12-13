@@ -2,8 +2,12 @@
 //! a fresh two-tick episode. Run cargo run --locked --release -p monade-core
 //! --example wire_eval. The contrast is provided by the experimenter.
 //! Append `-- --guard` for the two-label corruption census.
+//! Append `-- --shortlist [ARM]` to compare four proposals with full search.
+//! Use `-- --shortlist-fit ARM` to measure training without evaluation.
 #[path = "wire_eval/guard.rs"]
 mod guard;
+#[path = "wire_eval/shortlist.rs"]
+mod shortlist;
 
 use monade_core::{
     atom::{input_gates, Atom, Logic},
@@ -125,8 +129,16 @@ fn network(wire: usize, c: Context) -> Network {
 // Share the executable truth table across the fourteen teacher tasks.
 // A bit of each u16 is the observed prediction of one rewired network.
 fn predict(pairs: &[Pair], world: u64) -> Vec<u16> {
+    predict_mask(pairs, world, u16::MAX, &mut 0)
+}
+
+// Excluded bits are placeholders. Callers must mask them out of scoring.
+fn predict_mask(pairs: &[Pair], world: u64, selected: u16, episodes: &mut usize) -> Vec<u16> {
     let mut out = vec![0; pairs.len()];
     for wire in 0..16 {
+        if selected & (1 << wire) == 0 {
+            continue;
+        }
         let mut net = network(wire, Context { world, episode: 0 });
         for (i, p) in pairs.iter().enumerate() {
             let c = Context {
@@ -134,6 +146,7 @@ fn predict(pairs: &[Pair], world: u64) -> Vec<u16> {
                 episode: i as u64,
             };
             net.reset(c);
+            *episodes += 1;
             for x in [p.prev, p.now] {
                 net.advance(c, Lanes::new(x, 255), 2).unwrap();
             }
@@ -241,8 +254,12 @@ fn main() {
     match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
         [] => (),
         [flag] if flag == "--guard" => return guard::run(),
+        [flag] if flag == "--shortlist" => return shortlist::run(None, false),
+        [flag, arm] if flag == "--shortlist" || flag == "--shortlist-fit" => {
+            return shortlist::run(Some(arm), flag == "--shortlist-fit")
+        }
         _ => {
-            eprintln!("usage: wire_eval [--guard]");
+            eprintln!("usage: wire_eval [--guard | --shortlist [ARM] | --shortlist-fit ARM]");
             std::process::exit(2);
         }
     }
