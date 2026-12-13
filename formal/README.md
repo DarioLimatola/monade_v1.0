@@ -36,3 +36,9 @@ The same script runs `lake env lean Readout.lean`. Its independent integer model
 `lake env lean WireGuard.lean` checks the Hamming triangle inequality on finite Boolean signatures. If the true wire belongs to the candidate family, its observed labels have at most E errors, and every other wire differs from its clean signature in more than 2E positions, exactly the true wire survives. An example at distance 2E shows why strict separation matters. When the true wire survives, every unanimous answer is correct even without separation. Coverage may be zero.
 
 Lean 4.19.0 reports `propext` and `Quot.sound` for the triangle and recovery claims and no axioms for the unanimity implication. The theorems assume a fixed teacher and externally justified error bound. They do not establish the bound, the empirical Rust signature distances or any reliability result outside that model.
+
+## Shortlisting candidate connections
+
+`lake env lean Shortlist.lean` checks a sufficient condition for keeping every training optimum. Group a pilot sample by both input bits. For each bin a deterministic Boolean gate makes at least as many errors as the smaller label count. Sum these minima over the bins. Provided each sampled training row occurs once and retains its original label, this lower bound applies to the full training loss. If every excluded candidate has a lower bound strictly greater than the loss of an included candidate, the global and restricted sets of minimizers coincide. An example demonstrates the missing tie if equality is allowed.
+
+Under Lean 4.19.0 the minority bound uses `propext`, the sum also uses `Quot.sound`, and the set equality implication uses no axioms. The Rust sampling and counting implementations require independent checks. The guarantee concerns training minima only. It does not imply true-source identification, held accuracy, or a bound for shuffled labels.
