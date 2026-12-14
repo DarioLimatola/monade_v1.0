@@ -136,22 +136,69 @@ pub fn decode_text(raw: &[u8]) -> (String, u64) {
     (text, replaced)
 }
 
+/// Decode concatenated Zstandard frames in order, discarding standard skippable payloads.
+fn read_zstd_frames(mut source: impl std::io::BufRead) -> std::io::Result<Vec<u8>> {
+    use std::io::{Error, ErrorKind, Read};
+
+    let mut raw = Vec::new();
+    if source.fill_buf()?.is_empty() {
+        return Err(Error::new(
+            ErrorKind::UnexpectedEof,
+            "expected a zstd frame",
+        ));
+    }
+    while !source.fill_buf()?.is_empty() {
+        let mut magic = [0; 4];
+        source.read_exact(&mut magic)?;
+        if (0x184d_2a50..=0x184d_2a5f).contains(&u32::from_le_bytes(magic)) {
+            let mut size = [0; 4];
+            source.read_exact(&mut size)?;
+            let length = u64::from(u32::from_le_bytes(size));
+            if std::io::copy(&mut source.by_ref().take(length), &mut std::io::sink())? != length {
+                return Err(Error::new(
+                    ErrorKind::UnexpectedEof,
+                    "truncated skippable zstd frame",
+                ));
+            }
+            continue;
+        }
+        let mut descriptor = [0; 1];
+        source.read_exact(&mut descriptor)?;
+        let has_size = descriptor[0] & 0xe0 != 0;
+        let frame = magic
+            .as_slice()
+            .chain(descriptor.as_slice())
+            .chain(source.by_ref());
+        let mut decoder = ruzstd::decoding::StreamingDecoder::new(frame)
+            .map_err(|e| Error::new(ErrorKind::InvalidData, e))?;
+        let n = decoder.read_to_end(&mut raw)?;
+        if has_size && decoder.decoder.content_size() != n as u64 {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "zstd frame content size mismatch",
+            ));
+        }
+        if let Some(expected) = decoder.decoder.get_checksum_from_data() {
+            if decoder.decoder.get_calculated_checksum() != Some(expected) {
+                return Err(Error::new(
+                    ErrorKind::InvalidData,
+                    "zstd frame checksum mismatch",
+                ));
+            }
+        }
+    }
+    Ok(raw)
+}
+
 /// The text of a work (decompressed if `.zst`) and the number of invalid UTF-8 sequences
 /// replaced by U+FFFD ([`decode_text`]).
 pub fn read_text_counted(p: &Path) -> std::io::Result<(String, u64)> {
-    let bytes = std::fs::read(p)?;
-    let raw = if p.to_string_lossy().ends_with(".zst") {
-        let mut d = ruzstd::decoding::StreamingDecoder::new(bytes.as_slice()).map_err(|e| {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!("{}: {e}", p.display()),
-            )
-        })?;
-        let mut v = Vec::new();
-        std::io::Read::read_to_end(&mut d, &mut v)?;
-        v
+    let raw = if p.extension().is_some_and(|ext| ext == "zst") {
+        let input = std::io::BufReader::new(std::fs::File::open(p)?);
+        read_zstd_frames(input)
+            .map_err(|e| std::io::Error::new(e.kind(), format!("{}: {e}", p.display())))?
     } else {
-        bytes
+        std::fs::read(p)?
     };
     Ok(decode_text(&raw))
 }
@@ -174,7 +221,10 @@ pub fn prefetch(works: &[&Work]) -> std::sync::mpsc::Receiver<std::io::Result<Lo
     let (tx, rx) = std::sync::mpsc::sync_channel(8);
     std::thread::spawn(move || {
         for (id, path) in list {
-            let item = read_text_counted(&path).map(|(t, n)| (id, t, n));
+            let item = std::panic::catch_unwind(|| read_text_counted(&path))
+                .map_err(|_| std::io::Error::other(format!("corpus reader panicked for {id}")))
+                .and_then(|r| r)
+                .map(|(t, n)| (id, t, n));
             if tx.send(item).is_err() {
                 break;
             }
@@ -242,6 +292,7 @@ pub fn ready(dir: &Path) -> Result<(), String> {
 }
 
 /// The settings of a bench.
+#[derive(Debug)]
 pub struct Settings {
     /// Measure on the sealed test split instead of validation.
     pub unseal: bool,
@@ -266,6 +317,10 @@ pub struct Settings {
     /// `Some(8)` the control (a window of words that skips the last 8), `None` off. Only with
     /// the mixer; the trained, frozen and cold minds alike.
     pub words: Option<usize>,
+    /// Enable the unsaved word window for saved Logos when the CLI omitted --words.
+    pub checkpoint_words: bool,
+    /// Rebuild the transient window from the saved training prefix and verify its digest.
+    pub replay_window: Option<blake3::Hash>,
     /// The concepts of the words in the window (0.9.12, plan P1; `None` off). The addresses
     /// are learned from the first [`CONCEPT_BYTES`] of the training works. Only with the mixer;
     /// the trained, frozen and cold minds alike. Turns the window over words on.
@@ -280,6 +335,8 @@ pub struct Settings {
     pub groups: bool,
     /// Write the frozen-global cost of every held-out work to this file (for `compare`).
     pub per_work: Option<PathBuf>,
+    /// Maximum concurrent independent frozen works (1..=8).
+    pub frozen_workers: usize,
     /// The mixer in training (0.9.12): before each training work is learned in bulk, the mixer
     /// learns on its first so many bytes, coded by the mind as it is (frozen, as a held-out
     /// work is measured); 0: off (bulk learning alone does not teach the mixer).
@@ -463,41 +520,61 @@ const PPMD_COLD: &str = "-m0=PPMd -mx=9: order 32, memory chosen by 7-Zip for th
 /// training text fits in it.
 const XZ_WINDOW: u64 = 64 << 20;
 
-/// Bytes written by an external compressor, if it is installed.
-fn external(name: &str, input: &Path) -> Option<u64> {
-    let tmp = std::env::temp_dir().join(format!("monade-bench-{}.7z", std::process::id()));
-    let _ = std::fs::remove_file(&tmp);
-    let out = match name {
-        "xz -9e" => std::process::Command::new("xz")
-            .args(["-9e", "-c", "-T1"])
-            .arg(input)
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| o.stdout.len() as u64),
-        "zstd -19" => std::process::Command::new("zstd")
-            .args(["-19", "-c", "-q"])
-            .arg(input)
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| o.stdout.len() as u64),
-        _ => SEVEN_ZIP
-            .iter()
-            .find_map(|exe| {
-                std::process::Command::new(exe)
-                    .args(["a", "-t7z", "-m0=PPMd", "-mx=9", "-bd", "-y"])
-                    .arg(&tmp)
-                    .arg(input)
-                    .output()
-                    .ok()
-                    .filter(|o| o.status.success())
-            })
-            .and_then(|_| std::fs::metadata(&tmp).ok())
-            .map(|m| m.len()),
+/// Start the first installed variant. A broken installation is a failed
+/// measurement, rather than a reason to run another executable over its files.
+fn start_compressor(
+    commands: Vec<std::process::Command>,
+) -> Result<std::process::Child, &'static str> {
+    for mut command in commands {
+        match command.spawn() {
+            Ok(child) => return Ok(child),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => return Err("failed"),
+        }
+    }
+    Err("not installed")
+}
+
+/// Count compressed bytes without keeping another entire output in memory.
+fn external(name: &str, input: &Path, archive: &Path) -> Result<u64, &'static str> {
+    use std::process::{Command, Stdio};
+    let ppmd = name == "PPMd (7-Zip)";
+    let programs: &[&str] = match name {
+        "xz -9e" => &["xz"],
+        "zstd -19" => &["zstd"],
+        "PPMd (7-Zip)" => &SEVEN_ZIP,
+        _ => return Err("unknown compressor"),
     };
-    let _ = std::fs::remove_file(&tmp);
-    out
+    let commands = programs
+        .iter()
+        .map(|program| {
+            let mut command = Command::new(program);
+            match name {
+                "xz -9e" => command.args(["-9e", "-c", "-T1"]),
+                "zstd -19" => command.args(["-19", "-c", "-q"]),
+                _ => command
+                    .args(["a", "-t7z", "-m0=PPMd", "-mx=9", "-bd", "-y"])
+                    .arg(archive),
+            };
+            command
+                .arg(input)
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .stdout(if ppmd { Stdio::null() } else { Stdio::piped() });
+            command
+        })
+        .collect();
+    let mut child = start_compressor(commands)?;
+    let bytes = child
+        .stdout
+        .take()
+        .map(|mut out| std::io::copy(&mut out, &mut std::io::sink()));
+    if !child.wait().is_ok_and(|s| s.success()) {
+        return Err("failed");
+    }
+    bytes
+        .unwrap_or_else(|| std::fs::metadata(archive).map(|m| m.len()))
+        .map_err(|_| "failed")
 }
 
 /// Writes the training works (read again from disk, in the order the mind read them), then
@@ -526,8 +603,8 @@ enum Piped {
 /// of it starts, `Err("failed")` when it stops with an error.
 fn piped(kind: Piped, train: &[&Work], held: Option<&str>) -> Result<u64, &'static str> {
     use std::process::{Command, Stdio};
-    let tmp = std::env::temp_dir().join(format!("monade-cond-{}.7z", std::process::id()));
-    let _ = std::fs::remove_file(&tmp);
+    let directory = tempfile::tempdir().map_err(|_| "failed")?;
+    let tmp = directory.path().join("conditional.7z");
     let commands: Vec<Command> = match kind {
         Piped::Ppmd(mb) => SEVEN_ZIP
             .iter()
@@ -552,10 +629,11 @@ fn piped(kind: Piped, train: &[&Work], held: Option<&str>) -> Result<u64, &'stat
             vec![c]
         }
     };
-    let mut child = commands
-        .into_iter()
-        .find_map(|mut c| c.stdin(Stdio::piped()).stderr(Stdio::null()).spawn().ok())
-        .ok_or("not installed")?;
+    let mut commands = commands;
+    for c in &mut commands {
+        c.stdin(Stdio::piped()).stderr(Stdio::null());
+    }
+    let mut child = start_compressor(commands)?;
     let out = child.stdout.take();
     let counter = std::thread::spawn(move || {
         out.map_or(Ok(0), |mut o| std::io::copy(&mut o, &mut std::io::sink()))
@@ -571,7 +649,6 @@ fn piped(kind: Piped, train: &[&Work], held: Option<&str>) -> Result<u64, &'stat
         Piped::Ppmd(_) => std::fs::metadata(&tmp).ok().map(|m| m.len()),
         Piped::Xz => counted,
     };
-    let _ = std::fs::remove_file(&tmp);
     match (fed, ok, size) {
         (Ok(()), true, Some(n)) => Ok(n),
         _ => Err("failed"),
@@ -590,7 +667,9 @@ fn conditional(kind: Piped, train: &[&Work], held: &str) -> Result<u64, &'static
         }),
         Piped::Ppmd(_) => (piped(kind, train, None), piped(kind, train, Some(held))),
     };
-    Ok(both?.saturating_sub(alone?))
+    both?
+        .checked_sub(alone?)
+        .ok_or("negative archive size difference")
 }
 
 /// The memory of the conditional PPMd, in MB: the table of the trained mind (the same budget),
@@ -616,8 +695,37 @@ fn peak_rss_mb() -> Option<u64> {
 
 /// The frozen-global measure, work by work: every text measured by the same mind, untouched
 /// (each starts from the state of `mind`).
-pub fn frozen_works(mind: &Mind, texts: &[&str]) -> Vec<Reading> {
-    texts.iter().map(|t| mind.measure_frozen(t)).collect()
+fn frozen_works(mind: &Mind, texts: &[&str], workers: usize) -> std::io::Result<Vec<Reading>> {
+    if !(1..=8).contains(&workers) {
+        return Err(std::io::Error::other("frozen-workers must be in 1..=8"));
+    }
+    if workers == 1 || texts.len() < 2 {
+        return Ok(texts.iter().map(|t| mind.measure_frozen(t)).collect());
+    }
+
+    // Disjoint output slices preserve input order independently of completion order.
+    // The trained model is shared. Each active measurement needs its own scratch.
+    let chunk = texts.len().div_ceil(workers);
+    let mut readings = vec![Reading::default(); texts.len()];
+    std::thread::scope(|scope| -> std::io::Result<()> {
+        let mut handles = Vec::new();
+        for (works, output) in texts.chunks(chunk).zip(readings.chunks_mut(chunk)) {
+            handles.push(std::thread::Builder::new().spawn_scoped(scope, move || {
+                for (text, slot) in works.iter().zip(output) {
+                    *slot = mind.measure_frozen(text);
+                }
+            })?);
+        }
+        let mut failed = false;
+        for handle in handles {
+            failed |= handle.join().is_err();
+        }
+        if failed {
+            return Err(std::io::Error::other("frozen measurement worker panicked"));
+        }
+        Ok(())
+    })?;
+    Ok(readings)
 }
 
 /// The sum of readings.
@@ -636,7 +744,7 @@ fn sum(rs: &[Reading]) -> Reading {
 /// from the state of `mind`); the sum does not depend on the order of the texts.
 #[cfg(test)]
 pub fn frozen_global(mind: &Mind, texts: &[&str]) -> Reading {
-    sum(&frozen_works(mind, texts))
+    sum(&frozen_works(mind, texts, 1).unwrap())
 }
 
 fn milli(bits_x1000: u128, chars: u64) -> u64 {
@@ -778,11 +886,15 @@ impl ConceptRun {
         let mut counts = Counts::default();
         let mut used: Vec<&Work> = Vec::new();
         let mut read = 0u64;
+        let mut digest = blake3::Hasher::new();
         for (w, item) in works.iter().zip(prefetch(works)) {
             if read >= bytes {
                 break;
             }
             let (_, text, _) = item?;
+            digest.update(&(w.id.len() as u64).to_le_bytes());
+            digest.update(w.id.as_bytes());
+            digest.update(blake3::hash(text.as_bytes()).as_bytes());
             read += text.len() as u64;
             counts.add_text(&text, st.keep);
             used.push(w);
@@ -812,14 +924,14 @@ impl ConceptRun {
         }
         run.apply(mind);
         let line = format!(
-            "{} ({} words, 512 concepts, signatures of the first {} MB of training, {} ms)",
+            "{} ({} words, 512 concepts, signatures of {read} training bytes, corpus BLAKE3 {}, {} ms)",
             match mode {
                 Concepts::Control => "control: addresses of permuted signatures, rare words by ending",
                 Concepts::Exact => "exact: concept of the last word, of the last 2 (3 digits), of the last 3 (2 digits); rare words none",
                 Concepts::On => "on: concept of the last word, of the last 2 (3 digits), of the last 3 (2 digits); rare words by ending",
             },
             run.members.len(),
-            read >> 20,
+            digest.finalize().to_hex(),
             start.elapsed().as_millis()
         );
         Ok((run, line))
@@ -882,6 +994,64 @@ impl ConceptRun {
     }
 }
 
+/// Measure the byte stream and require an independent decoder with the same initial state.
+fn cold_roundtrip(
+    text: &str,
+    build: impl Fn() -> std::io::Result<Mind>,
+) -> std::io::Result<(u64, Reading)> {
+    let (coded, reading) = build()?.encode(text);
+    let decoded = build()?.decode(&coded).map_err(std::io::Error::other)?;
+    if decoded != text {
+        return Err(std::io::Error::other(
+            "cold round trip changed the held-out text",
+        ));
+    }
+    Ok((coded.len() as u64, reading))
+}
+
+fn hash_work(hash: &mut blake3::Hasher, id: &str, text: &str) {
+    hash.update(&(id.len() as u64).to_le_bytes());
+    hash.update(id.as_bytes());
+    hash.update(blake3::hash(text.as_bytes()).as_bytes());
+}
+
+/// Replay only a prefix of this corpus's deterministic training order. A
+/// ledger is never used as a list of paths to open. Failure discards the
+/// local benchmark mind before any held-out scoring or checkpoint write.
+fn replay_window(
+    mind: &mut Mind,
+    all: &[Work],
+    ledger: &str,
+    expected: blake3::Hash,
+) -> std::io::Result<u64> {
+    let order = training(all);
+    if !mind.words()
+        || ledger.is_empty()
+        || !ledger.lines().eq(order
+            .iter()
+            .take(ledger.lines().count())
+            .map(|w| w.id.as_str()))
+    {
+        return Err(std::io::Error::other(
+            "window replay requires words and an ordered bench training prefix",
+        ));
+    }
+    let mut digest = blake3::Hasher::new();
+    let mut replaced = 0;
+    for w in order.iter().take(ledger.lines().count()) {
+        let (text, n) = read_text_counted(&w.path)?;
+        hash_work(&mut digest, &w.id, &text);
+        replaced += n;
+        mind.replay_words(&text).map_err(std::io::Error::other)?;
+    }
+    if mind.window_digest(digest.finalize()) != expected {
+        return Err(std::io::Error::other(
+            "training prefix or word window digest mismatch",
+        ));
+    }
+    Ok(replaced)
+}
+
 /// Runs a bench; returns the report.
 pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     if s.mind.is_some() && s.save.is_some() {
@@ -889,9 +1059,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             "save does not go with mind (bench never saves a loaded mind)",
         ));
     }
+    let bench_started = Instant::now();
     let all = works(dir)?;
     let held = if s.unseal { "test" } else { "validation" };
-    let (mut mind, train_works) = match &s.mind {
+    let mut checkpoint_source = None;
+    let (mut mind, train_works, learned_count) = match &s.mind {
         Some(m) => {
             if !crate::mindstore::exists(m) {
                 return Err(std::io::Error::new(
@@ -900,13 +1072,23 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
                 ));
             }
             eprintln!("bench: loading the mind in {}", m.display());
-            let mind =
-                crate::mindstore::load(m).map_err(|e| std::io::Error::other(e.to_string()))?;
-            (mind, Vec::new())
+            let checkpoint = crate::mindstore::load_with_learned(m)
+                .map_err(|e| std::io::Error::other(e.to_string()))?;
+            let manifest = checkpoint.manifest_hash.ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "checkpoint disappeared before loading",
+                )
+            })?;
+            let ledger = String::from_utf8(checkpoint.learned)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+            let count = ledger.lines().count();
+            checkpoint_source = Some((manifest, ledger));
+            (checkpoint.mind, Vec::new(), count)
         }
         None => {
             eprintln!("bench: allocating training mind ({} MB)", s.memory >> 20);
-            (Mind::with_memory(s.memory), training(&all))
+            (Mind::with_memory(s.memory), training(&all), 0)
         }
     };
     mind.set_near(s.near);
@@ -919,6 +1101,9 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         return Err(std::io::Error::other("--logos needs --levels 2 or 3"));
     }
     match s.logos {
+        Logos::No if s.mind.is_some() => {
+            mind.set_logos(Vec::new()).map_err(std::io::Error::other)?
+        }
         Logos::Ordinary => {
             mind.set_logos(ordinary_logos())
                 .map_err(|e| std::io::Error::other(e.to_string()))?;
@@ -939,7 +1124,10 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let mut logos_outside = 0u64;
     let mut concept_outside = 0u64;
     let logos_learns = matches!(s.logos, Logos::Yes | Logos::Control) && s.mind.is_none();
-    set_words(&mut mind, s.words);
+    let words = s
+        .words
+        .or_else(|| (s.checkpoint_words && !mind.logos().is_empty()).then_some(0));
+    set_words(&mut mind, words);
     let mut concepts = match s.concepts {
         Some(mode) if s.mixer => {
             eprintln!("bench: learning the concepts of the words");
@@ -961,6 +1149,15 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         mind.set_exchange(s.exchange, EXCHANGE_WORDS);
     }
     mind.set_skip_redundant(s.skip_redundant);
+    let replay_replaced = if let Some(expected) = s.replay_window {
+        let (_, ledger) = checkpoint_source
+            .as_ref()
+            .ok_or_else(|| std::io::Error::other("window replay needs a checkpoint"))?;
+        Some(replay_window(&mut mind, &all, ledger, expected)?)
+    } else {
+        None
+    };
+    let setup_ms = bench_started.elapsed().as_millis();
     let mut train = Reading::default();
     let mut read_bytes = 0u64;
     let mut since_sleep = 0u64;
@@ -971,11 +1168,8 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     // Said before the held-out works are read (the mind learns while it reads them).
     let from_mind = s.mind.as_ref().map(|m| {
         let st = mind.stats();
-        let learned = crate::mindstore::load_learned(m)
-            .map(|b| String::from_utf8_lossy(&b).lines().count())
-            .unwrap_or(0);
         format!(
-            "training    none, mind from {} ({} units · {} contexts · {} links · {learned} works learned · table {} MB)",
+            "training    none, mind from {} ({} units · {} contexts · {} links · {learned_count} works learned · table {} MB)",
             m.display(),
             st.units,
             st.contexts,
@@ -987,6 +1181,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         Some(line) => eprintln!("bench: {line}"),
         None => eprintln!("bench: training start"),
     }
+    let mut training_digest = blake3::Hasher::new();
     let mut learned: Vec<&Work> = Vec::new();
     let mut train_replaced = 0u64;
     for (item, w) in prefetch(&train_works).into_iter().zip(&train_works) {
@@ -994,6 +1189,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             break;
         }
         let (_, text, replaced) = item?;
+        hash_work(&mut training_digest, &w.id, &text);
         learned.push(w);
         train_replaced += replaced;
         read_bytes += text.len() as u64;
@@ -1096,11 +1292,14 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         }
         consolidated = Some((c.at, c.observed, t.elapsed().as_millis()));
     }
+    let window_digest = (s.mind.is_none() && mind.words() && !learned.is_empty())
+        .then(|| mind.window_digest(training_digest.finalize()));
     let evicted = mind.evicted();
     let train_ms = start.elapsed().as_millis();
     eprintln!("bench: training complete in {} ms", train_ms);
     // Saved now, before the held-out works: the prequential measure below makes the mind read
     // them (0.9.11, P0: before, the mind was saved after it and kept the validation text).
+    let save_start = Instant::now();
     if let Some(dir) = &s.save {
         let mut list = String::new();
         for w in &learned {
@@ -1115,6 +1314,8 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             learned.len()
         );
     }
+
+    let save_ms = save_start.elapsed().as_millis();
 
     // The census, before any held-out work is read (the training text only).
     let census = if s.census && s.mind.is_none() {
@@ -1153,7 +1354,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     // Frozen-global first, by the trained mind untouched; then prequential, learning.
     eprintln!("bench: held-out measure start (frozen-global)");
     let start = Instant::now();
-    let readings = frozen_works(&mind, &texts);
+    let readings = frozen_works(&mind, &texts, s.frozen_workers)?;
     let frozen = sum(&readings);
     let per_work: Vec<crate::stats::Work> = readings
         .iter()
@@ -1164,12 +1365,19 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             cost_q16: r.cost_q16,
         })
         .collect();
-    if let Some(path) = &s.per_work {
-        std::fs::write(path, crate::stats::per_work_text(&per_work))?;
-    }
+    let score_hash = if let Some(path) = &s.per_work {
+        let bytes = crate::stats::per_work_text(&per_work);
+        std::fs::write(path, &bytes)?;
+        Some(blake3::hash(bytes.as_bytes()))
+    } else {
+        None
+    };
     let frozen_ms = start.elapsed().as_millis();
     eprintln!("bench: frozen-global complete in {frozen_ms} ms; prequential start");
     let start = Instant::now();
+    // Structural side information may come only from the training checkpoint.
+    let programs = mind.logos().to_vec();
+    let lexicon = mind.concepts().clone();
     let mut eval = Reading::default();
     for text in &texts {
         let r = mind.read(text);
@@ -1183,49 +1391,49 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     eprintln!("bench: prequential complete in {eval_ms} ms");
     // Cold: a new mind writes the held-out works as real bits; another new mind decodes them;
     // the plain PPM measures the same text at the same time, in its own thread.
-    let cold_bytes = (held_text.len() as u64 * 40).clamp(64 << 20, s.memory);
-    let (near, mixer, words, skip) = (s.near, s.mixer, s.words, s.skip_redundant);
+    let cold_bytes = (held_text.len() as u64)
+        .saturating_mul(40)
+        .max(64 << 20)
+        .min(s.memory);
     let levels = mind.levels();
-    let programs = mind.logos().to_vec();
-    let lexicon = mind.concepts().clone();
+    let configure = |structural: bool| -> std::io::Result<Mind> {
+        let mut m = Mind::with_memory(cold_bytes);
+        m.set_near(s.near);
+        m.set_mixer(s.mixer);
+        m.set_levels(levels);
+        set_words(&mut m, words);
+        m.set_skip_redundant(s.skip_redundant);
+        if structural {
+            m.set_logos(programs.clone())
+                .map_err(std::io::Error::other)?;
+            m.set_concepts(lexicon.clone());
+        }
+        Ok(m)
+    };
     eprintln!("bench: cold PPM and encode/decode start");
     let cold_start = Instant::now();
-    let (ppm_q16, coded, cold, decoded) = std::thread::scope(|sc| {
+    let (ppm_q16, (cold_len, cold), pure_len) = std::thread::scope(|sc| {
         let ppm_thread = sc.spawn(|| crate::ppm::Ppm::new().read(&held_text));
-        let mut cold_mind = Mind::with_memory(cold_bytes);
-        cold_mind.set_near(near);
-        cold_mind.set_mixer(mixer);
-        cold_mind.set_levels(levels);
-        let _ = cold_mind.set_logos(programs.clone());
-        set_words(&mut cold_mind, words);
-        if concepts.is_some() {
-            cold_mind.set_concepts(lexicon.clone());
-        }
-        cold_mind.set_skip_redundant(skip);
-        let (coded, cold) = cold_mind.encode(&held_text);
-        drop(cold_mind);
-        let mut decoder = Mind::with_memory(cold_bytes);
-        decoder.set_near(near);
-        decoder.set_mixer(mixer);
-        decoder.set_levels(levels);
-        let _ = decoder.set_logos(programs.clone());
-        set_words(&mut decoder, words);
-        if concepts.is_some() {
-            decoder.set_concepts(lexicon.clone());
-        }
-        decoder.set_skip_redundant(skip);
-        let decoded = decoder
-            .decode(&coded)
-            .map(|t| t == held_text)
-            .unwrap_or(false);
-        let ppm_q16 = ppm_thread.join().unwrap_or(0);
-        (ppm_q16, coded, cold, decoded)
-    });
+        let pure = cold_roundtrip(&held_text, || configure(false));
+        // Join even on a failed round trip so worker panics become operation errors.
+        let ppm = ppm_thread
+            .join()
+            .map_err(|_| std::io::Error::other("plain PPM worker panicked"))?;
+        let (pure_len, pure_reading) = pure?;
+        let structural = if programs.is_empty() && lexicon.is_empty() {
+            (pure_len, pure_reading)
+        } else {
+            cold_roundtrip(&held_text, || configure(true))?
+        };
+        Ok::<_, std::io::Error>((ppm, structural, pure_len))
+    })?;
     eprintln!(
         "bench: cold PPM and encode/decode complete in {} ms",
         cold_start.elapsed().as_millis()
     );
-    let cold_real = milli(u128::from(coded.len() as u64) * 8000, eval.chars);
+    let cold_ms = cold_start.elapsed().as_millis();
+    let pure_real = milli(u128::from(pure_len) * 8000, eval.chars);
+    let cold_real = milli(u128::from(cold_len) * 8000, eval.chars);
     let ppm = milli((u128::from(ppm_q16) * 1000) >> 16, eval.chars);
     eprintln!("bench: gzip start");
     let mut gz = GzEncoder::new(Vec::new(), Compression::best());
@@ -1242,6 +1450,48 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         env!("CARGO_PKG_VERSION"),
         dir.display()
     );
+    let training_hash = if s.mind.is_some() {
+        "unavailable (checkpoint)".to_owned()
+    } else {
+        training_digest.finalize().to_hex().to_string()
+    };
+    let _ = writeln!(out, "provenance  training BLAKE3 {training_hash} · held BLAKE3 {} · training {read_bytes} UTF-8 bytes · held {} UTF-8 bytes", print.finalize().to_hex(), held_text.len());
+    if let Some(hash) = window_digest {
+        let _ = writeln!(
+            out,
+            "window      BLAKE3 {hash} · training prefix and word window"
+        );
+    }
+    if let Some(hash) = s.replay_window {
+        let _ = writeln!(
+            out,
+            "window      verified replay BLAKE3 {hash} · {learned_count} training works"
+        );
+    }
+    if let Some(hash) = score_hash {
+        let _ = writeln!(out, "frozen-file BLAKE3 {hash}");
+    }
+    if let Some((manifest, ledger)) = checkpoint_source {
+        // The ledger stores identifiers, not content. Less specific stems can
+        // collide across works and an empty ledger says nothing about training.
+        let mut keys: std::collections::BTreeSet<_> =
+            held_ids.iter().map(|id| work_key(id)).collect();
+        let unique = keys.len();
+        for id in ledger.lines() {
+            keys.remove(&work_key(id));
+        }
+        let _ = writeln!(out, "checkpoint-source manifest BLAKE3 {manifest} · ledger BLAKE3 {} · shared held keys {} · training content unverified",
+            blake3::hash(ledger.as_bytes()), unique - keys.len());
+    }
+    let _ = writeln!(out, "settings    {s:?}");
+    if s.mind.is_some() {
+        let lexicon_source = if concepts.is_some() {
+            "fitted from corpus training split by explicit option"
+        } else {
+            "none (lexicon is external to this checkpoint format)"
+        };
+        let _ = writeln!(out, "checkpoint  mixer levels {levels:?} · Logos slots {} · concepts {lexicon_source} · word window {} · mixer enabled {}", programs.len(), mind.words(), mind.mixer());
+    }
     match &from_mind {
         Some(line) => {
             let _ = writeln!(out, "{line}");
@@ -1270,7 +1520,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let _ = writeln!(
         out,
         "text        UTF-8; invalid sequences replaced by U+FFFD and counted: training {}, {held} {held_replaced} (0 on a clean corpus); held-out works joined as they are, no separator: the same bytes for every cold row",
-        if from_mind.is_some() {
+        if let Some(n) = replay_replaced {
+            format!("{n} during window replay")
+        } else if from_mind.is_some() && concepts.is_some() {
+            "external concept fit only".to_string()
+        } else if from_mind.is_some() {
             "not read".to_string()
         } else {
             train_replaced.to_string()
@@ -1284,7 +1538,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         } else {
             "vote with escapes"
         },
-        match s.words {
+        match words {
             None if concepts.is_some() => "concepts (below)".to_string(),
             None => "off".to_string(),
             Some(0) => "on (contexts of the last 2, 3, 4 words, test A)".to_string(),
@@ -1455,18 +1709,24 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         "monade cold",
         fmt_milli(cold_real),
         &format!(
-            "  (a new mind, held-out text only: real bytes, decoded {}; measured {})",
-            if decoded { "identical" } else { "DIFFERENT" },
+            "  (legacy structural row: real bytes, decoded identical; measured {})",
             fmt_milli(cold.milli_bpc())
         ),
     );
+    row(
+        "cold-pure",
+        fmt_milli(pure_real),
+        "  (fresh encoder and decoder; zero training-derived structures)",
+    );
+    row("cold-structural", fmt_milli(cold_real), "  (training lexicon and programs available to both endpoints; excludes their transmission cost)");
     row(
         "plain PPM",
         fmt_milli(ppm),
         "  (same units and contexts, counts only, cold: the Skeptic's baseline)",
     );
     row("gzip -9", fmt_milli(gzip), "");
-    let held_file = std::env::temp_dir().join(format!("monade-held-{}.txt", std::process::id()));
+    let temporary = tempfile::tempdir()?;
+    let held_file = temporary.path().join("held.txt");
     std::fs::write(&held_file, held_text.as_bytes())?;
     for name in ["xz -9e", "zstd -19", "PPMd (7-Zip)"] {
         eprintln!("bench: {} start", name);
@@ -1475,16 +1735,15 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         } else {
             String::new()
         };
-        match external(name, &held_file) {
-            Some(n) => row(
+        match external(name, &held_file, &temporary.path().join("cold.7z")) {
+            Ok(n) => row(
                 name,
                 fmt_milli(milli(u128::from(n) * 8000, eval.chars)),
                 &note,
             ),
-            None => row(name, "not installed".into(), ""),
+            Err(reason) => row(name, reason.into(), ""),
         }
     }
-    let _ = std::fs::remove_file(&held_file);
     // Conditional: the compressor sees the same training text as the mind.
     let learned_mb = read_bytes >> 20;
     let mb = ppmd_memory_mb(s.memory);
@@ -1528,12 +1787,12 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     }
     let verdict = if eval.chars == 0 {
         "no held-out works"
-    } else if !decoded {
-        "ERROR: the coded text did not decode"
-    } else if cold_real < gzip {
-        "monade cold beats gzip"
+    } else if pure_len < gz_len {
+        "cold-pure beats gzip"
+    } else if pure_len == gz_len {
+        "cold-pure and gzip have equal size"
     } else {
-        "gzip beats monade cold"
+        "gzip beats cold-pure"
     };
     row("verdict", verdict.into(), "");
     let _ = writeln!(
@@ -1541,12 +1800,33 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         "\nmind: {} units · {} contexts · {} links · {} scars",
         st.units, st.contexts, st.links, st.scars
     );
+    let _ = writeln!(out, "timing (ms) setup {setup_ms} · training {train_ms} · save {save_ms} · frozen {frozen_ms} · prequential {eval_ms} · cold and PPM {cold_ms} · end-to-end {total_ms}", total_ms = bench_started.elapsed().as_millis());
     Ok(out)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zstd_frames_preserve_content_and_reject_truncation() {
+        // Standard raw-block frame for "one", with an XXH64 content checksum.
+        let frame = [
+            0x28, 0xb5, 0x2f, 0xfd, 0x24, 3, 25, 0, 0, b'o', b'n', b'e', 0xf6, 0xa1, 8, 0x24,
+        ];
+        let skip = [0x5f, 0x2a, 0x4d, 0x18, 2, 0, 0, 0, 42, 99];
+        let input = [&skip[..], &frame[..], &skip[..], &frame[..]].concat();
+        assert_eq!(read_zstd_frames(&input[..]).unwrap(), b"oneone");
+        assert_eq!(read_zstd_frames(&skip[..]).unwrap(), b"");
+        for end in 0..frame.len() {
+            assert!(read_zstd_frames(&frame[..end]).is_err());
+        }
+        let mut damaged = frame;
+        damaged[12] ^= 1;
+        for tail in [&damaged[..], &frame[..6], &skip[..9], b"tail"] {
+            assert!(read_zstd_frames(&[&frame[..], tail].concat()[..]).is_err());
+        }
+    }
 
     #[test]
     fn buckets_are_fixed() {
@@ -1605,6 +1885,145 @@ mod tests {
     }
 
     #[test]
+    fn loaded_cli_defaults_leave_training_files_unopened() {
+        let d = std::env::temp_dir().join(format!("monade-loaded-concepts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let corpus = d.join("corpus");
+        std::fs::create_dir_all(&corpus).unwrap();
+        // Concept learning would try to decode the invalid training works.
+        for i in 0..40 {
+            let compressed = format!("train-{i}.txt.zst");
+            if split(bucket(&compressed)) == "training" {
+                std::fs::write(corpus.join(compressed), b"invalid zstd").unwrap();
+            }
+            let validation = format!("validation-{i}.txt");
+            if split(bucket(&validation)) == "validation" {
+                std::fs::write(corpus.join(validation), "un piccolo testo").unwrap();
+            }
+        }
+        let saved = d.join("mind");
+        let mut mind = Mind::with_memory(1 << 20);
+        mind.set_levels(monade_core::mixer::Levels::Two);
+        mind.set_logos(ordinary_logos()).unwrap();
+        crate::mindstore::save(&saved, &mind).unwrap();
+        let settings = |flags: &str| {
+            let mut args = vec!["--memory-mb".to_string(), "1".into()];
+            args.extend(flags.split_whitespace().map(str::to_owned));
+            crate::bench_settings(
+                &crate::Args::parse(&args).unwrap(),
+                Some(saved.clone()),
+                false,
+            )
+            .unwrap()
+        };
+        let report = run(&corpus, &settings("")).unwrap();
+        assert!(report.contains("mixer levels Two · Logos slots 4 · concepts none"));
+        assert!(report.contains("word window true"));
+        let ablated = run(&corpus, &settings("--words no --logos no")).unwrap();
+        assert!(ablated.contains("mixer levels Two · Logos slots 0"));
+        assert!(ablated.contains("word window false"));
+        assert!(run(&corpus, &settings("--concepts control")).is_err());
+        assert_eq!(crate::mindstore::load(&saved).unwrap().logos().len(), 4);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn replay_with_explicit_concepts_reproduces_the_frozen_file() {
+        let d = tempfile::tempdir().unwrap();
+        let corpus = d.path().join("corpus");
+        let checkpoint = d.path().join("mind");
+        std::fs::create_dir(&corpus).unwrap();
+        for i in 0..64 {
+            let text = format!("word{i} on the table by the river and the wind {i} ");
+            std::fs::write(corpus.join(format!("work-{i}.txt")), text.repeat(3)).unwrap();
+        }
+        let settings = |from, extra: &[&str]| {
+            let args = ["--memory-mb", "2", "--concepts", "yes", "--groups", "yes"];
+            let args: Vec<_> = args.iter().chain(extra).map(|s| s.to_string()).collect();
+            crate::bench_settings(&crate::Args::parse(&args).unwrap(), from, false).unwrap()
+        };
+        let mut first = settings(None, &[]);
+        first.save = Some(checkpoint.clone());
+        first.per_work = Some(d.path().join("first.csv"));
+        let report = run(&corpus, &first).unwrap();
+        let hash = report
+            .lines()
+            .find_map(|line| line.strip_prefix("window      BLAKE3 "))
+            .unwrap()
+            .split_whitespace()
+            .next()
+            .unwrap();
+        let generation = crate::mindstore::current(&checkpoint);
+        let mut second = settings(Some(checkpoint.clone()), &["--replay-window", hash]);
+        let replay = d.path().join("replay.csv");
+        second.per_work = Some(replay.clone());
+        let again = run(&corpus, &second).unwrap();
+        assert!(again.contains("verified replay BLAKE3"));
+        assert_eq!(
+            std::fs::read(first.per_work.unwrap()).unwrap(),
+            std::fs::read(&replay).unwrap()
+        );
+        let rejected = d.path().join("rejected.csv");
+        second.per_work = Some(rejected.clone());
+        second.replay_window = Some(blake3::hash(b"incorrect"));
+        assert!(run(&corpus, &second)
+            .unwrap_err()
+            .to_string()
+            .contains("digest mismatch"));
+        assert!(!rejected.exists());
+        assert_eq!(crate::mindstore::current(&checkpoint), generation);
+    }
+
+    #[test]
+    fn replay_is_bound_to_training_order_content_and_window() {
+        let d = tempfile::tempdir().unwrap();
+        for i in 0..24 {
+            std::fs::write(
+                d.path().join(format!("part-{i}.txt")),
+                format!("word {i} and other words "),
+            )
+            .unwrap();
+        }
+        let all = works(d.path()).unwrap();
+        let train = training(&all);
+        let mut mind = Mind::with_memory(1 << 20);
+        mind.set_mixer(true);
+        mind.set_words(true);
+        let mut ledger = String::new();
+        let mut digest = blake3::Hasher::new();
+        for w in train.iter().take(4) {
+            let text = read_text(&w.path).unwrap();
+            hash_work(&mut digest, &w.id, &text);
+            mind.learn_bulk(&text);
+            writeln!(ledger, "{}", w.id).unwrap();
+        }
+        let hash = mind.window_digest(digest.finalize());
+        let saved = d.path().join("store");
+        crate::mindstore::save_with(&saved, &mind, ledger.as_bytes()).unwrap();
+        let fresh = || {
+            let mut m = crate::mindstore::load(&saved).unwrap();
+            m.set_mixer(true);
+            m.set_words(true);
+            m
+        };
+        let mut restored = fresh();
+        assert_ne!(restored.window_digest(digest.finalize()), hash);
+        replay_window(&mut restored, &all, &ledger, hash).unwrap();
+        assert_eq!(restored.window_digest(digest.finalize()), hash);
+        assert_eq!(
+            restored.measure_frozen("words and other"),
+            mind.measure_frozen("words and other")
+        );
+        assert!(replay_window(&mut fresh(), &all, "../secret.txt", hash).is_err());
+        let mut lagged = fresh();
+        lagged.set_words_lag(8);
+        assert!(replay_window(&mut lagged, &all, &ledger, hash).is_err());
+        // Alter an early work using only known units, preserving the final window.
+        std::fs::write(&train[0].path, "other words ").unwrap();
+        assert!(replay_window(&mut fresh(), &all, &ledger, hash).is_err());
+    }
+
+    #[test]
     fn bench_from_a_saved_mind() {
         let d = std::env::temp_dir().join(format!("monade-bench-mind-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -1624,12 +2043,15 @@ mod tests {
             mind,
             mixer: true,
             words: None,
+            checkpoint_words: false,
+            replay_window: None,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
             concept_reorganize: false,
             groups: false,
             per_work: None,
+            frozen_workers: 1,
             tune: 0,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
@@ -1653,6 +2075,12 @@ mod tests {
         let before = crate::mindstore::current(&saved);
         let out = run(&corpus, &s(Some(saved.clone()))).unwrap();
         assert!(out.contains("training    none, mind from"), "{out}");
+        let manifest = std::fs::read(before.join(crate::mindstore::MANIFEST)).unwrap();
+        assert!(out.contains(&format!(
+            "checkpoint-source manifest BLAKE3 {}",
+            blake3::hash(&manifest)
+        )));
+        assert!(out.contains("shared held keys 0 · training content unverified"));
         assert!(out.contains("training not read, validation 0"), "{out}");
         assert!(
             out.contains("PPMd conditional     not measured  (mind loaded"),
@@ -1670,6 +2098,27 @@ mod tests {
         assert_eq!(print(&out), print(&trained));
         // The loaded mind is never saved back.
         assert_eq!(crate::mindstore::current(&saved), before);
+        let held = works(&corpus)
+            .unwrap()
+            .into_iter()
+            .find(|w| split(w.bucket) == "validation")
+            .unwrap();
+        let key = work_key(&held.id);
+        let ledger = format!("other/en-{key}.txt.zst\nother/{key}.txt\n");
+        crate::mindstore::save_with(&saved, &m, ledger.as_bytes()).unwrap();
+        let mut loaded = s(Some(saved.clone()));
+        let path = d.join("per-work.csv");
+        loaded.per_work = Some(path.clone());
+        let again = run(&corpus, &loaded).unwrap();
+        assert!(again.contains("shared held keys 1 · training content unverified"));
+        assert!(again.contains(&format!(
+            "ledger BLAKE3 {}",
+            blake3::hash(ledger.as_bytes())
+        )));
+        assert!(again.contains(&format!(
+            "frozen-file BLAKE3 {}",
+            blake3::hash(&std::fs::read(path).unwrap())
+        )));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -1696,12 +2145,15 @@ mod tests {
             mind: None,
             mixer: true,
             words: None,
+            checkpoint_words: false,
+            replay_window: None,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
             concept_reorganize: false,
             groups: false,
             per_work: None,
+            frozen_workers: 1,
             tune: 0,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
@@ -1785,12 +2237,15 @@ mod tests {
             mind: None,
             mixer: false,
             words: None,
+            checkpoint_words: false,
+            replay_window: None,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
             concept_reorganize: false,
             groups: false,
             per_work: None,
+            frozen_workers: 1,
             tune: 0,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
@@ -1811,6 +2266,8 @@ mod tests {
             "monade frozen-global ",
             "monade prequential ",
             "monade cold ",
+            "cold-pure ",
+            "cold-structural ",
             "PPMd conditional ",
             "xz conditional ",
             "boundaries  frozen-global: every held-out work starts from the trained mind",
@@ -1841,6 +2298,27 @@ mod tests {
         std::fs::write(d.join("a.txt"), raw).unwrap();
         assert_eq!(read_text_counted(&d.join("a.txt")).unwrap(), (text, 4));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn compressor_absence_and_failed_execution_are_distinct() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = std::process::Command::new(dir.path().join("missing-executable"));
+        assert_eq!(
+            start_compressor(vec![missing]).unwrap_err(),
+            "not installed"
+        );
+        let archive = dir.path().join("cold.7z");
+        let error = external("xz -9e", &dir.path().join("missing-input"), &archive).unwrap_err();
+        if std::process::Command::new("xz")
+            .arg("--version")
+            .output()
+            .is_ok()
+        {
+            assert_eq!(error, "failed");
+        } else {
+            assert_eq!(error, "not installed");
+        }
     }
 
     #[test]
@@ -1882,12 +2360,15 @@ mod tests {
             mind: None,
             mixer: false,
             words: None,
+            checkpoint_words: false,
+            replay_window: None,
             concepts: None,
             concept_words: CONCEPT_WORDS,
             concept_bytes: CONCEPT_BYTES,
             concept_reorganize: false,
             groups: false,
             per_work: None,
+            frozen_workers: 1,
             tune: 0,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
@@ -1919,6 +2400,14 @@ mod tests {
         assert!(held.len() >= 2, "{}", held.len());
         let texts: Vec<&str> = held.iter().map(String::as_str).collect();
         let m = trained();
+        let serial = frozen_works(&m, &texts, 1).unwrap();
+        for workers in [2, 3, 8] {
+            assert_eq!(frozen_works(&m, &texts, workers).unwrap(), serial);
+            assert!(frozen_works(&m, &[], workers).unwrap().is_empty());
+        }
+        for workers in [0, 9] {
+            assert!(frozen_works(&m, &texts, workers).is_err());
+        }
         let global = frozen_global(&m, &texts);
         // The order of the works does not matter, and the mind is untouched.
         let reversed: Vec<&str> = texts.iter().rev().copied().collect();

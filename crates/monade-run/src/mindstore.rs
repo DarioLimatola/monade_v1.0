@@ -23,7 +23,7 @@
 use monade_core::mind::Mind;
 use std::fmt;
 use std::fs::{self, File};
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 /// The manifest file.
@@ -42,6 +42,7 @@ pub const CURRENT: &str = "current.txt";
 const GEN: &str = "gen-";
 /// The suffix of a file or folder still being written.
 const TMP: &str = ".tmp";
+const STORE_LOCK: &str = ".writer.lock";
 
 /// Errors of the mind on disk.
 #[derive(Debug)]
@@ -69,38 +70,44 @@ fn io_err(p: &Path) -> impl FnOnce(io::Error) -> MindStoreError + '_ {
     move |e| MindStoreError::Io(p.to_path_buf(), e)
 }
 
-/// Writes pages and remembers the hash of each.
+/// The arena length precedes the page rows on disk but is known only at
+/// finish. Keep up to 256 KiB of rows per arena in RAM, then spill inside
+/// the unpublished generation. The limit excludes the fixed I/O buffers.
+const HASH_SPOOL: usize = 256 << 10;
+
+/// Writes pages and spools the hash of each.
 struct PagedWriter<W: Write> {
     inner: W,
     page: Vec<u8>,
-    hashes: Vec<String>,
+    hashes: BufWriter<tempfile::SpooledTempFile>,
     size: u64,
 }
 
 impl<W: Write> PagedWriter<W> {
-    fn new(inner: W) -> Self {
+    fn new(inner: W, spool: tempfile::SpooledTempFile) -> Self {
         PagedWriter {
             inner,
             page: Vec::with_capacity(PAGE),
-            hashes: Vec::new(),
+            hashes: BufWriter::new(spool),
             size: 0,
         }
     }
 
     fn flush_page(&mut self) -> io::Result<()> {
         if !self.page.is_empty() {
-            self.hashes
-                .push(blake3::hash(&self.page).to_hex().to_string());
+            writeln!(self.hashes, "page {}", blake3::hash(&self.page))?;
             self.inner.write_all(&self.page)?;
             self.page.clear();
         }
         Ok(())
     }
 
-    fn finish(mut self) -> io::Result<(u64, Vec<String>, W)> {
+    fn finish(mut self) -> io::Result<(u64, tempfile::SpooledTempFile, W)> {
         self.flush_page()?;
         self.inner.flush()?;
-        Ok((self.size, self.hashes, self.inner))
+        let mut rows = self.hashes.into_inner().map_err(|e| e.into_error())?;
+        rows.rewind()?;
+        Ok((self.size, rows, self.inner))
     }
 }
 
@@ -115,7 +122,10 @@ impl<W: Write> Write for PagedWriter<W> {
                 self.flush_page()?;
             }
         }
-        self.size += n as u64;
+        self.size = self
+            .size
+            .checked_add(n as u64)
+            .ok_or_else(|| io::Error::other("arena length overflow"))?;
         Ok(n)
     }
 
@@ -125,16 +135,16 @@ impl<W: Write> Write for PagedWriter<W> {
 }
 
 /// Reads pages and checks each against its hash.
-struct PagedReader<R: Read> {
+struct PagedReader<'a, R: Read> {
     inner: R,
     page: Vec<u8>,
     pos: usize,
-    hashes: std::vec::IntoIter<String>,
+    hashes: std::slice::Iter<'a, blake3::Hash>,
     left: u64,
     name: String,
 }
 
-impl<R: Read> Read for PagedReader<R> {
+impl<R: Read> Read for PagedReader<'_, R> {
     fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
         if self.pos == self.page.len() {
             if self.left == 0 {
@@ -145,8 +155,8 @@ impl<R: Read> Read for PagedReader<R> {
             self.inner.read_exact(&mut self.page)?;
             self.left -= n as u64;
             self.pos = 0;
-            let h = blake3::hash(&self.page).to_hex().to_string();
-            if self.hashes.next().as_deref() != Some(h.as_str()) {
+            let h = blake3::hash(&self.page);
+            if self.hashes.next() != Some(&h) {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
                     format!("arena {}: a page does not match its hash", self.name),
@@ -217,8 +227,21 @@ fn lost(dir: &Path, bad: Option<&Path>, what: String) -> MindStoreError {
 /// 0.9.0-alpha. Anything in between is [`MindStoreError::Lost`].
 fn locate(dir: &Path) -> Result<Option<PathBuf>, MindStoreError> {
     let cur = dir.join(CURRENT);
-    match fs::read(&cur) {
-        Ok(bytes) => {
+    match File::open(&cur) {
+        Ok(file) => {
+            // A canonical pointer names one generation (u64 decimal) and can use CRLF.
+            let maximum = GEN.len() + u64::MAX.to_string().len() + 2;
+            let mut bytes = Vec::new();
+            file.take(maximum as u64 + 1)
+                .read_to_end(&mut bytes)
+                .map_err(io_err(&cur))?;
+            if bytes.len() > maximum {
+                return Err(lost(
+                    dir,
+                    None,
+                    format!("{}: generation pointer too long", cur.display()),
+                ));
+            }
             let text = String::from_utf8_lossy(&bytes);
             let name = text.trim();
             if gen_number(name).is_none() {
@@ -301,56 +324,167 @@ fn corrupt(dir: &Path, g: &Path, e: MindStoreError) -> MindStoreError {
     }
 }
 
+const INDEX_LIMIT: &str = "MONADE_INDEX_LOAD_BYTES";
+const DEFAULT_INDEX_BYTES: usize = 256 << 20;
+
+/// One charge per page, including the last partial page of each arena.
+/// This bounds hash slots only. Allocator overhead and the table are separate.
+struct IndexBudget {
+    remaining: usize,
+}
+
+impl IndexBudget {
+    fn configured() -> Result<Self, MindStoreError> {
+        let bytes = match std::env::var_os(INDEX_LIMIT) {
+            None => DEFAULT_INDEX_BYTES,
+            Some(raw) => raw
+                .to_str()
+                .and_then(|v| v.parse::<usize>().ok())
+                .filter(|&n| n > 0)
+                .ok_or_else(|| {
+                    MindStoreError::Invalid(format!(
+                        "{INDEX_LIMIT} must be a positive byte count that fits this platform"
+                    ))
+                })?,
+        };
+        Ok(Self { remaining: bytes })
+    }
+
+    fn charge(&mut self, name: &str, size: u64) -> Result<(), MindStoreError> {
+        let remaining = usize::try_from(size.div_ceil(PAGE as u64))
+            .ok()
+            .and_then(|n| n.checked_mul(std::mem::size_of::<blake3::Hash>()))
+            .and_then(|bytes| self.remaining.checked_sub(bytes));
+        self.remaining = remaining.ok_or_else(|| {
+            MindStoreError::Invalid(format!("page index exceeds {INDEX_LIMIT} at arena {name}"))
+        })?;
+        Ok(())
+    }
+}
+
 /// One arena of the manifest.
 struct Entry {
     name: String,
     size: u64,
-    pages: Vec<String>,
+    pages: Vec<blake3::Hash>,
 }
 
-fn manifest(dir: &Path) -> Result<Vec<Entry>, MindStoreError> {
+fn manifest(dir: &Path) -> Result<(Vec<Entry>, blake3::Hash), MindStoreError> {
+    manifest_with_budget(dir, IndexBudget::configured()?)
+}
+
+fn manifest_with_budget(
+    dir: &Path,
+    mut budget: IndexBudget,
+) -> Result<(Vec<Entry>, blake3::Hash), MindStoreError> {
+    let mut digest = blake3::Hasher::new();
     let mpath = dir.join(MANIFEST);
-    let text = fs::read_to_string(&mpath).map_err(io_err(&mpath))?;
+    let mut input = BufReader::new(File::open(&mpath).map_err(io_err(&mpath))?);
     let bad = |m: String| MindStoreError::Lost(format!("{}: {m}", mpath.display()));
-    let mut lines = text.lines();
-    if lines.next() != Some(HEADER) {
-        return Err(bad("unknown manifest header".into()));
-    }
+    // Every format line is a fixed header, a page hash, or a known arena plus u64 size.
+    let max_arena = Mind::ARENAS
+        .iter()
+        .copied()
+        .chain([LEARNED])
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    let maximum = HEADER
+        .len()
+        .max("page ".len() + 64)
+        .max("arena  ".len() + max_arena + 20)
+        + 2;
+    let mut line = String::new();
+    let mut header_seen = false;
     let mut out: Vec<Entry> = Vec::new();
-    for line in lines {
-        let parts: Vec<&str> = line.split(' ').collect();
-        match parts.as_slice() {
-            ["arena", name, size] => {
-                if !Mind::ARENAS.contains(name) && *name != LEARNED {
+    loop {
+        line.clear();
+        let n = input
+            .by_ref()
+            .take(maximum as u64 + 1)
+            .read_line(&mut line)
+            .map_err(io_err(&mpath))?;
+        if n == 0 {
+            break;
+        }
+        if n > maximum {
+            return Err(bad("manifest line too long".into()));
+        }
+        digest.update(line.as_bytes());
+        let row = line.trim_end_matches(['\r', '\n']);
+        if !header_seen {
+            if row != HEADER {
+                return Err(bad("unknown manifest header".into()));
+            }
+            header_seen = true;
+            continue;
+        }
+        let mut fields = row.split(' ');
+        match (fields.next(), fields.next(), fields.next(), fields.next()) {
+            (Some("arena"), Some(name), Some(size), None) => {
+                if !Mind::ARENAS.contains(&name) && name != LEARNED {
                     return Err(bad(format!("unknown arena `{name}`")));
                 }
+                if out.iter().any(|e| e.name == name) {
+                    return Err(bad(format!("duplicate arena {name}")));
+                }
                 let size = size
-                    .parse()
+                    .parse::<u64>()
                     .map_err(|_| bad(format!("bad size of {name}")))?;
+                // Check the physical length before accepting any page hashes for this arena.
+                let path = dir.join(format!("{name}.arena"));
+                let physical = fs::metadata(&path)
+                    .map_err(|e| bad(format!("arena {name}: {}: {e}", path.display())))?
+                    .len();
+                if physical != size {
+                    return Err(bad(format!(
+                        "arena {name}: {physical} bytes, the manifest says {size}"
+                    )));
+                }
+                budget.charge(name, size)?;
                 out.push(Entry {
                     name: name.to_string(),
                     size,
                     pages: Vec::new(),
                 });
             }
-            ["page", hash] => match out.last_mut() {
-                Some(e) => e.pages.push(hash.to_string()),
-                None => return Err(bad("page before arena".into())),
-            },
-            [""] => {}
-            _ => return Err(bad(format!("unknown line `{line}`"))),
+            (Some("page"), Some(hash), None, None) => {
+                let e = out
+                    .last_mut()
+                    .ok_or_else(|| bad("page before arena".into()))?;
+                if e.pages.len() as u64 >= e.size.div_ceil(PAGE as u64) {
+                    return Err(bad(format!("arena {}: too many pages", e.name)));
+                }
+                let hash =
+                    blake3::Hash::from_hex(hash).map_err(|_| bad("invalid page hash".into()))?;
+                // Charge at declaration but allocate only as verified rows arrive.
+                // Cap geometric growth at this arena's charged number of slots.
+                if e.pages.len() == e.pages.capacity() {
+                    let left = e.size.div_ceil(PAGE as u64) as usize - e.pages.len();
+                    let additional = left.min(e.pages.len().max(1));
+                    e.pages.try_reserve_exact(additional).map_err(|_| {
+                        MindStoreError::Invalid("page hash index does not fit memory".into())
+                    })?;
+                }
+                e.pages.push(hash);
+            }
+            (Some(""), None, None, None) => {}
+            _ => return Err(bad(format!("unknown line `{row}`"))),
         }
+    }
+    if !header_seen {
+        return Err(bad("empty manifest".into()));
     }
     for e in &out {
         if e.pages.len() as u64 != e.size.div_ceil(PAGE as u64) {
             return Err(bad(format!("arena {}: page count", e.name)));
         }
     }
-    Ok(out)
+    Ok((out, digest.finalize()))
 }
 
 /// Opens the arena `e` of the generation `dir`, checking its size; the reader checks every page.
-fn open(dir: &Path, e: &Entry) -> Result<PagedReader<BufReader<File>>, MindStoreError> {
+fn open<'a>(dir: &Path, e: &'a Entry) -> Result<PagedReader<'a, BufReader<File>>, MindStoreError> {
     let p = dir.join(format!("{}.arena", e.name));
     let f = File::open(&p)
         .map_err(|err| MindStoreError::Lost(format!("arena {}: {}: {err}", e.name, p.display())))?;
@@ -365,7 +499,7 @@ fn open(dir: &Path, e: &Entry) -> Result<PagedReader<BufReader<File>>, MindStore
         inner: BufReader::with_capacity(1 << 20, f),
         page: Vec::new(),
         pos: 0,
-        hashes: e.pages.clone().into_iter(),
+        hashes: e.pages.iter(),
         left: e.size,
         name: e.name.clone(),
     })
@@ -382,17 +516,53 @@ fn learned_of(dir: &Path, entries: &[Entry]) -> Result<Vec<u8>, MindStoreError> 
                 .map_err(|err| MindStoreError::Lost(format!("arena {LEARNED}: {err}")))?;
             Ok(out)
         }
-        None => Ok(fs::read(dir.join("learned.txt")).unwrap_or_default()),
+        None => {
+            let path = dir.join("learned.txt");
+            match fs::read(&path) {
+                Ok(list) => Ok(list),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+                Err(e) => Err(MindStoreError::Io(path, e)),
+            }
+        }
     }
 }
 
 /// Loads the mind in `dir`; a new mind only if nothing was ever saved there. A lost or corrupt
 /// checkpoint is an error ([`MindStoreError::Lost`]), never a new mind.
 pub fn load(dir: &Path) -> Result<Mind, MindStoreError> {
-    match locate(dir)? {
-        None => Ok(Mind::new()),
-        Some(g) => load_gen(&g).map_err(|e| corrupt(dir, &g, e)),
-    }
+    load_with_learned(dir).map(|snapshot| snapshot.mind)
+}
+
+/// Identity of the generation a caller actually read, including legacy and empty stores.
+pub struct Revision(Option<PathBuf>);
+
+pub struct Loaded {
+    pub mind: Mind,
+    pub learned: Vec<u8>,
+    pub revision: Revision,
+    /// Hash of the exact manifest bytes parsed under the snapshot lock.
+    /// A legacy learned.txt may be external to that manifest.
+    pub manifest_hash: Option<blake3::Hash>,
+}
+
+/// Reads a mind and its work list from the same pinned manifest.
+pub fn load_with_learned(dir: &Path) -> Result<Loaded, MindStoreError> {
+    read_snapshot(dir, || {
+        let generation = locate(dir)?;
+        let (mind, learned, manifest_hash) = match &generation {
+            None => (Mind::new(), Vec::new(), None),
+            Some(g) => {
+                let (mind, learned, hash) = load_gen(g).map_err(|e| corrupt(dir, g, e))?;
+                (mind, learned, Some(hash))
+            }
+        };
+        Ok(Loaded {
+            mind,
+            learned,
+            revision: Revision(generation),
+            manifest_hash,
+        })
+    })
 }
 
 /// The folder of the generation in use: `dir/<name in current.txt>`, or `dir` itself for a mind
@@ -406,8 +576,34 @@ pub fn current(dir: &Path) -> PathBuf {
         .unwrap_or_else(|| dir.to_path_buf())
 }
 
-fn load_gen(dir: &Path) -> Result<Mind, MindStoreError> {
-    let entries = manifest(dir)?;
+/// Maximum bytes allocated for context table records, keys and doorkeepers.
+fn table_load_budget(value: Option<&std::ffi::OsStr>) -> Result<u64, MindStoreError> {
+    let Some(value) = value else {
+        return Ok(monade_core::table::Table::DEFAULT_LOAD_BUDGET);
+    };
+    value
+        .to_str()
+        .and_then(|s| s.parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .map(|n| n as u64)
+        .ok_or_else(|| {
+            MindStoreError::Invalid(
+                "MONADE_TABLE_LOAD_BYTES must be a positive byte count that fits this platform"
+                    .into(),
+            )
+        })
+}
+
+fn load_gen(dir: &Path) -> Result<(Mind, Vec<u8>, blake3::Hash), MindStoreError> {
+    let budget = table_load_budget(std::env::var_os("MONADE_TABLE_LOAD_BYTES").as_deref())?;
+    load_gen_with_budget(dir, budget)
+}
+
+fn load_gen_with_budget(
+    dir: &Path,
+    budget: u64,
+) -> Result<(Mind, Vec<u8>, blake3::Hash), MindStoreError> {
+    let (entries, hash) = manifest(dir)?;
     let mut mind = Mind::new();
     for name in Mind::ARENAS {
         if Mind::OPTIONAL_ARENAS.contains(&name) && !entries.iter().any(|e| e.name == name) {
@@ -421,24 +617,25 @@ fn load_gen(dir: &Path) -> Result<Mind, MindStoreError> {
             ))
         })?;
         let mut r = open(dir, e)?;
-        mind.read_arena(name, &mut r, e.size).map_err(|err| {
-            MindStoreError::Lost(format!("{err} (a page may not match its hash)"))
-        })?;
+        mind.read_arena_with_budget(name, &mut r, e.size, budget)
+            .map_err(|err| {
+                MindStoreError::Lost(format!("{err} (a page may not match its hash)"))
+            })?;
     }
-    learned_of(dir, &entries)?;
+    let learned = learned_of(dir, &entries)?;
     if mind.mixer_restarted() {
         eprintln!(
             "note: the mixer of this mind was saved by an older Monade: it starts again \
              (the contexts and the dictionary are kept); the next save writes the new one"
         );
     }
-    Ok(mind)
+    Ok((mind, learned, hash))
 }
 
 /// The quick check of the generation `g`: its manifest, and every arena it names present with
 /// its size (the pages are checked by every load). Returns the manifest.
 fn complete(g: &Path) -> Result<Vec<Entry>, MindStoreError> {
-    let entries = manifest(g)?;
+    let (entries, _) = manifest(g)?;
     for e in &entries {
         open(g, e)?;
     }
@@ -448,18 +645,81 @@ fn complete(g: &Path) -> Result<Vec<Entry>, MindStoreError> {
 /// The list of works the mind in `dir` has read, saved with it (empty if none).
 /// A `learned.txt` of 0.8.2 is read too.
 pub fn load_learned(dir: &Path) -> Result<Vec<u8>, MindStoreError> {
+    read_snapshot(dir, || learned_current(dir))
+}
+
+fn learned_current(dir: &Path) -> Result<Vec<u8>, MindStoreError> {
     match locate(dir)? {
-        None => Ok(fs::read(dir.join("learned.txt")).unwrap_or_default()),
+        None => {
+            let path = dir.join("learned.txt");
+            match fs::read(&path) {
+                Ok(list) => Ok(list),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+                Err(e) => Err(MindStoreError::Io(path, e)),
+            }
+        }
         Some(g) => complete(&g)
             .and_then(|entries| learned_of(&g, &entries))
             .map_err(|e| corrupt(dir, &g, e)),
     }
 }
 
+/// Keep a generation alive while its arenas are being streamed. Old stores remain
+/// readable without creating files. If their first writer starts during that read,
+/// repeat under its shared lock to cover legacy cleanup.
+fn read_snapshot<T>(
+    dir: &Path,
+    read: impl Fn() -> Result<T, MindStoreError>,
+) -> Result<T, MindStoreError> {
+    let path = dir.join(STORE_LOCK);
+    let open = || match File::open(&path) {
+        Ok(file) => Ok(Some(file)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(MindStoreError::Io(path.clone(), e)),
+    };
+    let guard = match open()? {
+        Some(file) => file,
+        None => {
+            let snapshot = read();
+            match open()? {
+                None => return snapshot,
+                Some(file) => file,
+            }
+        }
+    };
+    guard.lock_shared().map_err(io_err(&path))?;
+    read()
+}
+
+/// Keep the lock file at a stable path across generations. Closing the descriptor
+/// releases the operating-system lock even if a writer terminates early.
+fn writer_lock(dir: &Path) -> Result<File, MindStoreError> {
+    fs::create_dir_all(dir).map_err(io_err(dir))?;
+    let path = dir.join(STORE_LOCK);
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&path)
+        .map_err(io_err(&path))?;
+    file.lock().map_err(io_err(&path))?;
+    Ok(file)
+}
+
+#[cfg(unix)]
+fn sync_directory(dir: &Path) -> Result<(), MindStoreError> {
+    File::open(dir)
+        .and_then(|d| d.sync_all())
+        .map_err(io_err(dir))
+}
+
 /// Saves the mind in `dir`, keeping the list of works it has read.
+#[cfg(test)]
 pub fn save(dir: &Path, mind: &Mind) -> Result<(), MindStoreError> {
-    let learned = load_learned(dir)?;
-    save_with(dir, mind, &learned)
+    let _guard = writer_lock(dir)?;
+    let learned = learned_current(dir)?;
+    save_locked(dir, mind, &learned, locate(dir)?).map(|_| ())
 }
 
 /// Saves the mind and the list of works it has read, as one, atomically: everything is written
@@ -470,12 +730,42 @@ pub fn save(dir: &Path, mind: &Mind) -> Result<(), MindStoreError> {
 /// refused ([`MindStoreError::Lost`]): it is never overwritten. The pages are checked by every
 /// load, not here (a save would read the whole mind again).
 pub fn save_with(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreError> {
-    fs::create_dir_all(dir).map_err(io_err(dir))?;
+    let _guard = writer_lock(dir)?;
+    save_locked(dir, mind, learned, locate(dir)?).map(|_| ())
+}
+
+/// Publishes changes only if the caller is still editing the current generation.
+pub fn save_revision(
+    dir: &Path,
+    mind: &Mind,
+    learned: &[u8],
+    revision: &mut Revision,
+) -> Result<(), MindStoreError> {
+    let _guard = writer_lock(dir)?;
     let old = locate(dir)?;
+    if old != revision.0 {
+        return Err(MindStoreError::Invalid(
+            "checkpoint changed after load; reload before saving".into(),
+        ));
+    }
+    revision.0 = Some(save_locked(dir, mind, learned, old)?);
+    Ok(())
+}
+
+fn save_locked(
+    dir: &Path,
+    mind: &Mind,
+    learned: &[u8],
+    old: Option<PathBuf>,
+) -> Result<PathBuf, MindStoreError> {
     if let Some(g) = &old {
         complete(g).map_err(|e| corrupt(dir, g, e))?;
     }
-    let n = generations(dir).last().map_or(0, |(n, _)| *n) + 1;
+    let n = generations(dir)
+        .last()
+        .map_or(0, |(n, _)| *n)
+        .checked_add(1)
+        .ok_or_else(|| MindStoreError::Invalid("generation number exhausted".into()))?;
     let name = format!("{GEN}{n:06}");
     let next = dir.join(&name);
     let tmp = dir.join(format!("{name}{TMP}"));
@@ -483,14 +773,20 @@ pub fn save_with(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStor
         fs::remove_dir_all(&tmp).map_err(io_err(&tmp))?;
     }
     save_gen(&tmp, mind, learned)?;
+    #[cfg(unix)]
+    sync_directory(&tmp)?;
     fault("folder")?;
     fs::rename(&tmp, &next).map_err(io_err(&next))?;
+    #[cfg(unix)]
+    sync_directory(dir)?;
     fault("current")?;
     let ctmp = dir.join(format!("{CURRENT}{TMP}"));
     write_synced(&ctmp, format!("{name}\n").as_bytes())?;
     fs::rename(&ctmp, dir.join(CURRENT)).map_err(io_err(dir))?;
+    #[cfg(unix)]
+    sync_directory(dir)?;
     tidy(dir, &name, old.as_deref());
-    Ok(())
+    Ok(next)
 }
 
 /// After a save: removes every generation folder but `keep` and the previous one, the folders
@@ -529,42 +825,63 @@ fn write_synced(p: &Path, bytes: &[u8]) -> Result<(), MindStoreError> {
     f.sync_all().map_err(io_err(p))
 }
 
-/// Writes one arena file through `fill`, flushes it to disk; returns its size and page hashes.
+/// Sync one arena, then append its size and ordered page hashes.
 fn write_arena(
-    p: &Path,
+    dir: &Path,
+    name: &str,
+    manifest: &mut BufWriter<File>,
+    budget: &mut IndexBudget,
     fill: impl FnOnce(&mut PagedWriter<BufWriter<File>>) -> io::Result<()>,
-) -> Result<(u64, Vec<String>), MindStoreError> {
+) -> Result<(), MindStoreError> {
+    let p = &dir.join(format!("{name}.arena"));
     let f = File::create(p).map_err(io_err(p))?;
-    let mut w = PagedWriter::new(BufWriter::with_capacity(1 << 20, f));
+    let spool = tempfile::spooled_tempfile_in(HASH_SPOOL, dir);
+    let mut w = PagedWriter::new(BufWriter::with_capacity(1 << 20, f), spool);
     fill(&mut w).map_err(io_err(p))?;
-    let (size, pages, inner) = w.finish().map_err(io_err(p))?;
+    let (size, mut pages, inner) = w.finish().map_err(io_err(p))?;
+    budget.charge(name, size)?;
     let f = inner
         .into_inner()
         .map_err(|e| MindStoreError::Io(p.to_path_buf(), e.into_error()))?;
     f.sync_all().map_err(io_err(p))?;
-    Ok((size, pages))
+    let path = dir.join(MANIFEST);
+    writeln!(manifest, "arena {name} {size}").map_err(io_err(&path))?;
+    let copied = io::copy(&mut pages, manifest).map_err(io_err(&path))?;
+    // "page ", 64 hex digits and LF. A short spool must not be published.
+    if copied != size.div_ceil(PAGE as u64) * 70 {
+        return Err(MindStoreError::Invalid(format!(
+            "arena {name}: incomplete page rows"
+        )));
+    }
+    Ok(())
 }
 
-/// Writes a whole generation in the new folder `dir`: the arenas, then the manifest.
+/// Build the manifest incrementally in the unpublished generation. Publish
+/// its final name only after every arena and the manifest have been synced.
 fn save_gen(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreError> {
     fs::create_dir_all(dir).map_err(io_err(dir))?;
-    let mut text = format!("{HEADER}\n");
-    let mut add = |name: &str, (size, pages): (u64, Vec<String>)| {
-        text.push_str(&format!("arena {name} {size}\n"));
-        for h in pages {
-            text.push_str(&format!("page {h}\n"));
-        }
-    };
+    let mut budget = IndexBudget::configured()?;
+    let tmp = dir.join(format!("{MANIFEST}{TMP}"));
+    let mut manifest = BufWriter::new(File::create(&tmp).map_err(io_err(&tmp))?);
+    writeln!(manifest, "{HEADER}").map_err(io_err(&tmp))?;
     for name in Mind::ARENAS {
-        let p = dir.join(format!("{name}.arena"));
-        add(name, write_arena(&p, |w| mind.write_arena(name, w))?);
+        write_arena(dir, name, &mut manifest, &mut budget, |w| {
+            mind.write_arena(name, w)
+        })?;
         fault("arena")?;
     }
     if !learned.is_empty() {
-        let p = dir.join(format!("{LEARNED}.arena"));
-        add(LEARNED, write_arena(&p, |w| w.write_all(learned))?);
+        write_arena(dir, LEARNED, &mut manifest, &mut budget, |w| {
+            w.write_all(learned)
+        })?;
     }
-    write_synced(&dir.join(MANIFEST), text.as_bytes())
+    let file = manifest
+        .into_inner()
+        .map_err(|e| MindStoreError::Io(tmp.clone(), e.into_error()))?;
+    file.sync_all().map_err(io_err(&tmp))?;
+    drop(file);
+    fault("manifest")?;
+    fs::rename(&tmp, dir.join(MANIFEST)).map_err(io_err(&tmp))
 }
 
 /// A failure injected by the tests at the step `at` of a save; outside tests, nothing.
@@ -594,6 +911,32 @@ fn fault(at: &str) -> Result<(), MindStoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_rows_match_legacy_bytes_across_spill_and_partial_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        for limit in [1, HASH_SPOOL] {
+            for len in [0, 1, PAGE, 2 * PAGE + 3] {
+                let input: Vec<u8> = (0..len).map(|i| (i / 11) as u8).collect();
+                let spool = tempfile::spooled_tempfile_in(limit, dir.path());
+                let mut writer = PagedWriter::new(Vec::new(), spool);
+                for chunk in input.chunks(97) {
+                    writer.write_all(chunk).unwrap();
+                }
+                let (size, mut rows, arena) = writer.finish().unwrap();
+                assert_eq!(size, len as u64);
+                assert_eq!(arena, input);
+                assert_eq!(rows.is_rolled(), limit == 1 && len > 0);
+                let mut actual = String::new();
+                rows.read_to_string(&mut actual).unwrap();
+                let expected: String = input
+                    .chunks(PAGE)
+                    .map(|page| format!("page {}\n", blake3::hash(page).to_hex()))
+                    .collect();
+                assert_eq!(actual, expected);
+            }
+        }
+    }
 
     /// An empty folder for one test.
     fn folder(name: &str) -> PathBuf {
@@ -676,6 +1019,94 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_save_publishes_whole_generations() {
+        let d = folder("concurrent");
+        let (first, second) = minds();
+        std::thread::scope(|scope| {
+            let one = scope.spawn(|| save_with(&d, &first, b"first"));
+            let two = scope.spawn(|| save_with(&d, &second, b"second"));
+            one.join().unwrap().unwrap();
+            two.join().unwrap().unwrap();
+        });
+        assert_eq!(folders(&d), ["gen-000001", "gen-000002"]);
+        for name in folders(&d) {
+            let g = d.join(name);
+            let (restored, learned, digest) = load_gen(&g).unwrap();
+            assert_eq!(digest, blake3::hash(&fs::read(g.join(MANIFEST)).unwrap()));
+            match learned.as_slice() {
+                b"first" => assert_eq!(restored.to_arenas(), first.to_arenas()),
+                b"second" => assert_eq!(restored.to_arenas(), second.to_arenas()),
+                _ => panic!("unexpected learned list"),
+            }
+        }
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn table_load_budget_applies_to_the_saved_table() {
+        use std::ffi::OsStr;
+        let default = table_load_budget(None).unwrap();
+        assert_eq!(default, 16 << 30);
+        assert!(table_load_budget(Some(OsStr::new("0"))).is_err());
+        assert!(table_load_budget(Some(OsStr::new("17GB"))).is_err());
+        assert!(table_load_budget(Some(OsStr::new("18446744073709551616"))).is_err());
+        assert_eq!(table_load_budget(Some(OsStr::new("1"))).unwrap(), 1);
+        let d = folder("table-budget");
+        save_with(&d, &Mind::new(), b"item").unwrap();
+        let generation = current(&d);
+        assert!(load_gen_with_budget(&generation, 1).is_err());
+        let (_, learned, _) = load_gen_with_budget(&generation, default).unwrap();
+        assert_eq!(learned, b"item");
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn snapshot_reader_holds_shared_lock_until_finished() {
+        let d = folder("reader-lock");
+        drop(writer_lock(&d).unwrap());
+        read_snapshot(&d, || {
+            let other = File::options()
+                .read(true)
+                .write(true)
+                .open(d.join(STORE_LOCK))
+                .unwrap();
+            assert!(matches!(
+                other.try_lock(),
+                Err(std::fs::TryLockError::WouldBlock)
+            ));
+            Ok(())
+        })
+        .unwrap();
+        drop(writer_lock(&d).unwrap());
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn legacy_reader_retries_if_first_writer_appears() {
+        let d = folder("reader-migrate");
+        let attempts = std::cell::Cell::new(0);
+        let value = read_snapshot(&d, || {
+            attempts.set(attempts.get() + 1);
+            if attempts.get() == 1 {
+                drop(writer_lock(&d)?);
+                return Err(MindStoreError::Invalid("retired generation".into()));
+            }
+            Ok(17)
+        })
+        .unwrap();
+        assert_eq!((value, attempts.get()), (17, 2));
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn unreadable_legacy_work_list_is_an_error() {
+        let d = folder("legacy-work-list");
+        fs::create_dir_all(d.join("learned.txt")).unwrap();
+        assert!(learned_of(&d, &[]).is_err());
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
     fn save_load_and_tamper() {
         let d = folder("tamper");
         assert!(!exists(&d));
@@ -740,6 +1171,68 @@ mod tests {
         let m = assert_lost(&d, "which does not exist");
         assert!(m.contains("no other generation is kept"), "{m}");
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn index_allowance_is_shared_and_rounds_each_arena_up() {
+        let d = tempfile::tempdir().unwrap();
+        let mut text = format!("{HEADER}\n");
+        for (name, size) in [("units", 2 * PAGE + 1), ("near", 0), (LEARNED, PAGE)] {
+            let bytes = vec![0; size];
+            fs::write(d.path().join(format!("{name}.arena")), &bytes).unwrap();
+            text.push_str(&format!("arena {name} {size}\n"));
+            for page in bytes.chunks(PAGE) {
+                text.push_str(&format!("page {}\n", blake3::hash(page)));
+            }
+        }
+        fs::write(d.path().join(MANIFEST), text).unwrap();
+        let read = |remaining| manifest_with_budget(d.path(), IndexBudget { remaining });
+        for bytes in [3 * 32, 4 * 32 - 1] {
+            let err = read(bytes).err().unwrap();
+            assert!(matches!(err, MindStoreError::Invalid(_)));
+            assert!(err.to_string().contains("arena learned"));
+        }
+        let (entries, _) = read(128).unwrap();
+        assert_eq!(entries.iter().map(|e| e.pages.capacity()).sum::<usize>(), 4);
+        let mut tiny = IndexBudget { remaining: 32 };
+        assert!(tiny.charge("units", u64::MAX).is_err());
+        assert_eq!(tiny.remaining, 32);
+    }
+
+    #[test]
+    fn manifest_respects_format_line_and_physical_page_bounds() {
+        let d = folder("bounded-manifest");
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join("units.arena"), b"x").unwrap();
+        let mp = d.join(MANIFEST);
+        let hash = blake3::hash(b"x").to_hex();
+        let valid = format!("{HEADER}\r\narena units 1\r\npage {hash}");
+        fs::write(&mp, &valid).unwrap();
+        assert_eq!(manifest(&d).unwrap().0[0].pages.len(), 1);
+        let rejects = [
+            (format!("{HEADER}\narena units {}\n", u64::MAX), "bytes"),
+            (format!("{valid}\npage {hash}"), "too many pages"),
+            (
+                format!("{HEADER}\narena units 1\npage 000"),
+                "invalid page hash",
+            ),
+            (
+                format!("{HEADER}\npage {}", "0".repeat(4096)),
+                "line too long",
+            ),
+        ];
+        for (invalid, expected) in rejects {
+            fs::write(&mp, invalid).unwrap();
+            let err = manifest(&d).err().unwrap().to_string();
+            assert!(err.contains(expected), "{err}");
+        }
+        // The entire overlong pointer need never be buffered in order to reject it.
+        File::create(d.join(CURRENT))
+            .unwrap()
+            .set_len(1 << 20)
+            .unwrap();
+        assert!(locate(&d).unwrap_err().to_string().contains("too long"));
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]
@@ -855,7 +1348,7 @@ mod tests {
 
     #[test]
     fn an_interrupted_save_keeps_the_previous_generation() {
-        for at in ["arena", "folder", "current"] {
+        for at in ["arena", "manifest", "folder", "current"] {
             let (d, _, b) = two_generations("interrupted");
             let (mut c, _) = minds();
             c.read("a third mind, different from the other two ");

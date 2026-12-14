@@ -44,7 +44,9 @@ use crate::atom::{input_gates, route, CharClass, Tensor8};
 use crate::coder::{Decoder, Encoder, Fenwick};
 use crate::dict::Dict;
 use crate::mix::{cost_q16, fixed_map, mix64, FixedMap};
-use crate::mixer::{Io, Mixer, Probe, Trie};
+#[cfg(test)]
+use crate::mixer::Probe;
+use crate::mixer::{Io, Mixer, Trie};
 use crate::scars::Scars;
 use crate::score::Score;
 use crate::see::See;
@@ -691,6 +693,48 @@ impl Mind {
     /// encoder and decoder must agree.
     pub fn set_words(&mut self, on: bool) {
         self.words = on;
+    }
+
+    /// Reconstruct the transient word window from one training work, in original
+    /// order, using the active word/concept settings. Does not learn, change the
+    /// stored history or update any prediction counts. Begin with a fresh reload.
+    pub fn replay_words(&mut self, text: &str) -> Result<(), MindError> {
+        if !self.words {
+            return Err(MindError("word window is disabled".into()));
+        }
+        let mut window = self.window.clone();
+        for unit in units(text) {
+            let id = self
+                .units
+                .get(unit)
+                .ok_or_else(|| MindError("replayed training unit absent from checkpoint".into()))?;
+            self.push_window(&mut window, Some(id), unit);
+        }
+        self.window = window;
+        Ok(())
+    }
+
+    /// Identify the actual transient word window and the ordered training
+    /// corpus used to populate it. This does not identify the entire model.
+    pub fn window_digest(&self, training: blake3::Hash) -> blake3::Hash {
+        let w = &self.window;
+        let mut hash = blake3::Hasher::new();
+        hash.update(b"monade.prediction.window.v1");
+        hash.update(training.as_bytes());
+        hash.update(&[self.words as u8, w.concepts as u8]);
+        hash.update(&(w.lag as u64).to_le_bytes());
+        hash.update(&w.tail.to_le_bytes());
+        for v in [&w.last, &w.ids] {
+            hash.update(&(v.len() as u64).to_le_bytes());
+            for id in v {
+                hash.update(&id.to_le_bytes());
+            }
+        }
+        for g in std::iter::once(&w.group).chain(&w.groups) {
+            hash.update(&[u8::from(g.is_some())]);
+            hash.update(&g.unwrap_or_default().to_le_bytes());
+        }
+        hash.finalize()
     }
 
     /// The control of the window over words: the window skips the last `lag` words (0: the
@@ -1415,13 +1459,7 @@ impl Mind {
                     r.cost_q16 += self.spelling.spell_frozen(unit);
                     r.novel += 1;
                 }
-                history.push(id.unwrap_or(u32::MAX));
-                if history.len() > MAX_ORDER {
-                    history.remove(0);
-                }
-                if self.words {
-                    self.push_window(&mut window, id, unit);
-                }
+                self.advance_context(&mut history, &mut window, id, unit);
                 continue;
             }
             ex.clear();
@@ -1455,10 +1493,7 @@ impl Mind {
                     }
                 }
             }
-            history.push(id.unwrap_or(u32::MAX));
-            if history.len() > MAX_ORDER {
-                history.remove(0);
-            }
+            self.advance_context(&mut history, &mut window, id, unit);
         }
         r
     }
@@ -1512,13 +1547,7 @@ impl Mind {
                 r.cost_q16 += self.spelling.spell_frozen(unit);
                 r.novel += 1;
             }
-            history.push(id.unwrap_or(u32::MAX));
-            if history.len() > MAX_ORDER {
-                history.remove(0);
-            }
-            if self.words {
-                self.push_window(&mut window, id, unit);
-            }
+            self.advance_context(&mut history, &mut window, id, unit);
         }
         r
     }
@@ -1813,36 +1842,40 @@ impl Mind {
             self.units.len() as u64,
         )
     }
-    /// The history of a prompt (units unknown to the mind break nothing: their contexts are empty).
-    fn history_of(&self, prompt: &str) -> Vec<u32> {
-        let us = units(prompt);
-        us.iter()
-            .rev()
-            .take(MAX_ORDER)
-            .rev()
-            .map(|u| self.units.get(u).unwrap_or(u32::MAX))
-            .collect()
-    }
-
-    /// Up to 8 candidates for the unit after `prompt`, most probable first (does not learn).
-    pub fn predict(&self, prompt: &str) -> Vec<Candidate> {
-        self.candidates(&self.history_of(prompt), &self.dictionary_top())
-    }
-
-    /// The 8 most frequent units.
-    fn dictionary_top(&self) -> Vec<u32> {
-        let mut top: Vec<(u32, u32)> = Vec::with_capacity(SLOTS + 1);
-        for (i, &c) in self.counts.iter().enumerate() {
-            if top.len() < SLOTS || c > top[SLOTS - 1].0 {
-                top.push((c, i as u32));
-                top.sort_by_key(|&(c, i)| (core::cmp::Reverse(c), i));
-                top.truncate(SLOTS);
-            }
+    /// Rebuilds the prompt's causal history including word, concept and Logos inputs.
+    fn prompt_context(&self, prompt: &str) -> (Vec<u32>, Words) {
+        let mut history = Vec::with_capacity(MAX_ORDER + 1);
+        let mut window = self.consolidation().window;
+        for unit in units(prompt) {
+            self.advance_context(&mut history, &mut window, self.units.get(unit), unit);
         }
-        top.into_iter().map(|(_, i)| i).collect()
+        (history, window)
+    }
+
+    fn advance_context(
+        &self,
+        history: &mut Vec<u32>,
+        window: &mut Words,
+        id: Option<u32>,
+        unit: &str,
+    ) {
+        history.push(id.unwrap_or(u32::MAX));
+        if history.len() > MAX_ORDER {
+            history.remove(0);
+        }
+        if self.words {
+            self.push_window(window, id, unit);
+        }
+    }
+
+    /// Up to 8 known candidates for the unit after `prompt`, most probable first (does not learn).
+    pub fn predict(&self, prompt: &str) -> Vec<Candidate> {
+        let (history, window) = self.prompt_context(prompt);
+        self.candidates(&history, &window, &mut None)
     }
 
     /// The probability of a known unit after a chain, in Q32 (integers only).
+    #[cfg(test)]
     fn probability_q32(
         &self,
         chain: &[(i8, u64)],
@@ -1882,43 +1915,100 @@ impl Mind {
         (p * u128::from(c) / u128::from(t + d)) as u64
     }
 
-    fn candidates(&self, history: &[u32], dictionary: &[u32]) -> Vec<Candidate> {
-        let chain = self.chain(history);
-        let mut ids: Vec<(u32, i8, u32)> = Vec::new();
+    /// Score first hits in the same order as step. A large context does not
+    /// exclude its units from later denominators, even though a token found
+    /// there must never be scored again. Keep these two sets distinct.
+    fn vote_scores(&self, chain: &[(i8, u64)], vote: &mut Vote, mut emit: impl FnMut(u32, u64)) {
+        let Vote { ex, view } = vote;
+        ex.clear();
+        let mut scored = vec![false; self.counts.len()];
+        let mut p: u128 = 1 << 32;
+        for &(order, key) in chain {
+            let Some((t, d)) = self.contexts.view(key, ex, view) else {
+                continue;
+            };
+            if d == 0 {
+                continue;
+            }
+            let e = self.see.escape(order, d, t);
+            for (id, done) in scored.iter_mut().enumerate() {
+                if !*done {
+                    if let Some((_, count)) = self.contexts.locate(view, id as u32, ex) {
+                        emit(
+                            id as u32,
+                            (p * u128::from(count) / u128::from(t + e)) as u64,
+                        );
+                        *done = true;
+                    }
+                }
+            }
+            p = p * u128::from(e) / u128::from(t + e);
+            self.exclude(view, ex);
+        }
+        let (t, d) = self.dictionary(ex);
+        for (id, (&count, done)) in self.counts.iter().zip(scored).enumerate() {
+            if !done {
+                let score = p * u128::from(count) / u128::from((t + d).max(1));
+                emit(id as u32, score as u64);
+            }
+        }
+    }
+
+    fn candidates(
+        &self,
+        history: &[u32],
+        window: &Words,
+        own: &mut Option<Trie>,
+    ) -> Vec<Candidate> {
+        let chain = self.chain_mixed(history, window);
+        let mut vote = Vote::default();
+        let mixed = self.mixed.then(|| self.trie(own));
+        let mut out: Vec<(u64, u32)> = Vec::with_capacity(SLOTS + 1);
+        let mut offer = |id, p| {
+            let pos = out.partition_point(|&(other, oid)| {
+                other > p || (other == p && self.units.unit(oid) < self.units.unit(id))
+            });
+            if pos < SLOTS {
+                out.insert(pos, (p, id));
+                out.truncate(SLOTS);
+            }
+            out.get(SLOTS - 1).map_or(0, |&(score, _)| score)
+        };
+        if let Some(trie) = mixed {
+            self.mixer.known_scores(trie, &self.contexts, &chain, offer);
+        } else {
+            self.vote_scores(&chain, &mut vote, |id, p| {
+                offer(id, p);
+            });
+        }
+        let mut evidence = [None; SLOTS];
+        vote.ex.clear();
         for &(order, key) in &chain {
-            let mut all = self.contexts.all_links(key);
-            all.sort_by_key(|&(id, c)| (core::cmp::Reverse(c), id));
-            for (id, c) in all.into_iter().take(4 * SLOTS) {
-                if !ids.iter().any(|x| x.0 == id) {
-                    ids.push((id, order, c as u32));
+            if order == crate::mixer::SELECTOR
+                || self.contexts.view(key, &vote.ex, &mut vote.view).is_none()
+            {
+                continue;
+            }
+            for (slot, &(_, id)) in evidence.iter_mut().zip(&out) {
+                if slot.is_none() {
+                    if let Some((_, count)) = self.contexts.locate(&vote.view, id, &vote.ex) {
+                        *slot = Some((order, u32::try_from(count).unwrap_or(u32::MAX)));
+                    }
                 }
             }
         }
-        for &id in dictionary {
-            if !ids.iter().any(|x| x.0 == id) {
-                ids.push((id, 0, self.counts[id as usize]));
-            }
-        }
-        let mut vote = Vote::default();
-        let mut own = None;
-        let mixed = self.mixed.then(|| self.trie(&mut own));
-        let mut out: Vec<(u64, Candidate)> = ids
-            .into_iter()
-            .map(|(id, order, c)| {
-                let p = self.probability_q32(&chain, id, &mut vote, mixed);
-                (
-                    p,
-                    Candidate {
-                        unit: self.units.unit(id).to_string(),
-                        order,
-                        count: c,
-                        permille: ((u128::from(p) * 1000) >> 32) as u32,
-                    },
-                )
+        out.into_iter()
+            .zip(evidence)
+            .map(|((p, id), source)| {
+                let (order, count) = source.unwrap_or((0, self.counts[id as usize]));
+                Candidate {
+                    unit: self.units.unit(id).to_owned(),
+                    order,
+                    count,
+                    permille: ((u128::from(p) * 1000) >> 32) as u32,
+                }
             })
-            .collect();
-        out.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.unit.cmp(&b.1.unit)));
-        out.into_iter().take(SLOTS).map(|(_, c)| c).collect()
+            .collect()
     }
 
     /// Continues `prompt` by `n` units, always taking the most probable (does not learn).
@@ -1929,20 +2019,21 @@ impl Mind {
     /// As [`Mind::continue_text`], with the order of the longest context that proposed
     /// each unit: a long run of 8 means the mind is copying a sequence it has read.
     pub fn continue_with_orders(&self, prompt: &str, n: usize) -> (String, Vec<i8>) {
-        let mut history = self.history_of(prompt);
-        let dictionary = self.dictionary_top();
+        let (mut history, mut window) = self.prompt_context(prompt);
         let mut out = String::new();
         let mut orders = Vec::new();
+        let mut own = None;
         for _ in 0..n {
-            let Some(c) = self.candidates(&history, &dictionary).into_iter().next() else {
+            let Some(c) = self
+                .candidates(&history, &window, &mut own)
+                .into_iter()
+                .next()
+            else {
                 break;
             };
             out.push_str(&c.unit);
             orders.push(c.order);
-            history.push(self.units.get(&c.unit).unwrap_or(u32::MAX));
-            if history.len() > MAX_ORDER {
-                history.remove(0);
-            }
+            self.advance_context(&mut history, &mut window, self.units.get(&c.unit), &c.unit);
         }
         (out, orders)
     }
@@ -2282,7 +2373,22 @@ impl Mind {
 
     /// Reads one arena of `size` bytes into a mind being loaded (arenas in the order of [`Mind::ARENAS`]).
     pub fn read_arena(&mut self, name: &str, r: &mut dyn Read, size: u64) -> Result<(), MindError> {
-        let bad = || MindError(format!("arena {name} is truncated or malformed"));
+        self.read_arena_with_budget(name, r, size, Table::DEFAULT_LOAD_BUDGET)
+    }
+
+    /// Reads a checkpoint arena, bounding the dense context table before allocation.
+    pub fn read_arena_with_budget(
+        &mut self,
+        name: &str,
+        r: &mut dyn Read,
+        size: u64,
+        table_budget: u64,
+    ) -> Result<(), MindError> {
+        let bad = || {
+            MindError(format!(
+                "arena {name} is truncated, malformed or exceeds the load budget"
+            ))
+        };
         let mut rd = Reader { r, left: size };
         match name {
             "units" => {
@@ -2302,7 +2408,8 @@ impl Mind {
             "contexts" => {
                 let max = self.units.len() as u32;
                 let mut next = || rd.u64();
-                self.contexts = Table::read(&mut next, max).ok_or_else(bad)?;
+                self.contexts =
+                    Table::read_limited(&mut next, max, size, table_budget).ok_or_else(bad)?;
             }
             "near" => {
                 while rd.left > 0 {
@@ -2330,15 +2437,19 @@ impl Mind {
             }
             "scars" => {
                 let marked = rd.u64().ok_or_else(bad)?;
-                let words = (rd.left / 16) as usize;
-                let mut cur = Vec::with_capacity(words);
-                let mut prev = Vec::with_capacity(words);
-                for k in 0..words * 2 {
-                    let x = rd.u64().ok_or_else(bad)?;
-                    if k < words {
-                        cur.push(x);
-                    } else {
-                        prev.push(x);
+                // Each filter contains the same positive number of words. The
+                // declared size is untrusted until the stream delivers the data.
+                if rd.left == 0 || !rd.left.is_multiple_of(16) {
+                    return Err(bad());
+                }
+                let words = rd.left / 16;
+                let mut cur = Vec::new();
+                let mut prev = Vec::new();
+                for filter in [&mut cur, &mut prev] {
+                    for _ in 0..words {
+                        let word = rd.u64().ok_or_else(bad)?;
+                        filter.try_reserve(1).map_err(|_| bad())?;
+                        filter.push(word);
                     }
                 }
                 self.scars = Scars::from_words(cur, prev, marked).ok_or_else(bad)?;
@@ -2625,11 +2736,142 @@ mod tests {
     }
 
     #[test]
+    fn shared_prefix_scores_match_each_coded_path() {
+        use crate::mixer::Levels;
+        for level in [Levels::One, Levels::Two, Levels::Three] {
+            let mut m = Mind::with_memory(1 << 20);
+            m.set_levels(level);
+            m.set_mixer(true);
+            m.set_words(true);
+            for text in [
+                String::new(),
+                "singleton".into(),
+                (0..96)
+                    .map(|i| format!("one two three four five w{i} "))
+                    .collect(),
+            ] {
+                m.read(&text);
+                for skip in [false, true] {
+                    m.set_skip_redundant(skip);
+                    for prompt in ["", "one two three four five ", "unknown w12 one two "] {
+                        let (h, w) = m.prompt_context(prompt);
+                        let chain = m.chain_mixed(&h, &w);
+                        let trie = Trie::build(&m.counts);
+                        let mut scores = vec![None; m.counts.len()];
+                        m.mixer.known_scores(&trie, &m.contexts, &chain, |id, p| {
+                            assert!(scores[id as usize].replace(p).is_none());
+                            0
+                        });
+                        let mut expected = Vec::new();
+                        for (id, score) in scores.into_iter().enumerate() {
+                            let p = m.probability_q32(
+                                &chain,
+                                id as u32,
+                                &mut Vote::default(),
+                                Some(&trie),
+                            );
+                            assert_eq!(score, Some(p));
+                            expected.push((core::cmp::Reverse(p), m.units.unit(id as u32)));
+                        }
+                        expected.sort_unstable();
+                        let ranked = m.predict(prompt);
+                        assert!(ranked
+                            .iter()
+                            .map(|c| c.unit.as_str())
+                            .eq(expected.iter().take(SLOTS).map(|x| x.1)));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn shared_vote_scores_match_individual_probes_even_without_large_exclusions() {
+        let mut m = Mind::with_memory(8 << 20);
+        m.set_mixer(false);
+        m.set_near(64);
+        let text: String = (0..400).map(|i| format!("start next w{i} ")).collect();
+        m.read(&text);
+        let mut large = false;
+        for prompt in [
+            "",
+            "start next ",
+            "w15 start next ",
+            "unknown w17 start next ",
+        ] {
+            let h = m.prompt_context(prompt).0;
+            let chain = m.chain(&h);
+            let mut vote = Vote::default();
+            let mut scores = vec![None; m.counts.len()];
+            m.vote_scores(&chain, &mut vote, |id, score| {
+                assert!(scores[id as usize].replace(score).is_none());
+            });
+            for &(_, key) in &chain {
+                if let Some((_, d)) = m.contexts.view(key, &Excluded::new(), &mut vote.view) {
+                    large |= d > EXCLUDE_MAX;
+                }
+            }
+            for (id, score) in scores.into_iter().enumerate() {
+                assert_eq!(
+                    score,
+                    Some(m.probability_q32(&chain, id as u32, &mut vote, None))
+                );
+            }
+        }
+        assert!(large);
+    }
+
+    #[test]
+    fn generated_ranking_matches_encoder_events_after_prompt() {
+        let prompt = "j k l e f a b a c slow quick e f a ";
+        for mixed in [false, true] {
+            let mut trained = Mind::with_memory(1 << 19);
+            trained.set_words(true);
+            trained.set_mixer(mixed);
+            trained.read(&"a b a c slow quick e f g h i j k l ".repeat(20));
+            // Exercise the real learning path to obtain the independent context oracle.
+            // Every prompt unit is already known, so its ID is the same in both minds.
+            let mut reader = trained.clone();
+            reader.history.clear();
+            reader.window = trained.consolidation().window;
+            reader.read(prompt);
+            let (history, window) = trained.prompt_context(prompt);
+            assert_eq!(history, reader.history);
+            assert_eq!(window, reader.window);
+
+            let ranked = trained.predict(prompt);
+            let mut expected = Vec::new();
+            for id in 0..trained.units.len() as u32 {
+                let mut probe = Probe(1 << 32);
+                let mut replica = trained.clone();
+                replica.history.clone_from(&reader.history);
+                replica.window.clone_from(&reader.window);
+                let unit = trained.units.unit(id);
+                replica.step(unit, &mut probe, &mut Vote::default());
+                expected.push((core::cmp::Reverse(probe.0), unit));
+            }
+            expected.sort_unstable();
+            let expected: Vec<_> = expected
+                .into_iter()
+                .take(SLOTS)
+                .map(|(p, unit)| (unit, ((p.0 * 1000) >> 32) as u32))
+                .collect();
+            assert_eq!(
+                ranked
+                    .iter()
+                    .map(|c| (c.unit.as_str(), c.permille))
+                    .collect::<Vec<_>>(),
+                expected
+            );
+        }
+    }
+
+    #[test]
     fn penalty_hits_the_context_that_chose() {
         let mut m = Mind::new();
         m.read("a b a b a b a b a b a c");
         // After "a " the first choice was "b"; "c" came, so the context of order 1 that chose lost a step.
-        let h = m.history_of("a ");
+        let h = m.prompt_context("a ").0;
         let chain = m.chain(&h);
         let (key, choice) = m.first_choice(&chain).unwrap();
         assert_eq!(m.units.unit(choice), "b");
@@ -3628,6 +3870,31 @@ mod tests {
         assert_eq!(ra, rb);
         assert_eq!(a.to_arenas(), b.to_arenas());
         assert!(a.predict("e il topo bianco e il ").len() <= SLOTS);
+    }
+
+    #[test]
+    fn scars_stream_accepts_legacy_widths_and_rejects_bad_lengths_atomically() {
+        let bytes: Vec<u8> = [2u64, 1, 0x80, 0x100, 4]
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .collect();
+        let mut mind = Mind::new();
+        mind.read_arena("scars", &mut bytes.as_slice(), bytes.len() as u64)
+            .unwrap();
+        let mut restored = Vec::new();
+        mind.write_arena("scars", &mut restored).unwrap();
+        assert_eq!(restored, bytes);
+        let before = mind.scars.clone();
+        let other = [0u8; 25];
+        for (size, stream) in [
+            (25, &other[..]),
+            (24, &other[..16]),
+            (8, &other[..8]),
+            (u64::MAX - 7, &other[..8]),
+        ] {
+            assert!(mind.read_arena("scars", &mut &*stream, size).is_err());
+            assert_eq!(mind.scars, before);
+        }
     }
 
     #[test]

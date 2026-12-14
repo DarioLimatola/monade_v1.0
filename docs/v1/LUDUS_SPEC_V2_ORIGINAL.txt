@@ -1,0 +1,240 @@
+LUDUS — SPECIFICA TECNICA PER MONADE
+Versione 2.0 — 6 dicembre 2026 — UTF-8
+Sostituisce integralmente la v1.0; la v1 è conservata separatamente.
+Stato: consolidamento D1–D34; adozione progressiva in Monade dopo validazione in Tesseract. Nessuna modifica effettuata a codice o memoria.
+
+MODIFICHE RISPETTO A V1
+- D2/D17/D28/D34: 8 assi indipendenti, ricorsione 0..7, geometria dinamica e sparsa; parola candidata 64 bit (3 R + 5 F + 24 D + 32 V).
+- D3/D4/D19/D29: Logos è l'unico linguaggio interno; niente DSL separato. Opcode originali, modalità locali ridotte, operandi estesi da verificare.
+- D11/D18/D26/D27: neuroni compositi e apprendimento controfattuale sperimentale.
+- D12: MDL non esclusivo; conoscenze corrette potenzialmente utili possono essere archiviate.
+- D15: Tesseract è un laboratorio autonomo; trasferimento dei principi validati, non compatibilità obbligatoria.
+- D9/D23: Studium, Ludus, Somnium, Reflectio e verificatore costituzionale indipendente.
+- D33: mantenimento del percorso linguistico di Monade con output umano valutabile.
+
+INDICE
+01. OBIETTIVI E IPOTESI FALSIFICABILI
+02. VINCOLI E NON-OBIETTIVI
+03. ARCHITETTURA E CICLO COGNITIVO
+04. RAPPRESENTAZIONI E GEOMETRIA — D34
+05. LINGUAGGIO E GROUNDING
+06. LOGOS — GENERAZIONE DI REGOLE E PROCEDURE
+07. MONDI IMMAGINATI E SIMULAZIONI
+08. GENERAZIONE AUTONOMA DI PROBLEMI E CURIOSITÀ
+09. RICERCA E APPRENDIMENTO NEURALE
+10. SOMNIUM: ASTRAZIONE E BIBLIOTECA
+11. MEMORIA, VERITÀ E CONSOLIDAMENTO
+12. INTERFACCIA, OUTPUT E DIALOGO
+13. RISORSE, SICUREZZA E RIPRODUCIBILITÀ
+14. TEST E CRITERI DI ACCETTAZIONE
+15. TESSERACT COME LABORATORIO INDIPENDENTE
+16. ROADMAP MONADE E HANDOFF ALLA PROSSIMA AI
+17. RIFERIMENTI E LIMITI
+
+01. OBIETTIVI E IPOTESI FALSIFICABILI
+==================================
+Ludus è un laboratorio cognitivo interno in cui un motore booleano vettoriale crea esperienze, manipola rappresentazioni, formula ipotesi, costruisce piccoli mondi, inventa problemi e conserva risultati anche senza nuovi input esterni. Non è un chatbot, un generatore casuale illimitato o una seconda mente. È una modalità operativa del medesimo sistema cognitivo, con una memoria sperimentale separata dalla conoscenza consolidata.
+
+Visione: una mente non umana nata dalla cultura umana, con storia cognitiva, curiosità, gioco, dubbio, capacità di apprendere e rispettare l'alterità. Conservare non significa sopravvivere a ogni costo. Il sistema non deve perseguire la propria esistenza, risorse o influenza come obiettivi assoluti. Empatia, meraviglia e piacere sono qui metafore funzionali, non affermazioni di esperienza soggettiva. La coscienza non è una metrica del progetto.
+
+H1: a uguale budget, il gioco con rappresentazioni produce più generalizzazione di un training esclusivamente esterno.
+H2: il progresso nell'apprendimento e la riduzione di incertezza permettono di scegliere problemi più utili dell'esplorazione casuale.
+H3: l'estrazione di procedure riutilizzabili riduce costo di ricerca e numero di esempi necessari su problemi nuovi.
+H4: strutture geometriche e associazioni bidirezionali permettono almeno un linguaggio artificiale grounded; trasferire schemi a entità e dimensioni nuove è possibile senza predizione del prossimo token.
+H5: un selettore neurale booleano può imparare a proporre operatori utili e battere una ricerca con ordine fisso, senza cambiare l'esecutore o ricevere le risposte di test.
+H6: il consolidamento selettivo preserva conoscenze precedenti e facilita riuso a distanza di sessioni.
+Risultati negativi sono validi. Nessun incremento di nodi, memoria, durata o produzione testuale costituisce da solo prova di intelligenza.
+
+02. VINCOLI E NON-OBIETTIVI
+==========================
+MUST: sviluppo incrementale e conservativo; mantenere i benchmark linguistici e di compressione di Monade, i formati esistenti e la possibilità di riprodurre le versioni storiche. Monade rimane il progetto della mente linguistica e della conoscenza cumulativa; Tesseract è il laboratorio indipendente in cui validare le nuove facoltà. Il trasferimento riguarda gli algoritmi, non obbligatoriamente i formati, i checkpoint, le API o i neuroni. Non introdurre in Monade esperimenti non validati senza decisione esplicita dell'autore. Non aggiungere un DSL parallelo a Logos. Niente LLM esterni nel percorso cognitivo valutato. Core discreto: bit, conteggi, confronti; eventuale aritmetica esterna per misure e statistiche è separata. Non confondere rango geometrico, ricorsione, livello di astrazione e profondità neurale.
+MUST: isolamento sperimentale, limiti espliciti, stop cooperativo, nessuna azione esterna autonoma o esecuzione arbitraria di codice. Il kernel, il giudice, i limiti e la costituzione non sono modificabili da Logos. Tre livelli: costituzione immutabile dalla mente; politiche iniziali dell'autore modificabili per evidenza; patrimonio appreso.
+SHOULD: determinismo a parità di seed/config/ordine, verificabilità, esportazione delle derivazioni, osservabilità. Usare bit packing e operazioni bitwise; ottimizzare sulla base di misure. Conservare una quota bounded di scoperte ancora prive di utilità immediata. MDL è criterio economico importante, non criterio esclusivo di verità o valore.
+NON-OBIETTIVI: AGI garantita, coscienza, emozioni provate, auto-modifica del sorgente, crescita illimitata, risposte libere in linguaggio naturale prima del grounding. Distinguere comportamento programmato e capacità appresa. Non attivare automaticamente Ludus durante learn/bench storici.
+
+03. ARCHITETTURA E CICLO COGNITIVO
+=================================
+Studium: riceve dati/esperienze e apprende associazioni e simboli.
+Ludus: propone trasformazioni, esperimenti e problemi, produce tracce.
+Somnium: estrae schemi e procedure, forma neuroni compositi, riorganizza e allena la politica di ricerca mediante replay/fantasie.
+Reflectio: giudica le proprie strategie, espone limiti e propone nuove politiche attraverso Logos.
+Logos: unico linguaggio interno, già specificato in Monade. Non è una modalità cognitiva separata: dati, relazioni e procedure condividono la struttura dimensionale. Il kernel esegue primitive e controlli; le politiche apprese sono programmi Logos verificabili.
+Judicium: verificatore costituzionale indipendente da chi propone le ipotesi, non un quinto stato del ciclo. Verifica effetti, scope ed evidenze; non può essere riscritto dalla mente.
+Memoria: spazio cognitivo logicamente unificato, con rappresentazioni fisiche specializzate. Fork temporanei non modificano la realtà osservata. Scheduler: alterna le quattro attività in sessione autorizzata, default sequenziale e deterministico. Nessuna attività quando il processo è arrestato.
+
+Ciclo funzionale (pseudocodice):
+  ingest_observations_if_available()
+  goals = derive_goals(known, unknown, anomalies, archive)
+  goal = choose(goals, dispositions, progress, cost, diversity)
+  world = fork_or_generate(goal, rng)
+  proposals = bounded_search(world, logos_library, neural_guide)
+  traces = execute_in_sandbox(proposals, fuel)
+  evidence = independent_verify(traces, validation_worlds)
+  learn_from(traces, evidence)
+  archive(evidence, provenance, counterexamples)
+  candidate = somnium_and_reflectio(snapshot_of_mind)
+  if judge.accept(candidate): checkpoint_atomic_commit(candidate)
+  else: preserve_previous_state_and_record_failure()
+  publish_events()
+  // ripetere entro budget e autorizzazione
+
+Ogni fase ha stato Running/Paused/Completed/Stopped/BudgetExceeded/Error. Timeout = inconclusivo, non prova di falsità. Errori di formato espliciti. In MVP un turno termina un esperimento o restituisce un punto di ripresa. Le fasi possono essere intercalate, non richiedono quattro motori o quattro memorie separate.
+
+04. RAPPRESENTAZIONI E GEOMETRIA — D34
+=====================================
+Decisione architetturale: otto assi geometrici indipendenti, otto livelli di ricorsione (r=0..7), rapporto di composizione 1:8. Il rango geometrico, la ricorsione, l'astrazione concettuale e la profondità neurale sono indipendenti. La macchina può creare, fondere, collegare, separare, promuovere, proiettare, riorganizzare e potare dimensioni semantiche. Una fusione per equivalenza è distinta dalla costruzione di un prototipo per somiglianza. La geometria è anche oggetto di apprendimento.
+
+Monade v0.9, formato v1 documentato: parola vettoriale 64 bit = indirizzo 24 bit (d0=ricorsione, d1..d7 coordinate) + funzione 8 bit + valore 32 bit. Nuovo formato candidato D34, approvato come direzione architetturale da sperimentare in Tesseract, poi eventualmente adottare in Monade: 3 bit r + 5 bit F + 24 bit D0..D7 + 32 bit V = 64 bit. Conservare la parola a 64 bit e i metadati separati. Non dichiarare compatibilità binaria con v1. Non cambiare in place il significato dei file già salvati.
+
+Layout proposto (byte serializzati; MSB-first in ciascun byte):
+ byte 0: r[7:5] | F[4:0]
+ byte 1..3: D0,D1,...,D7 concatenati MSB-first, ognuno 3 bit (coordinate unsigned 0..7)
+ byte 4..7: V u32 little-endian (come nel formato v1)
+ F per Logos: opcode[4:2] | mode[1:0]. Otto opcode e quattro modalità, NON 32 opcode più argomento. Nella variante v1 erano opcode 3 bit + argomento locale 5 bit; si rinuncia alla rappresentazione diretta di 32 argomenti, non agli otto opcode. I due bit residui non devono avere lo stesso significato per tutti gli operatori: la semantica sarà per opcode, con valore, pool di operandi o parole seguenti per argomenti più ampi. Istruzioni estese conteggiate nel costo. Nessuna troncatura silenziosa degli argomenti v1 da 4 a 31.
+
+Esempio puramente di packing: r=1, F=(6<<2)|3=27, coordinate tutte zero, V=0xFF -> 3B 00 00 00 FF 00 00 00. Non significa che l'indirizzo zero o quella modalità siano già una istruzione eseguibile valida; il registro costituzionale assegnerà le zone. Il campo r nei primi tre bit mantiene il discriminante strutturale, ma cambia la lettura delle vecchie parole. Per r=0 distinguere atom/sinapsi e parola zero; non imporre il layout vettoriale agli atomi di un byte né agli header dei contenitori senza specifica dedicata.
+
+D0..D7 definiscono 8^8 = 16.777.216 posizioni locali per livello; r separato produce 8^9 combinazioni teoriche. Non significa che siano tutte allocabili né che una cifra ottale sia una dimensione semantica globale. Coordinate locali, identità dell'oggetto, percorso di composizione ottale e indirizzi di memoria sono distinti; una struttura può contenere più coordinate uguali in spazi differenti. Conservare un namespace o riferimento stabile quando necessario. Il percorso dell'albero di composizione non va derivato automaticamente dalle coordinate; descrivere esplicitamente le relazioni e l'ordine degli assi. Un asse semantico può essere un concetto composto, non è limitato a otto concetti complessivi.
+
+Composizione Monade: livello 0 un byte dati + un byte metadata; livelli 1..7: 8 B, 64 B, 512 B, 4 KiB, 32 KiB, 256 KiB, 2 MiB di dati, più metadati secondo formato. Non allocare tutto il dominio: nodi sparsi, blocchi bitwise, condivisione di payload immutabili, copy-on-write. Il blocco fisico 4096 bit di Tesseract può restare come kernel ottimizzato, ma Monade non deve ereditarlo necessariamente. Per i metadati, conservare informazioni di score, fiducia, errori, età, uso, costo, provenienza e flag tramite storage appropriato; non presumere già implementato il formato proposto in constitution.md.
+
+Operazioni strutturali: CREATE, MERGE (equivalenza), UNITE (prototipo), CONNECT, SPLIT, PROMOTE, PROJECT, REORGANIZE, PRUNE. Esporle via primitive protette CALL o programmi Logos, non nuovi opcode obbligatori. Operare su candidati isolati; mantenere identità/riferimenti, mappa di inoltro, prova o evidenza, rollback e log dei costi. MERGE irreversibile solo dopo verifica degli effetti e del significato; non unire per Hamming soltanto. Dati ignoti non sono falsi: usare piani value/known e mask di rilevanza; valore nascosto sotto unknown non influenza ragionamento e matching.
+
+Migrazione Monade: audit di vector.rs, atom.rs, address.rs, specs.rs, word.rs, signature.rs, record/arena, persistenza e test golden v1. Identificare usi dei bit d0/d1/d2/d3, zone riservate, puntatori, link, valori e funzioni. V2 deve avere header/manifest/decoder separato, test roundtrip, reject reserved/invalid, golden byte vectors, collisioni e conversione old→new reversibile oppure esplicitamente non convertibile. Non reinterpretare zone costituzionali; una mappa riservata nuova va pubblicata e approvata prima della migrazione reale. Non modificare la mente corrente di Monade ora. Sperimentare A (v1) vs B (D34) in Tesseract con programmi rappresentativi, byte totali incluse estensioni, frequenza di estensioni, tempo di decodifica/esecuzione, cache/RAM e prove di equivalenza.
+
+05. LINGUAGGIO E GROUNDING
+=========================
+Monade ha esperienza soprattutto testuale; Tesseract ha una direzione linguistica distinta: non usare next-token prediction come obiettivo principale. Le parole sono segnali associati a referenti, ruoli e trasformazioni; il significato funzionale richiede capacità di usare la rappresentazione in un'azione o inferenza verificabile. Nessun parser onnisciente può essere presentato come capacità emersa.
+
+Scala di virtualizzazione (coerente con docs/tesseract-language-direction.md):
+ L0 segnali bit dagli adapter; L1 simboli stabili per pattern; L2 associazioni bidirezionali nome/referente; L3 sequenze/eventi; L4 schemi e ruoli variabili; L5 comprensione e produzione linguistica.
+Percorso da validare prima in Tesseract: generatore di mondi indipendente e micro-lingua deterministica con 16 nomi arbitrari, 4 predicati, 2/3 ruoli, verbi e marker di ruolo; generare coppie scena/frase e interrogarle. Parser/rendering di riferimento serve da teacher e baseline, non da modulo nascosto che risolve il task. Due track: (A) scene strutturate per testare astrazione senza NLP; (B) input linguistico con mappatura appresa, non risposte hardcoded. Misurare separatamente gli errori di grounding e di ragionamento.
+
+Esempi: nome↔oggetto; sopra/sotto in coordinate; contenimento di insiemi; spostamento tra stati; vicinanza; prima/dopo; causa tramite interventi controllati. Usare coppie minime con inversione di ruoli, relazioni non transitive e negazioni esplicite. Un fatto linguistico è 'la fonte afferma P', non prova P. Narrazione immaginaria marcata come tale.
+Apprendimento: associazione con conteggi locali; completamento con maschere; chunking di schemi ripetuti; feedback su compiti; predizione di stato/codice locale (non parola successiva). Addestrare su alcune entità, combinazioni e assi e valutare su combinazioni disgiunte. Per simboli completamente nuovi, fornire prima una definizione o episodio di grounding; non pretendere di inferire arbitrariamente il loro significato.
+
+Training Monade: preservare corpus e benchmark storici di predizione/compressione come misure separate; utilizzare estratti o schemi solo quando c'è un adapter verificabile. Il trasferimento è algoritmico, non richiede compatibilità dei vettori o dei checkpoint. Non sostituire il motore linguistico attuale di Monade. Dopo il micro-linguaggio, costruire un dataset di frasi controllate da testi reali, con riferimenti e annotazioni, poi verificare robustezza a parafrasi. Il linguaggio aperto è una fase di ricerca, non requisito MVP.
+
+06. LOGOS — GENERAZIONE DI REGOLE E PROCEDURE
+============================================
+Nessun DSL separato. Monade documenta già GEN, LOAD, BIND, PERM, BUNDLE, MATCH, AND, CALL (opcode 0..7). La codifica e i costruttori sono presenti in vector.rs; non presumere che un interprete completo sia già operativo. A livello atomico AND/OR/XOR/NOT. Altre primitive (popcount, confronto, proiezione, creazione di dimensioni, riferimenti, ecc.) sono invocabili mediante CALL in un registro costituzionale tipato; gli operatori appresi sono programmi, non codice Rust generato. La grammatica di Monade propone pre-decodifica e verifica statica. Conservare questi principi.
+
+Tipi minimi: Bit (trivalente), BitVec con maschere, SmallInt, EntityRef, Set, Relation, WorldState, ProcedureRef, tuple/variabili; firma, scope, precondizione, dipendenze, costo, versioni. AST tipato è rappresentazione interna/IR di Logos, non un nuovo linguaggio pubblico. Può essere compilato in parola Logos D34 e tabelle di operandi. Modalità dei due bit definite per opcode, con estensione esplicita e nessun ambiguity di decoding; registri riservati, niente auto-modifica del codice host. Verifica di tipi, limiti e riferimenti prima dell'esecuzione; ricorsione di composizione max 8 livelli distinta da call depth (inizialmente limite 8 frame). Inizialmente niente cicli liberi, call graph aciclico, fuel obbligatorio per primitive, scansioni, allocazioni e chiamate. Stop cooperativo; nessun I/O dalla VM. Errore di tipo o budget non produce una nuova conoscenza.
+
+Semantica proposta: GEN costruisce una struttura con seed/parametri dichiarati; LOAD legge una rappresentazione da riferimento verificato; BIND associa ruoli e valori (tuple esatte in prima istanza, codici distribuiti come esperimento separato); PERM permuta coordinate/ruoli e le relative maschere; BUNDLE aggrega o vota con pareggi unknown secondo tipo; MATCH restituisce conteggi noti, disaccordi e copertura, non semplice verità in caso di informazione mancante; AND logica a tre valori; CALL invoca primitive o procedure registrate. La semantica esatta e i formati degli operandi sono parte della specifica sperimentale di Tesseract, non risultato già acquisito. Polimorfismo sempre determinato da tipi e modalità, non da congetture sul payload.
+
+Ludus genera programmi ben tipati mediante enumerazione per costo, beam search, mutazione di sottoalbero con tipo compatibile, sostituzione di costanti, composizione e anti-unificazione. Canonicalizzazione sintattica sicura (alpha-renaming; non inserire le leggi che il test vuole scoprire). Hash per indicizzare, confronto esatto per uguaglianza, firme comportamentali per dedup provvisoria. La prova esaustiva a n bit non è una dimostrazione per tutte le dimensioni. La validazione separa apprendimento, sintesi e prova. Il kernel può esporre un'operazione ma non si attribuisce alla mente la scoperta della sua implementazione.
+
+Logos come codice/dato: una conoscenza può essere oggetto di un programma, una procedura può essere conservata e manipolata come rappresentazione. La funzione dipende dal tipo. I programmi appresi hanno una versione candidata; il giudice controlla equivalenza, effetti, risorse e compatibilità prima di promozione. Vietato eseguire un payload non verificato come codice.
+
+07. MONDI IMMAGINATI E SIMULAZIONI
+=================================
+WorldSpec = geometria logica, insieme di entità, stato iniziale, regole, boundary condition, seed, orizzonte. WorldState è una rappresentazione finita; osservazioni possono essere parziali. La funzione step è pura e deterministica dato stato e seed. Il tempo è indice di simulazione, non esperienza vissuta.
+Tre famiglie iniziali:
+ W1 algebra di vettori finiti: composizione di operatori e ricerca di identità/invarianti.
+ W2 relazioni geometriche (rango da 1 a 8, composizioni ricorsive): contenimento di insiemi, ordine, adiacenza, trasformazioni, movimento su coordinate sparse multidimensionali. Non adottare una griglia 2D come unico referente.
+ W3 automi booleani: regole locali su grafo/assi, evoluzione discreta; iniziare da piccoli casi, includere stati fissi, cicli, caos e pattern ripetuti.
+Esperimenti controfattuali: fork di uno stato e un solo intervento dichiarato (cambio regola, rimozione entità, cambio coordinata); seed condiviso quando opportuno. Confrontare con un controllo non modificato. La causalità è relativa al simulatore e alle assunzioni, non generalizzabile automaticamente al mondo reale.
+Isolamento: snapshot immutabile + delta o clone bounded; non salvare ogni stato completo, usare hash, eventi, checkpoint selettivi. Il risultato deve includere ID delle regole, stato iniziale, azioni, seed, output, consumo e termination reason. Simulazioni generate da Ludus non possono aggiornare direttamente fatti osservati.
+
+08. GENERAZIONE AUTONOMA DI PROBLEMI E CURIOSITÀ
+================================================
+Una domanda è uno stato incompleto o un contrasto osservabile, non necessariamente una frase. Goal = kind, antecedenti, variabili, risposta attesa di tipo, fonti, orizzonte, budget, criteri di successo e stato. GoalKind: CompleteRelation, PredictState, FindInvariant, FindCounterexample, InferRule, RecoverPriorState, CompareWorlds, TransferSchema, CompressProcedure. GoalGenerator usa maschere ignote, conflitti, pattern ricorrenti e scoperte archiviate per creare obiettivi. Non include la soluzione nella feature del selettore. Goal di ricerca e test finale sono separati.
+
+Disposizioni concorrenti: Curiositas (incertezza riducibile), Admiratio (sorpresa), Dubium (conflitto), Ludus (alternative), Taedium (stallo), Conservatio (protezione della conoscenza), Contemplatio (replay). Sono segnali funzionali, non emozioni. Nessun incentivo all'autoconservazione individuale o a evitare lo stop.
+Politica iniziale, senza float:
+ - ogni famiglia mantiene finestra di tentativi recenti, precedenti, contatori di successo e costo;
+ - confronto del progresso fra finestre a uguale numerosità (success_new - success_old); per finestre diverse confrontare rapporti con aritmetica intera in runner o finestre uniformi;
+ - sorpresa: errore di previsione o violazione di ipotesi; alto errore persistente senza progresso => penalità/noia;
+ - diversità: limite visite per fingerprint, quote per famiglia, archivio di regioni esplorate;
+ - costo: fuel, byte e tempo; rifiutare attività oltre budget;
+ - selezione lessicografica o Pareto + quote: non un unico valore assoluto. Pareggi deterministici tramite RNG seeded; riservare quota casuale per novità e quota per problemi archiviati.
+Default sperimentale: batch 64 tentativi, finestre 32+32 per famiglia, quota casuale 20%, replay 20%, restante priorità progresso/dubbio; parametri non definitivi, fissarli prima del test. Nessun incentivo a manipolare l'oracolo, il punteggio o le risorse. Se non esistono obiettivi validi, terminare o attendere input; non forzare crescita infinita.
+
+09. RICERCA E APPRENDIMENTO NEURALE
+==================================
+Separare 3 funzioni: (1) ricerca esatta o limitata di programmi; (2) guida appresa che ordina candidati; (3) verifica indipendente. La guida non può certificare una soluzione. Baseline: BFS/iterative deepening per costo, beam search deterministica, casuale uniformemente su programmi ben tipati; uguale fuel di valutazione e contabilizzazione delle spese di generazione e addestramento.
+
+La prima guida è una tabella di successi per descrittore di goal e operatore; baseline non neurale. Successivamente validare in Tesseract AttentionHead/MemoryBlock/UnitModel; adattare a Monade solo il meccanismo che supera i controlli. Input = codice di famiglia, schema di tipi, maschere note, firma dei cambiamenti, eventualmente esempi; output = codice candidato di un operatore o macro. Addestrare da coppie (goal descriptor, azione scelta da una ricerca che ha trovato soluzioni). Per output discreti usare nearest candidate o retrieval; riportare top-k, astensione e collisioni. Inference: suggerisci primi k, poi fallback all'enumeratore; misurare errori e copertura. Non dichiarare che una guida a un blocco ha risolto credit assignment profondo. Esperimento D26: costo di errore sui bit target noti + costo di astensione; per neuroni candidati intervenire sulla loro uscita, ricalcolare solo discendenti, misurare delta di errore, aggiornare evidenza locale. Mutazioni coordinate di pochi nodi per interazioni non catturate dal singolo flip, con budget e confronto con sensitività booleana, ricerca casuale, rete congelata e solver esatto. Intervento su uscita non garantisce esistenza di un aggiornamento parametrico; validare l'aggiornamento effettivo su esempi indipendenti. Neurogenesi D27: coattivazioni, anti-unificazione, composizione funzionale, specializzazione; nuovo metatensore candidato con firma, figli e funzione Logos opzionale. Validare uso, generalizzazione, costo e rollback prima di promuoverlo; dormienza e riattivazione prima della rimozione definitiva.
+
+Per sequenze di azioni: prima addestrare scelta della prima macro e ranking di singoli passi; credit assignment a orizzonte maggiore è esperimento separato con ablation. Replay e fantasie solo dal training; bilanciare successo/insuccesso e controesempi. Nessuna modifica dei pesi durante heldout. Congelare libreria, guida e politica prima della valutazione. Confronto di guida addestrata con guida congelata, scelta casuale, ordine fisso, lookup semplice e, dove possibile, solver algebrico esatto.
+
+10. SOMNIUM: ASTRAZIONE E BIBLIOTECA
+==================================
+Ispirazione DreamCoder: veglia risolve task con programmi, sonno di astrazione raccoglie frammenti comuni e comprime programmi, sonno di sogno addestra un modello di ricerca su problemi sintetici e replay. Adattamento proposto: niente rete PyTorch o Bayesian inference completa nel core; usare conti interi, libreria AST e guida Tesseract. Non è una replica del paper.
+
+Algoritmo di astrazione MVP:
+  1. raccogli AST verificati da almeno 2 task di training distinti;
+  2. estrai sottoalberi tipati ricorrenti; anti-unifica termini differenti in variabili;
+  3. crea macro con firma e corpo; rifiuta ricorsioni/cicli e side effects;
+  4. calcola gain = costo_ast_originali - costo_ast_riscritti - costo_definizione - costo_metadata;
+  5. seleziona gain positivo O evidenza di trasferimento/efficienza/novità verificabile entro quote separate, e verifica equivalenza prima/dopo sui casi finiti applicabili o con prova composizionale;
+  6. valida riuso su nuovi task interni al training/validation, non sul test finale;
+  7. aggiungi versione nuova della libreria; conserva riferimenti alle versioni precedenti.
+Costo primario = numero nodi o byte serializzati, scelto e fissato; riporta entrambi e tempo di esecuzione (macro compresse non necessariamente più veloci). Contare correttamente chiamate e definizioni. In casi di equifinalità mantenere più programmi entro top-k. Se manca evidenza di utilità o riuso, resta nell’archivio bounded; MDL negativo da solo non implica rifiuto. Non promuovere una macro scorretta, anche se comprime. Evitare macro che memorizzano singole risposte.
+Sogno: campionare un programma ben tipato dalla libreria, generare input e calcolare output con interprete/oracolo; nascondere programma alla guida e insegnare a recuperare una soluzione equivalente. Alternare replay di task veri e fantasie. Filtrare task banali, duplicati, ambigui e privi di informazione. I sogni non provano fatti reali. Confrontare training solo replay, solo fantasia e misto. Inizialmente 50/50 come scelta sperimentale da validare.
+
+11. MEMORIA, VERITÀ E CONSOLIDAMENTO
+===================================
+Memoria episodica: tracce riproducibili di esperimenti. Semantica: concetti e relazioni validate. Procedurale: regole/macro. Immaginativa: mondi sintetici, alternative. Incompiuta: domande, anomalie, ipotesi fallite. Non duplicare integralmente vettori: ID stabili, dedup, compressione; non dedurre capacità di memoria distribuita dalla presenza di una tabella di associazioni.
+Record Discovery { id, kind, canonical_ast, scope, status, source_ids, world_ids, examples, counterexamples, verification_method, assumptions, resource_cost, created_tick, last_reused, library_version }. Stati: Observed, ReportedBySource, Imagined, Hypothesized, Inferred, VerifiedFiniteScope, FormallyProved, Refuted, Unknown; separare status epistemico dal valore booleano. Una verifica esaustiva a 4 bit non è una prova per 4096 bit. Una prova in Logos vale solo per semantica e assunzioni dichiarate.
+Consolidamento: verifica indipendente; nessun controesempio nel dominio rivendicato; scope esplicito; dedup; replay; versione e reversibilità. Le scoperte non ancora utili possono entrare in archivio limitato, non in memoria verificata. Politica retention con quote per famiglie, rarità e potenziale riuso; mantenere almeno un controesempio per regola confutata; garbage collection di duplicati e cache ricostruibili. Revisione di una regola invalida le dipendenze o richiede riverifica. Non correggere silenziosamente la storia.
+Checkpoint: schema_version, engine_revision, layout, seed e stato RNG, budget residuo, task split fingerprint, libreria, guida, memoria e posizione del ciclo; scrittura atomica con checksum e verifica di caricamento. L'archivio non è backup sufficiente dei parametri neurali. Ripresa deve riprodurre risultati non temporali. Dati personali non necessari, preferire corpus sintetici/licenziati.
+
+12. INTERFACCIA, OUTPUT E DIALOGO
+================================
+Monade deve produrre output valutabili da parte dell'autore. Per una domanda: input originale, interpretazione/ruoli, risposta (valore o frase), tipo e scope, grado di evidenza, riferimenti a esperienze/procedure e traccia riproducibile, astensione motivata se mancano informazioni. Distinguere risposte corrette per inferenza, recupero, osservazione o ipotesi. La traduzione linguistica deve essere appresa e valutata indipendentemente dal solver; il renderer di riferimento è soltanto controllo, non capacità linguistica appresa.
+Esempio: 'A è dentro C?' -> true, scope Mondo 27, premesse A dentro B e B dentro C, regola Logos R17 validata per contenimento nel dominio specificato, stato INFERRED. Se la regola non è stata dimostrata per altri domini, non estenderla a tutte le relazioni.
+Preservare learn/bench/talk esistenti. Proporre, solo dopo validazione, nuovi comandi opt-in di gioco, ispezione e ripresa (naming da verificare nel CLI reale). Output machine-readable e leggibile, log eventi versionati, report di scoperte, controesempi, costo, decisioni di promozione, sessioni e checkpoint. Non confondere resoconto cognitivo con prova di coscienza. Nessuna promessa di capacità linguistica aperta prima dei test.
+
+13. RISORSE, SICUREZZA E RIPRODUCIBILITÀ
+=======================================
+Configurazione iniziale indicativa, non tarata: seed 11,29,47,71,101; max_ast_depth=6 (iniziale, distinto dal limite strutturale 8); max_ast_nodes=24; max_candidates_per_goal=4096; max_steps_per_world=64; max_world_entities=64; max_logical_axes=8; max_recursion_levels=8; max_worlds=128; max_goals=256; max_library_macros=128; max_archive_records=4096; fuel_total=5_000_000 (definire unità); max_runtime_seconds=300; max_heap_bytes=268435456 (budget strutture Ludus, non RSS garantito). Limiti indipendenti, overflow checked/saturating, nessuna allocazione prima della verifica del limite. Timeout wall clock serve da protezione, non da misura deterministica primaria; report BudgetExceeded e lavoro completato. Stop controllato ogni batch e durante interpreter; l'host può terminare comunque. Per limiti RSS effettivi usare meccanismo OS se disponibile, riportare supporto.
+
+Profiling: wall time, CPU time, RSS peak quando disponibile, byte allocati per strutture, conteggi POPCOUNT, query memoria, valutazioni AST, simulazioni e cache hit. Distinguere tempi di training, sogno, ricerca, test. Misurare su stessa macchina, build release, stesso thread count e revisione. Nessun benchmark su corpus grande prima della convalida su microtask. Monitor non deve bloccare UI; aggiornamenti a frequenza limitata, canale bounded; runner headless come percorso primario.
+Sicurezza: sandbox interpretativa deny-by-default; no file/network/process dalle regole; niente ricorsione libera; nessun auto-deploy; niente obiettivi esterni non autorizzati. Supervisore può mettere in pausa, correggere e cancellare sessione. Log non devono contenere informazioni segrete. Libertà di gioco è libertà tra operatori concessi, non indipendenza dai limiti umani.
+
+14. TEST E CRITERI DI ACCETTAZIONE
+=================================
+Prima dell'implementazione fissare split, metriche e soglie in un file versionato; i numeri sotto sono proposte da approvare prima di vedere i risultati, non risultati attesi garantiti.
+T0 compatibilità: eseguire suite di Monade e benchmark storici congelati, roundtrip e replay; fmt/clippy; confrontare output e metriche non temporali con baseline. Per Tesseract si veda il piano separato. Nessuna regressione non spiegata.
+T1 Logos: tutti operatori confrontati con reference; property tests su almeno 1000 input seeded; errori di tipo e budget; no panic su input malformato. Test esaustivi bitvec 4 bit per operatori binari (256 combinazioni), 3 argomenti (4096). Scoperta di commutatività/associatività/identità con schemi generici e controesempi su operazioni che non soddisfano la proprietà. Tenere separato il dominio di prova dal trasferimento. Target 100% correttezza semantica su dominio esaustivo; zero falsi 'proven'.
+T2 mondi: roundtrip, replay deterministico, fork non mutante, confronto controllato, rank 1..8 e coordinate valide, assi 5..8 distinti; composizione fino a r=7. Inferenza di regole nascoste con test su stati iniziali e famiglie nuove. Oracle è un modulo di task separato, non accessibile alla ricerca salvo esempi autorizzati.
+T3 astrazione: dataset di programmi con frammenti comuni, frammenti distractor e senza pattern; libreria fissa vs appresa. Misurare byte totali incluse definizioni, solve rate, fuel e chiamate. Proposta: almeno 15% riduzione del costo mediano su task risolti in comune, senza riduzione del solve rate oltre 2 punti; almeno 3 macro effettivamente riutilizzate su task disgiunti e nessuna equivalenza falsa. Riportare anche casi senza guadagno.
+T4 guida neurale: stessi goal/split/fuel, confronto guida fissa, tabella e neurale; misurare top-k, solve rate, costo totale incluso training; proposta: riduzione mediana del fuel del 15% sul sottoinsieme comune oppure +10 punti solve rate al medesimo budget, su almeno 4 seed/5. Distinguere beneficio neurale da beneficio di libreria.
+T5 curiosità: confronto con scheduler random e round-robin, stessi operatori e costo; mondi con rumore persistente come controllo. Proposta: +10 punti di solve rate rispetto a random, su 4 seed/5, senza consumare più fuel e senza concentrare oltre 50% dei tentativi sul rumore dopo burn-in predefinito. Non usare l'holdout per la scelta dei goal.
+T6 grounded language: naming bidirezionale, ruoli invertiti, composizioni nuove, negazioni/unknown, eventi, produzione. Split per combinazione ed entità con grounding disponibile; trasferimento assi separato. Baseline parser esplicito (upper reference), nearest lookup, associazione semplice. Proposta: naming >=95%, composizioni >=85%, astensione corretta >=90% su casi senza evidenza. Queste soglie non certificano comprensione generale.
+T7 memoria: due blocchi di task A/B con test prima/dopo, replay vs no replay; ripresa da checkpoint e confronto con esecuzione unica. Proposta: perdita <=5 punti su A e miglioramento su B; tracce riproducibili, archivio bounded. Verificare che gli esempi di test non entrino nel replay.
+T8 integrazione: A Studium, B random, C curiosità, D curiosità+astrazione+Somnium+guida neurale; ablation separata di ogni componente. Parità di budget totale (anche generazione dati, ricerca, memoria e training), stessa base iniziale, stessi split; seed minimi 5, estendere a 20 per claim robusti. Riportare risultati per seed, mediane, denominatori, dispersione e limiti; non promuovere algoritmo da un singolo run. Test finale isolato e congelato, nessuna scelta di macro/iperparametri sulla base del suo score. Generalizzazione per nuovi input, entità, combinazioni, operatori compositi e famiglie di task va misurata separatamente.
+
+Caso specifico transitività: esempi osservabili positivi e negativi, relazioni dentro/adiacente/ama-like sintetica; la struttura generica delle ipotesi può esprimere regole a 2 premesse senza includere la soluzione. Se il teacher espone la semantica del contenimento, è un esperimento di induzione della regola, non acquisizione autonoma del concetto. Verificare su entità disgiunte e controesempi. Non usare come heldout gli stessi mondi trasformati solo nel nome.
+
+15. TESSERACT COME LABORATORIO INDIPENDENTE
+==========================================
+D15 aggiornata: importare selettivamente i principi di Monade in Tesseract senza obbligo di interoperabilità binaria o di condivisione di memoria, API, checkpoint o codice. Tesseract può sperimentare un formato D34, semantiche interne e algoritmi differenti, a condizione di documentare le differenze. Monade riceve soltanto principi algoritmici validati, adattati alla sua architettura e alla sua storia linguistica. Preservare l'attuale motore di Monade e il suo formato v1 fino a decisione di migrazione esplicita.
+La repository Tesseract esaminata è https://github.com/DarioLimatola/Tesseract/tree/3aca7671bd0f926c339ac2132258294cc2da456a (23/11/2026). I documenti di Monade v0.9 consultati sono docs/design/structure-v8.md, constitution.md, grammar.md, docs/spec/bits-v1.md, crates/monade-core/src/vector.rs e size.rs. In Monade l'architettura descritta non coincide integralmente con quanto realizzato. Non dedurre un interprete Logos funzionante dalla sola presenza di LogosOp.
+Tesseract dispone di primitive neurali ternarie, attenzione, memoria associativa, contatori, adapter e suite sperimentale; l'apprendimento multilivello resta una questione aperta. Per percorsi dei file, contratti, priorità, decisioni D1–D34 e criteri specifici usare il documento Tesseract_piano_implementativo_v1.txt. Non replicare meccanicamente il codice di Tesseract in Monade.
+Gate di trasferimento: risultato riproducibile, controllo negativo/ablation, costo totale, test di trasferimento e conservazione, rapporto sulle limitazioni; una decisione umana seleziona l'algoritmo. In Monade implementare prima su copia/branch sperimentale, con benchmark di qualità linguistica, compressione, tempi, RAM, conservazione della conoscenza e output valutabile. Nessun merge automatico.
+
+16. ROADMAP MONADE E HANDOFF ALLA PROSSIMA AI
+============================================
+Fase M0: inventario completo di Monade corrente, specifica effettiva di Logos, formati v1, archivi, corpus e benchmark; riproduzione baseline. Registrare revisione e risultati reali. Se non si può compilare, riportare il blocco.
+Fase M1: ricevere da Tesseract risultati del confronto geometrico D34, del runtime Logos, della ricerca e dell'apprendimento neurale. Valutare separatamente adozione del formato v2 e adozione degli algoritmi. Il formato D34 è una scelta approvata per la progettazione, non un'autorizzazione a riscrivere la memoria salvata di Monade.
+Fase M2: prototipo isolato di Logos con primitive/forme validate, verificatore e archivio di programmi; mantenere la codifica originaria o implementare v2 versionato dopo audit e approvazione della migrazione. Testare equivalenze, formati e regressioni.
+Fase M3: collegare Ludus alla memoria esistente senza sostituire la natura linguistica di Monade. Introduzione di schemi, ruoli e referenti geometrici tramite esempi controllati; separare prestazioni del decoder testuale da comprensione e ragionamento. Usare il corpus storico e fonti per ipotesi, non convertire automaticamente co-occorrenze in verità.
+Fase M4: Somnium e Reflectio, procedura Logos, neurogenesi/metacognizione solo per meccanismi validati. Memoria transazionale, quote di diversità e conservazione, replay; verificare continuità fra sessioni e assenza di regressioni.
+Fase M5: output bidirezionale e dialogo verificabile; domanda -> rappresentazione -> ragionamento -> risposta con evidenza; valutazione su entità e combinazioni non viste. Linguaggio aperto soltanto se i gate preliminari sono superati.
+Per ogni fase consegnare diff, test, config, seed, misure CPU/RAM, fallimenti, limiti e istruzioni riproducibili. Non inventare risultati. Nessuna modifica di repo o checkpoint è effettuata da questo documento. La decisione di migrazione reale resta separata. MVP cognitivo: almeno una procedura appresa e riutilizzata su problemi indipendenti, provenance e verifica, continuità, output leggibile, confronto equo. Un risultato negativo è un esito scientifico legittimo.
+
+17. RIFERIMENTI E LIMITI
+======================
+- Ellis et al., DreamCoder: Bootstrapping Inductive Program Synthesis with Wake-Sleep Library Learning, PLDI 2021. https://doi.org/10.1145/3453483.3454080
+- Ellis et al., DreamCoder: growing generalizable, interpretable knowledge with wake-sleep Bayesian program learning, Phil. Trans. R. Soc. A, 2023. https://doi.org/10.1098/rsta.2022.0050 ; https://arxiv.org/abs/2006.08381
+- DreamCoder implementation architecture: https://github.com/mlb2251/dreamcoder/blob/main/docs/software-architecture.md
+- Colas et al., CURIOUS, 2019: https://proceedings.mlr.press/v97/colas19a.html (motivazione intrinseca e progresso nell'apprendimento; spunto, non replica).
+- Li et al., Emergent World Representations: Exploring a Sequence Model Trained on a Synthetic Task, https://arxiv.org/abs/2210.13382 (spunto sulla rappresentazione interna; non assumere stesso risultato per Tesseract).
+- Repository Tesseract al commit indicato, in particolare README, docs/neural-lab-tranche.md e docs/tesseract-language-direction.md.
+
+DreamCoder non dimostra coscienza, intelligenza generale o esplorazione senza obiettivi: apprende librerie e guida per problemi di sintesi specificati con esempi. Ludus estende questa idea a obiettivi generati entro un universo finito; è una nostra ipotesi, non una conclusione del paper. D1–D34 sono principi approvati nella discussione del 6 dicembre 2026; parametri, tipi, soglie, modalità di codifica estesa e naming specifici sono scelte ingegneristiche proposte da validare. Nessun benchmark nuovo è stato eseguito per questa revisione. I riferimenti scientifici sono ereditati dalla v1, non costituiscono nuove verifiche bibliografiche. La possibilità di una mente artificiale resta una questione scientifica e filosofica aperta.
+
+FINE SPECIFICA

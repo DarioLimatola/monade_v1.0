@@ -1,0 +1,44 @@
+# Independent Lean checks
+
+Run `lake build` from this directory with the toolchain pinned in `lean-toolchain`. The project has no package dependencies. Run `lake env lean Monade.lean` to print the transitive axiom report even when Lake uses cached builds.
+
+`Monade.Layout` defines the serialized 64-bit D34 word, including its little-endian value field. The theorems recover the header fields and individual axes, unpack a Logos opcode and mode, and invert role binding on a 64-bit lane. Two examples check the same wire vectors as Rust's `vector::tests::golden_words`.
+
+`Monade.Differential` models a finite path of equal-width payloads. Its three theorems reconstruct a target, preserve that target across a change of immutable base, and recover every intermediate payload of the path. The model assumes correct base selection and equal schemas. Storage layout, permissions, persistence atomicity, and the behavior of the Rust implementation require independent tests or a refinement proof.
+
+## Trust boundary
+
+On Lean 4.19.0 the three differential proofs report only `propext` and `Quot.sound`. The four fixed-width layout proofs use `bv_decide`, which also reports `Classical.choice` and `Lean.ofReduceBool`. The latter trusts compiled reduction of the certificate checker. The project keeps this distinction explicit so a verifier restricted to ordinary kernel reduction can exclude those results. No result automatically promotes an empirical claim or verifies an arbitrary learned program.
+
+The negative controls distinguish opposite coordinate orders and endianness and demonstrate failure to rebase a delta. For example, applying the change from byte 0 to byte 42 to base 1 yields 43. The development check also submits this deliberately false equality independently:
+
+```sh
+printf '%s\n' 'import Monade.Differential' 'open Monade.Differential' \
+  'example : restore (1#8) (delta (0#8) (42#8)) = 42#8 := by decide' | lake env lean --stdin
+```
+
+Lean should exit with an error reporting that the proposition is false.
+
+## Executable conformance check
+
+Run `bash formal/check.sh` from the repository root with the pinned Rust and Lean tools available on PATH. The script checks the seven named theorem signatures and their exact transitive axiom lists. Its executable comparison calls the actual Rust `Address::from_digits`, `Vector::new`, `to_bytes`, and `from_bytes` and passes decimal data to a fixed Lean program. The finite corpus covers 1,792 generated legal vectors (all 224 legal headers), two published wire examples, and 13 invalid recursion, family and coordinate inputs. The checker rejects malformed records, incorrect counts and mismatching values. It includes a corrupted-row control and a deliberately false theorem. The byte comparison exercises seeded examples; a general Rust-to-Lean refinement proof and the separate atom reader semantics remain open.
+
+## Masked signed readout
+
+The same script runs `lake env lean Readout.lean`. Its independent integer model bounds every signed contribution and the accumulator for any prefix of at most eight lanes, including a signed 32-bit bias. It checks the clamped unit update and invariance of an unknown lane. Two examples show why narrow intermediate negation and accumulation are unsafe. The four named results pin their transitive axioms via `#guard_msgs`. Three use `propext`, `Classical.choice` and `Quot.sound`. The unknown-lane result uses only `propext`. These arithmetic claims leave the Rust correspondence, all-missing abstention, feedback scheduling, persistence and empirical learning to separate checks.
+
+## Temporal replay
+
+`lake env lean Temporal.lean` checks the two-unit graph in the temporal replay example, including unknown lanes. A transient replacement of A0 at tick t can change only A7, B6 and B7 on the following tick. With identical subsequent inputs and known masks the trajectories coincide from t+2 for any finite suffix. Both theorems use only `propext` under Lean 4.19.0. The premise is a single delayed edge from B0 to A7 with fixed future wiring. Other graphs, Rust refinement and learning efficacy remain outside this result.
+
+## Bounded label errors in wire selection
+
+`lake env lean WireGuard.lean` checks the Hamming triangle inequality on finite Boolean signatures. If the true wire belongs to the candidate family, its observed labels have at most E errors, and every other wire differs from its clean signature in more than 2E positions, exactly the true wire survives. An example at distance 2E shows why strict separation matters. When the true wire survives, every unanimous answer is correct even without separation. Coverage may be zero.
+
+Lean 4.19.0 reports `propext` and `Quot.sound` for the triangle and recovery claims and no axioms for the unanimity implication. The theorems assume a fixed teacher and externally justified error bound. They do not establish the bound, the empirical Rust signature distances or any reliability result outside that model.
+
+## Shortlisting candidate connections
+
+`lake env lean Shortlist.lean` checks a sufficient condition for keeping every training optimum. Group a pilot sample by both input bits. For each bin a deterministic Boolean gate makes at least as many errors as the smaller label count. Sum these minima over the bins. Provided each sampled training row occurs once and retains its original label, this lower bound applies to the full training loss. If every excluded candidate has a lower bound strictly greater than the loss of an included candidate, the global and restricted sets of minimizers coincide. An example demonstrates the missing tie if equality is allowed.
+
+Under Lean 4.19.0 the minority bound uses `propext`, the sum also uses `Quot.sound`, and the set equality implication uses no axioms. The Rust sampling and counting implementations require independent checks. The guarantee concerns training minima only. It does not imply true-source identification, held accuracy, or a bound for shuffled labels.

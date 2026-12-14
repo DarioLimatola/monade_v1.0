@@ -1,0 +1,29 @@
+# Decision register — handoff
+D1–D25 approved historically; recover exact wording from existing constitution/design records before changing behavior. D1 identity; D2 memory; D3 geometry; D4 Logos; D5 learning; D6 application; D7 autonomy; D8 reasoning. D9–D19 exact wording not available in this handoff; do not invent. D20 neural learning from cognitive experience; D21 artificial cognitive instincts; D22 epistemic memory and verification; D23 continuity; D24 computational economy; D25 scientific validation.
+D26–D33 proposed in review, explicit individual approval not recovered: unified prediction, composable Logos outputs, contextual senses, marginal contribution, neural operation selector, recursive cleanup, real engine validation, semantic relations.
+D34–D41 approved: separate geometries; 8D algebra; exact epistemic memory; confidence plane; hierarchical associative search; semantic transactions; role relations; global memory budget.
+D42–D49 approved: separate benchmark modes; provenance; ablations; cognitive benchmark; functional transfer; cognitive profile; longitudinal learning/forgetting; cognitive oracle.
+D50–D58 approved: selective learning; adaptive economy; frozen evaluation parallelism; PPM optimization; reusable scratch; portable SIMD; dynamic planes; cross-lingual semantics; mandatory profiling.
+D59–D69 approved in final council UI: six logical layers; separate learning systems; function identity; 5-bit families; five logical memories; bounded cognitive cycle; content/language separation; experimental transfer; conservative modularization; scientific maturity levels; Genesis.
+D66 superseded in scope by user's subsequent instruction: Monade only, no Tesseract now. D70 originally marked for discussion; subsequent user requested one large integrated version. Operational interpretation: incremental WP0–WP9 inside Monade with one final release, not one untested patch. Exact family-code allocation, crate split, thresholds and neural topology remain proposals to validate.
+
+## Authority and reconciliation
+Consult docs/design/constitution.md, addresses-and-planes.md, structure-v8.md, record-48.md, grammar.md, parliament.md and docs/spec/bits-v1.md as historical design sources. Reconcile with subsequent owner decisions; do not silently infer D9–D19 numbering from unrelated records. D26–D33 remain proposals pending explicit confirmation if they conflict with approved invariants. The provisional family mapping and neural update equations are experiments, not fixed ABI. BLACKBOARD.md is operational coordination, not a new numbered architectural decision. CODE_REVIEW_FULL.md and TEST_SUITE.md provide evidence and acceptance guidance; neither establishes that tests have passed.
+
+## December 10 reconciliation notice
+Historical Ludus D1–D34 source recovered as LUDUS_SPEC_V2_ORIGINAL.txt. Its numbering overlaps this review register; these are distinct namespaces and exact content must be reconciled, including D34 word layout and 3+2 Logos field. Earlier statements about unrecovered historical wording do not imply the restored source is absent. Tesseract-first dependency superseded by Monade-only direction. Owner requests relational memory direction, vision linked to words/ideas, spatial and temporal cognition, structured data, internal 3D exploration, audio after vision, and optional Lean verification. Exact implementation and scope choices remain open as O1–O10 in COGNITIVE_ARCHITECTURE_ADDENDUM.md. No new D numbering or constitutional changes without approval.
+
+## Owner approval — O1–O10 (2026-12-10)
+All ten council directions approved with communication and information exchange added to O6. See COUNCIL_RESOLUTIONS.md (authoritative for these resolutions). Detailed neural learning algorithm and engineering parameters remain open. No new historical D numbering.
+
+## Owner approval — neural council N1–N8 (2026-12-10)
+Approved as experimental implementation directions: discrete neurons with integer adaptive state; temporal eligibility traces; counterfactual learning in Ludus; functional neurogenesis; predictive/contrastive relation learning; seven-component instinct rewards; three learning timescales; RRL with controlled A–F alternatives. See NEURAL_LEARNING_COUNCIL.md. These N decisions are separate from neural test labels and historical D/O decisions. No claim of efficacy or fixed learning law.
+
+## Owner approval — XOR/ADG council X1–X8 (2026-12-10)
+Approved experimental directions: XOR algebra, adaptive differential storage, 24-bit navigation/octal indexing, learned dimensional attention, immutable shared bases, semantic geometry reorganization, Logos transformations/analogies, ADG with controlled benchmarks and Lean. See XOR_DIFFERENTIAL_GEOMETRY.md. No fixed ABI or claimed optimization; preserve constitutional constraints and exact identity. Experiment IDs ADG-0–7 distinct from decision X1–8.
+
+## Owner approval — bias council B1–B9 (2026-12-10)
+Approved Critica directions: adaptive integer neural bias; explicit inductive assumptions; local/exploratory/contrary search; competing epistemic claims; Ludus falsification; Reflectio monitoring; Academia counterfactual controls; truth-oriented communication; independent cross-cutting verification. See CRITICA.md. Exact algorithms and thresholds remain experimental.
+
+## Owner approval — recursive neural contracts P1–P12 (2026-12-10)
+All twelve contracts in RECURSIVE_NEURAL_CONTRACTS.md approved: preserve atom and optional adaptive sidecar; distinguish score/weight/confidence/bias; logic/threshold/hybrid controls; discrete operator learning; sparse typed 1:8 composition; explicit recurrent time; alternative learning laws; connectivity; functional neurogenesis; RRL/ADG/Logos/Critica integration; typed shared working memory; versioned exact neural persistence. Numerical formats, hyperparameters, physical layout and winning algorithm remain experimental. No new historical D numbering.

@@ -1583,30 +1583,82 @@ impl Table {
 
     /// A table from [`Table::write`]; `next` reads one little-endian word.
     pub fn read(next: &mut dyn FnMut() -> Option<u64>, max_id: u32) -> Option<Table> {
-        let per = usize::try_from(next()?).ok()?;
-        if per < WAYS || !per.is_multiple_of(WAYS) || per > (1 << 34) {
+        Self::read_limited(next, max_id, u64::MAX, Self::DEFAULT_LOAD_BUDGET)
+    }
+
+    /// Maximum resident table allocation during an ordinary checkpoint load.
+    pub const DEFAULT_LOAD_BUDGET: u64 = 16 << 30;
+
+    /// Reads a sparse table only if its dense records fit the caller's budget and the
+    /// eight mandatory doorkeepers fit the serialized arena.
+    pub fn read_limited(
+        next: &mut dyn FnMut() -> Option<u64>,
+        max_id: u32,
+        arena_bytes: u64,
+        budget: u64,
+    ) -> Option<Table> {
+        let records = next()?;
+        let doors = records.div_ceil(16);
+        let directory = doors.checked_mul(8)?;
+        let resident = records
+            .checked_mul(RECORD_BYTES)?
+            .checked_add(directory)?
+            .checked_mul(PARTS as u64)?;
+        let minimum = directory
+            .checked_add(32)?
+            .checked_mul(PARTS as u64)?
+            .checked_add(8)?;
+        let per = usize::try_from(records).ok()?;
+        // Retain the legacy reader's per-partition format limit even when the
+        // caller explicitly permits a larger resident allocation.
+        if per < WAYS
+            || records > (1u64 << 34)
+            || !per.is_multiple_of(WAYS)
+            || resident > budget
+            || minimum > arena_bytes
+        {
             return None;
         }
-        let mut t = Table {
-            parts: (0..PARTS).map(|_| Part::new(per)).collect(),
-            scratch: vec![Vec::new(); PARTS],
-        };
-        for p in &mut t.parts {
-            p.evicted = next()?;
-            p.door_set = next()?;
-            let n = usize::try_from(next()?).ok()?;
-            if n != p.door.len() {
+        let mut parts = Vec::with_capacity(PARTS);
+        for _ in 0..PARTS {
+            let evicted = next()?;
+            let door_set = next()?;
+            if next()? != doors {
                 return None;
             }
-            for x in &mut p.door {
-                *x = next()?;
+            let n = usize::try_from(doors).ok()?;
+            let mut door = Vec::new();
+            door.try_reserve_exact(n).ok()?;
+            for _ in 0..n {
+                door.push(next()?);
             }
+            if door_set != door.iter().map(|w| u64::from(w.count_ones())).sum::<u64>() {
+                return None;
+            }
+            let mut recs = Vec::new();
+            recs.try_reserve_exact(per).ok()?;
+            recs.resize(per, [0; 6]);
+            let mut keys = Vec::new();
+            keys.try_reserve_exact(per).ok()?;
+            keys.resize(per, 0);
+            let mut p = Part {
+                keys,
+                recs,
+                buckets: per / WAYS,
+                door,
+                door_set,
+                links: 0,
+                evicted,
+            };
             loop {
                 let i = next()?;
                 if i == u64::MAX {
                     break;
                 }
                 let i = usize::try_from(i).ok().filter(|&i| i < p.recs.len())?;
+                if p.keys[i] != 0 {
+                    return None;
+                }
                 let key = next()?;
                 let mut r = [0u64; 6];
                 for x in &mut r {
@@ -1640,8 +1692,12 @@ impl Table {
                 p.keys[i] = key;
                 p.recs[i] = r;
             }
+            parts.push(p);
         }
-        Some(t)
+        Some(Table {
+            parts,
+            scratch: vec![Vec::new(); PARTS],
+        })
     }
 }
 
@@ -1927,6 +1983,15 @@ mod tests {
                 i = p.slot(child(p.keys[i], s))?;
             }
             None
+        }
+    }
+
+    #[test]
+    fn checks_sparse_length_and_resident_budget_before_reading_partitions() {
+        for (encoded_bytes, budget) in [(8, u64::MAX), (u64::MAX, 128)] {
+            let mut first = Some(8);
+            let mut words = || Some(first.take().expect("only the header may be read"));
+            assert!(Table::read_limited(&mut words, 0, encoded_bytes, budget).is_none());
         }
     }
 

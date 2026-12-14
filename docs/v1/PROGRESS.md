@@ -1,0 +1,356 @@
+# Progress
+- Source baseline pinned: ba24313ddf46cd1c0bd04e352d65a30c62d646d1 (logos_fix).
+- Original main and new main verified identical before handoff.
+- WP0–WP9: not started; no builds or tests executed by handoff author.
+- Next: inspect latest fixes, existing design docs and decision records; run baseline; implement WP0.
+- Record each task, commit, test command, result, unresolved issue, and next step here.
+
+## Documentation checkpoint — 2026-12-10
+Owner-approved O1–O10 and N1–N8 recorded; communication/information exchange included as seventh instinct. Original Ludus v2 restored, architecture addendum and Lean/perception/relational/scaling specifications present. No Rust changes or tests by documentation author. Previous Codex session status remains unknown here; the earlier WP status is historical, not a verified current assessment. Resume by inspecting actual branch/worktree and previous session evidence, integrating these docs, running missing baseline checks, and continuing first unmet dependency. Update this log with actual commits and test results.
+
+## Recovered baseline on develop (94be005)
+
+The difference from 58c6ee6 through 94be005 is documentation only. The previous build and check of the locked workspace succeeded. The recovered debug test log records 193 core tests, 45 CLI tests, one xtask test and 203 doctests passed. No implementation had been committed before interruption. The diagnostic release benchmark on the previous engine reported 3.240 frozen, 2.225 prequential, 3.441 cold and 3.682 plain PPM bits/character on fingerprint e13427fdba42e79e. Cold decoding reproduced the input. This 203-work repository-text fixture and 64 MiB training table support regression comparisons; they do not establish independent corpus performance. No release or cognitive learning milestone follows from these numbers.
+
+## Extended documentation checkpoint — 2026-12-10
+ADG X1–X8, Critica B1–B9, recursive neural contracts P1–P12 approved and recorded; resume instructions in RESUME_HANDOFF.md. No source modifications or tests by documentation author. Codex interrupted again per owner; actual unpushed session state unknown. Reconcile branch/worktree, recover validated patches and test evidence, update this log and BLACKBOARD from actual evidence, resume first unmet dependency. Do not infer completion from approvals or restart completed work.
+
+## Source recovery at 0566375
+
+Merge 937578b preserves the local PPM and cold-mode commits. Pending engine and experimental files were present and assigned for verification. A-STORE 5b342c8 passed nine mindstore and nineteen table tests, including the recovered concurrent-publication regression. The earlier failed assertion compared volatile caches as well as serialized state. Next verify pending mind.rs integration and concurrent-reader behavior.
+
+## Integrated recovery checks
+
+The retained locked workspace run on Linux/Rust 1.97.0 passed 197 core tests, 2 tensor oracle tests, 53 CLI tests, 1 xtask test and 203 doctests. A-CLI c71f81f passed three targeted regressions for unit conversion and background job failure. A-RANK ed06061 and acfe381 restore candidate/score identity and causal known-unit rankings. Exact ranking scans the dictionary; large-vocabulary latency is unmeasured.
+
+ADG-0 11b0969 measured two real CLI checkpoint generations after reading README and CHANGELOG. Among 66,049 first-order spelling counters, 1,433 temporal delta bits changed versus 2,353 under a seeded shuffle. Two diagnostic tests passed including corruption detection. These are counter densities; physical tree occupancy and net storage savings require separate evidence. B-EVID 642d859 and efb77ba exercise source-grouped conflicting claims and role/context controls in an isolated example. D-ORACLE f0897e5 exhausts legal single-lane mappings; c73967b is a pilot with unequal learning signals and compute, not a basis for selecting RRL. Next A gate: pin resume provenance and detect train/validation copies before using paired comparisons.
+
+## Recovery through 2cfbddc
+
+- Checkpoint concurrency: 27b0ec7 reads the trained model and learned-work ledger from one pinned generation. ab7306b compares the loaded revision under the writer lock before publication; stale writers get a reload error. The CLI suite passed 54 tests. 2cfbddc documents and checks an explicit table-only load budget for large legacy checkpoints. Physical power-loss durability and Windows execution remain unmeasured.
+- Development corpus: 3b0fb0f adds a sealed-content-preserving split audit. Two tests passed, including the reproduced copy-1/copy-8 leakage. On the 203-work diagnostic it scanned 143 training and 24 validation works, skipped 36 sealed files, and flagged zero exact groups or prefix-sketch pairs. Sharing an underlying source can escape these checks. fcabc33 checks paired per-work membership, exact sign tests by origin block and Holm adjustment; 3 tests passed and the self-comparison produced 24 ties and zero BPC difference.
+- Optional Lean: a1a8bab built with 4.19.0. Seven named theorems check D34 layout and finite XOR reconstruction; Lean rejected the deliberately wrong-base example. The four layout theorems use Classical.choice and Lean.ofReduceBool in addition to propext and Quot.sound. Rust refinement is open.
+- ADG: 2f7c3fb measures 9,466 changed bits across 64 depth-2 prefix centres versus 15,612 under the rotated-parent control on CHANGELOG.md. These are learned concept centres. Complete encoding cost and transfer to other corpora remain open.
+- Neural pilot: e21d7e1 bounded and reported forward operations on eight new seeds. Native gate selection reached 1,024/1,024 on each task whose rule was in the primitive family. Learners received different supervision; no mechanism was promoted to RRL.
+
+## Causal evaluation and frozen controls
+
+A-CAUSAL 73bc924 eliminates a future-vocabulary count from the Logos search surrogate. An escape represents an unseen target; its literal cost is common to the compared models. Fifteen release Logos tests passed, including suffix-independence and existing search goldens. A-CONCEPTS 7573d55 verified that benchmarking a saved mind skips training files unless an external lexicon fit is explicitly requested (10 bench tests passed). The legacy checkpoint stores mixer weights/levels and Logos, but does not store a concept lexicon or every runtime toggle.
+
+A-FROZEN 6281626 + 7573d55 opt in to 1–8 frozen workers. On the 203-work fixture, five serial and five four-worker runs produced the same per-work bytes. Median frozen elapsed time dropped from 94 to 50 ms; whole-process CPU rose from 1.246 to 1.366 s and peak RSS from 157264 to 157444 KiB. Prequential learning remains ordered.
+
+## Typed function and benchmark checkpoints
+
+- 1e84fc3 isolates external compressor artifacts for each invocation, counts output without buffering an entire compressed stream, and distinguishes missing tools from failed measurements. All 11 targeted benchmark tests passed. A-RUN 9d14d52 captured paired Linux release runs with the same 24 validation works, 18,706 characters and full held digest. Three runner tests passed. The repository-text fixture does not establish source independence.
+- C-LOGOS a9b324a/f8f0bad implements a separate bounded byte/Boolean registry, stable content identities, type-checked acyclic calls and checksummed reload. Five isolated tests passed including discovery of a composition and evaluation after reload on 192 unseen bytes. H-GENESIS ab10342 selected call graphs from demonstrations. Across 32 synthetic seeds, composed functions solved 5,120/5,120 held-out bytes and 8,192/8,192 downstream routing cases. The uncomposed control solved 122/5,120 and identity routing 191/8,192. The supplied routing adapter and restricted primitive family define the transfer boundary.
+
+## Scoped relation queries
+
+B-MEM f6d72d2 promotes a single bounded relation graph to core. Three core tests and five example tests passed. A query returns its support and counterevidence grouped by declared origin; exact handles are graph-local and references are world-scoped. The CLI now accepts `ask SUBJECT PREDICATE OBJECT --context NAME --at TICK --evidence FILE` and emits JSON. On a two-observer document the built CLI returned supported at tick 2 (row 1), conflicting at tick 4 (rows 1 and 2), and unknown at tick 7 (empty evidence). A regression also checks reversal of ordered roles. This is direct recall with supplied symbols and reported source confidence. General language understanding, calibrated confidence and independent-source certification remain open.
+
+## Bounded reasoning, optional proofs, and visual grounding
+
+E-REASON 6ada153/1de3b6c exhaustively matched an independent three-node transitive-closure oracle in 4,608 decisions. The integrated CLI 4854912 passed its process-level regression for explicit transitivity, row IDs, weakest source confidence, time scope, unknown, and partial results. The relation rule comes from the caller. C-REFINE f09a2b2 checked 1,807 Rust-generated D34 cases in Lean 4.19.0; malformed fields and deliberately false expectations were rejected. This is finite conformance plus the earlier algebraic proofs, not a proof of all Rust executions.
+
+F-WORLD 4868120 passed four tests for bounded private scene edits, immutable parents and an integer renderer. G-PERCEPTION 695f2b4 passed two tests. Both trained prototype methods got 1,536/1,536 forward and reverse retrievals on the same 192 held-out synthetic stimuli under eight label remappings. The weighted shuffled-pair control abstained throughout; the equal-weight shuffled control got 344 forward and 352 reverse. Supplied segmentation and silhouette features restrict what these measurements establish. Learned weighting did not improve accuracy over equal weights.
+
+One earlier integrated release CI run caught a changed diagnostic for a missing arena. A-BUDGET 61a19ff corrected the diagnostic in the streaming manifest reader; verify the full CI on the integrated revision.
+
+## Recovery on 2026-12-12
+
+Fetched origin/develop 0566375, already included. The archived 96d382b run passed cargo check --workspace --locked, cargo all --locked (289 unit/integration and 203 doc tests per profile) and 15 release example tests. This includes A-BUDGET 61a19ff and A-ZSTD 184f221. The latter checks concatenated and skippable frames and rejects truncated or corrupt compressed input in the benchmark and audit. The manifest reader now streams, while the writer still materializes its manifest.
+
+Recovered A-SCARS c4ea053. The scars reader grows only as words arrive and rejects unequal/truncated filter lengths without replacing the prior filters. Both debug and release cargo test --locked -p monade-core --lib scars_stream passed. The Python suite passed 38 tests. A real large stream can still consume large memory. Next use cargo run --release --locked --example rank_cost (f872595) to compare exact rankings and cost before and after sharing work across candidates. Review the recovered local session controller independently.
+
+## ADG-1a counter experiment
+
+1548c3f adds an isolated temporal snapshot for spelling and SEE. Run tools/.venv/bin/python -m monade_tools.adg_delta MIND/gen-000001 MIND/gen-000002. The earlier README → CHANGELOG diagnostic (manifest prefixes fbce9e and d135d0) reproduced the target byte for byte. Including base and headers, 539802 raw bytes became 274039 (4138 dependent bytes). Compressing each artifact independently with Zstandard 1.5.7 level 3 yielded 6042 versus 5248 bytes. One Linux run took 16.73 ms to encode and 0.70 ms to restore and verify, excluding compression. The seed-42 dense control cost 1087 extra uncompressed bytes. Four test_adg*.py tests passed. No change to production readers. Next measure independent transitions, full arena costs, bounded rebasing, RSS and random access before considering adoption.
+
+## Single-goal cognitive session
+
+88efec7 runs Studium, Ludus, Somnium and Reflectio in one bounded byte-transform session. The existing Library selects among 521 supplied primitive candidates and checks a disjoint validation set. One admission split compares against identity. A failed gate leads to abstention. Delayed reports can revert the private registry. The scheduler, comparison rule and resource ceilings are supplied. Signal counters are task proxies. The trace retains all origins even though the library entry names only the first training origin. Different source IDs do not prove independence.
+
+cargo test --locked -p monade-core --lib modes:: passed 5 tests in debug and release, including a confounded addition vs XOR case, rollback at capacity, and paired recipient outcomes. After independent review the implementation now records feedback origins and reserves correction space before replying. This is a local session on fresh inputs. Repeated revisions to one observation, persistent resumption, negotiated communication and a learned scheduler remain open. Next run independent procedural controls with a hidden evaluation split.
+
+## Ranking cost, first pass
+
+fb12c97 shares votes and reuses a trace. cargo test --locked -p monade-core --lib passed the shared_vote and generated_ranking filters. A test compares each Q32 value with individual probes including contexts above 256 units where exclusion is skipped. Nine interleaved release runs of rank_cost versus f872595 retained all six digests. Median total microseconds for eight prompts with 4096 generated words dropped from 8196 to 6521 for the vote and from 49080 to 45199 for the mixer. This is an artificial generator benchmark. Next share mixer prefixes and verify every leaf against the encoder, including sparse paths and lexicographic ties.
+
+## Exact prefix ranking and falsification
+
+33597a2 shares the mixer flag, digit probabilities and forced edges between traversal and coding. The pending stack stores only active branches, at most one sibling per tag bit. Pruning keeps all ties. Compared with f872595, nine interleaved release runs of rank_cost produced the same six digests. Median total microseconds per eight mixed queries changed from 919 to 137 (128 words), 10544 to 1182 (1024) and 47898 to 3967 (4096). Vote medians were 229 to 159, 1725 to 1335 and 7683 to 6520. These synthetic timings do not predict corpus throughput. cargo test --locked -p monade-core --lib mind::tests --release passed 39 tests, including all-leaf Q32 and top-eight checks. Workspace clippy passed. A separate local rustc harness linked the archived 96d382b and current release libraries. Both decoded README.md plus CHANGELOG.md exactly across three levels with words enabled and skip redundant on/off. Length-prefixed streams matched byte for byte (combined SHA256 7d7e70ea7607171dfeff0735b5aff930c523e09defcc9bffb63f8d0f427821fa).
+
+H-SESSION b76e496, cargo run --locked --release --example session_eval, two tests passed. Seven offsets times five permutations and 64 withheld queries per run. Balanced addition hit 2240/2240, identity baseline 0. When every admission input hid the difference between addition and XOR, 35/35 proposals were accepted and 0/2240 answers correct. A disconfirming judge rejected 35/35 and delayed challenges rolled back 35/35. Both then abstained on all queries, as did shuffled and identity-tie sessions. Identity baseline was perfect on the identity arm. This is a public synthetic diagnostic. Next compare one selected training question with a blind query from the same authorized pool before admission.
+
+## Active training question
+
+438778f adds one optional training-only question before validation. Every fitting supplied byte primitive votes on the offered inputs. The deterministic policy chooses maximum pair disagreement. Its blind control computes the same scores then takes the first input in a seeded permutation. Every offered input is barred from subsequent splits. The teacher provides one observation, with a new declared source. cargo test --locked -p monade-core --lib passed the modes:: (6) and functions:: (5) filters, and cargo test --locked -p monade-core --example session_eval passed 3 tests. Clippy passed.
+
+cargo run --locked --release --example session_eval, permutations 105–139, 16 acquisition inputs and 64 withheld queries per seed. Addition scored 2240/2240 with disagreement and 1152/2240 with blind selection. On XOR both policies scored 2240/2240. All answered all queries and each arm reserved 900270 evaluation units. The policy and primitive grammar are supplied. These are repeated permutations of seven single-bit offsets with a deliberately informative acquisition pool. Gains outside that setting remain untested.
+
+Integrated smoke checks passed on 438778f. The CLI passed 18/18 self-tests and Specchio served the local page, stats and job state. With the 203-work fixture frozen CSV matched the prior file and was identical for one and four workers. Frozen 3.240, prequential 2.225, cold pure 3.473, cold structural 3.441, plain PPM 3.682 BPC. Cold round trips passed. Peak RSS reported 154 MB for four workers. Concurrent CI invalidates speed comparisons. The Python suite passed 40 tests and formal/check.sh verified 1807 vectors plus two negative controls. Next pin benchmark checkpoint and score file identity to the report.
+
+## Provenance and reload diagnosis
+
+A-PIN a2fcb69 hashes the exact manifest while parsing it, the learned ledger (including legacy external lists) and the frozen CSV bytes. The paired comparator checks the file hash when present and reports missing provenance for old reports. Shared keys are based on Wikidata IDs or file stems. Training content remains unverified even with zero matches. cargo all --locked on the preceding 438778f source passed 298 unit/integration and 203 doc tests per profile plus 18 release example tests in a separate run. After A-PIN, cargo check, fmt and clippy passed, cargo test --locked -p monade-run passed 61 tests in each profile, and Python discovery passed 41 tests. Direct file hashing matched the emitted manifest and ledger on a saved generation. The CLI correctly refused --limit with --mind. Retried without the training limit.
+
+On the same 24 diagnostic works, training with default concepts gave 3.240 frozen BPC. Loading that mind with the default external lexicon disabled gave 2.419. Explicitly refitting concepts and groups on training data gave 3.191. Disabling words, concepts, groups and Logos for both save and reload reproduced the entire per-work file (2.421). The existing format omits the word window. Next isolate that effect with opt-in, digest-checked reconstruction from the original training prefix. Preserve ordinary --mind behavior and the stored format.
+
+## Restoring the benchmark word window
+
+809a1e8 provides opt-in bench --mind M --replay-window HASH. Use the training report's window BLAKE3 and original concept and word options (README). Only a matching ordered training prefix is replayed. The hash covers IDs, decoded text and window state. This does not certify every model setting or persist external concepts. No stored bytes changed. The 143-work training prefix and explicit --concepts yes --groups yes recovered 3.240 frozen and 2.225 prequential BPC after reload. cmp confirmed identical 24-work CSVs with BLAKE3 fe9efca197d24b7face3f422be007528e9754f329b5b679da97566f5a8b012a9. An incompatible words-only attempt failed without emitting a CSV. cargo check --workspace --locked, clippy, the targeted debug replay test and 62 release monade-run tests passed. Next retain this comparison in regression coverage.
+
+## Replay regression
+
+502bee3 adds a 64-work synthetic CLI-settings regression. cargo test --locked -p monade-run replay_with_explicit and workspace clippy passed. The test checks the actual CSV, unchanged current generation and no score output on a bad digest. Next make the previous ephemeral fixture reproducible from its source commit for future comparisons.
+
+## Reproducible diagnostic corpus
+
+44d3864 rebuilds the development fixture from 58c6ee6d9bb5921fd65e1034cc3dd9c3f314f002. From repository root run `tools/.venv/bin/python -m monade_tools.diagnostic_fixture NEW_DIR` then `target/release/monade-run bench --corpus NEW_DIR --held 1 --memory-mb 64 --limit 1 --per-work scores.csv`. The two fixture tests passed in a 43-test Python run. All 167 emitted files matched the previous development files. The 36 test entries are omitted. Rust reproduced the original training and validation digests and frozen CSV. There are 143 training works and 24 validation works. They share source documents and cannot support an independent scaling claim. Next reconcile integrated results and establish a bounded allocation test for the next checkpoint.
+
+## Integrated checkpoint on develop, 2026-12-12
+
+The last verified owner revision is 0566375, already an ancestor. No change to main, release status, legacy ABI or constitution. Linux, pinned Rust 1.97.0. Source 502bee3 passed cargo check --workspace --locked and cargo all --locked (format, clippy, integer rule, 300 unit/integration tests and 203 doctests in each profile). cargo test --workspace --examples --locked --release passed 18. Python discovery passed 43 through 44d3864. The last Rust change 05b60d4 affects only monade-run. After it, workspace check, format and clippy passed, cargo test --locked -p monade-run passed 63 unit and one integration test in debug and release. Final integrated rerun at b5c1f4e included the writer. cargo all --locked passed 301 unit/integration and 203 doc tests per profile (504 debug, 504 release) with format, clippy and no-float checks. cargo test --workspace --locked --examples --release passed 18. Python unittest discovery passed 43. The optional Lean 4.19.0 formal/check.sh audit again passed 1807 Rust vectors and rejected both negative controls.
+
+A-SPOOL 05b60d4 writes the original manifest grammar incrementally, buffering up to 256 KiB of page rows for one arena before spilling to temporary storage in the unpublished generation. The bound excludes fixed buffers, allocator overhead and OS file caching. Added partial-write, empty, final-page and forced-spill tests plus an injected interruption before manifest publication. Across three paired 128 MiB diagnostic runs, every one of 11 files matched by size and BLAKE3. Median save time was 84 ms in both versions. Median Linux wait4 peak RSS was 223412 versus 223220 KiB, process CPU 1.509 versus 1.439 s and wall 1.412 versus 1.325 s. These small runs stayed below the spill threshold and do not establish a speedup.
+
+A first random stress corpus generated only 87150 bytes of context hash rows, below the intended spill threshold. Repeating each training work three times produced 475160 bytes of context hash rows. The 31303796-byte generation and frozen CSV matched the prior writer exactly by size and BLAKE3, and both release binaries loaded each other's generation. The spill costs additional transient disk space. Real power loss, Windows and storage exhaustion still require tests.
+
+### Remaining dependencies
+
+- A, WP0–2. The reader retains the per-page index and work ledger in memory. An explicit table budget alone cannot govern peak RSS. The legacy ledger gives names only. Window replay requires the original training prefix and external settings. Source-independent corpora, matched scaling and ablation runs remain open.
+- B–C, WP3–4 and WP6. Geometry, relation evidence and typed functions have finite oracles. Contextual attention, retrieval cost, generative recursive memory, larger compositions and Rust proof refinement remain open.
+- D–E, WP5 and WP7. No RRL winner. The integer learning pilot, synchronous network and deterministic local session remain distinct. Next neural slice is a versioned optional signed readout keyed by UnitId and topology with known masks and exact resume. No implicit modification to Tensor8, scores or mixer.
+- F–H, WP7–9. World and vision pilots, structured evidence CLI and procedural byte tasks remain restricted. Grounded compositional dialogue, repeated revision, longitudinal retention, independent Academia suites and integrated validation remain incomplete. Audio is deferred.
+
+Next implement A-INDEX in crates/monade-run/src/mindstore.rs. Start with `cargo test --locked -p monade-run mindstore::tests`. Add a bounded manifest-index allowance shared across arenas before reserving hash storage, test an exact fit and a one-page excess distributed across arenas, preserve legacy compatibility, and rerun `cargo all --locked`. Keep the overall RAM governor separate from this narrow guard.
+
+## Reader index allowance
+
+Resumed develop at c95fa1d. Fetched 0566375 remains included. Rust 1.97.0 baseline passed 15 storage tests. All four attempted specialist assignments failed on quota, so the coordinator implemented and tested these changes. Additional review perspectives are simulated. Commit 621872e limits the total number of 32-byte hashes across arenas, rounding each arena up to a 4 KiB page boundary. MONADE_INDEX_LOAD_BYTES sets a positive byte allowance, default 256 MiB. This engineering default allows up to 32 GiB of full arena pages. Increase it explicitly for larger trusted checkpoints. The charge covers indexed hashes only, excluding allocator overhead, ledger contents, table and other runtime state. Loading and publication check the same allowance. Errors leave the current generation unchanged.
+
+cargo test --locked -p monade-run mindstore::tests passed 16 tests, and --test index_budget passed the process-level test. cargo test --locked --release -p monade-run passed 66 tests. On the saved synthetic spill generation the debug CLI accepted 240672 bytes and rejected 240671 at the learned arena. Format and package clippy passed. Next add the isolated D-SIDECAR with a masked signed readout and exact tick-bound supervision.
+
+## D-SIDECAR and D-PROOF
+
+Resumed 20ef98e. Fetch found no remote-only commits. Eight new independent specialist assignments succeeded alongside the coordinator after the earlier quota failures. Commit 778f71a adds an optional masked signed readout to selected units in ticks, with unit-rate mistake updates on known lanes, distinct signed bias, and one known label per completed tick. Missing targets leave feedback open. Abstentions consume a supplied label without training. MREAD v1 contains sorted records, the intact MTICK snapshot and a digest. A one-unit one-head image occupies 161 bytes including both digests. Topology is supplied externally. This experimental format is separate from the engine memory. Checksums do not authenticate data. The caller must track task and fork provenance. Legacy Tensor8, Score and the codec are unchanged.
+
+Rust 1.97.0 passed 6 ticks unit tests, 5 adaptive_resume tests, 1 readout_oracle test and core Clippy with warnings denied. The independent oracle covered all byte/mask pairs at six parameter sets (393216 decisions, 1179648 label cases). A 256-tick run reproduced snapshots across repeated mid-feedback restores. Malformed second records failed atomically. Commit b318916 adds four named Lean arithmetic results with pinned axioms. Lean 4.19.0 bash formal/check.sh passed including 1807 D34 rows and two negative controls. The model establishes widened accumulation and saturation bounds. Rust refinement, generalization, training-data provenance and learning efficacy remain separate questions.
+
+Next run D-LEARN using the existing native gate search with polarity, signed raw threshold and a fixed adjacent XOR feature bank. Group complements before splitting to prevent feature overlap. Keep comparison external to Mind.
+
+## D-LEARN, grouped development pilot
+
+07875ab. Reproduce with `cargo run --locked --release -p monade-core --example readout_eval`. The two new example tests and five existing RRL tests passed, including separation by byte AND by XOR feature identity. Clippy passed. Five release runs emitted identical 512-row CSV data, SHA256 3fc06023f02fcccbf63f6ba17131deb4bd0575e999e36b81580c323c98ea8256. During concurrent workspace tests, median elapsed 167626 µs, user 59291 µs, system 0 µs, maximum child RSS 1200 KiB (Linux wait4, compiled launcher). These are whole-process observations including CSV output. No CPU ranking.
+
+Sixteen deterministic rotations/polarities, 96 fit, 32 validation, 128 held out per trial. Each split keeps complement pairs together and shuffles within partitions. The 2048 evaluations per cell reuse a finite byte domain. They are dependent. Labels come from a separate bit count. The validation columns record accuracy during training without changing selection. Reported cells give total correct with real / shuffled training labels. Frozen zero weights predict true everywhere.
+
+| Task | Native gate with sign | Threshold | Hybrid | Frozen | True threshold validation at epochs 1/4/16 of 512 | True hybrid validation |
+|---|---:|---:|---:|---:|---:|---:|
+| Adjacent XOR | 2048 / 1060 | 1047 / 1031 | 2046 / 1138 | 1040 | 246/239/246 | 512/512/512 |
+| Separated XOR | 2048 / 938 | 993 / 996 | 960 / 1004 | 994 | 261/262/267 | 258/244/240 |
+| Majority of three | 1490 / 1003 | 2029 / 1126 | 1024 / 1024 | 1024 | 502/509/509 | 256/256/256 |
+| Parity of three | 908 / 1023 | 944 / 1034 | 1024 / 1024 | 1024 | 246/259/265 | 256/256/256 |
+
+The native route selects among 256 supplied atom/lane combinations and their signs. The hybrid learns weights on a supplied adjacent-XOR ring. Neither demonstrates discovery of XOR. Complementary inputs have identical ring features and opposite majority/parity labels, forcing exactly half correct on these paired sets. Even perfect validation on adjacent XOR missed two held examples. Threshold succeeded on majority. No route solved three-bit parity. No RRL winner or codec promotion.
+
+Per active fit the search spends 3072 Tensor8 calls, the two supervised routes spend 1536 calls plus eight products per call. Both total 24576 forward terms. Excludes comparison, wiring, allocation, updates, evaluation and unequal label exposures. True threshold updates across the 16 fits by table row were 13333, 13622, 188, 12016. Hybrid updates were 97, 12086, 13532, 14026. Each mistake attempts nine coefficient writes. Validation and evaluation cost 1280 terms for logic and 3584 for either adaptive route. The next comparison tests delayed feedback during intervening actions against exact replay, before assigning any temporal credit mechanism to the engine.
+
+## D-DELAY and integrated validation
+
+933c746 adds a development-only comparison for neural decision N2, test N3. Reproduce with `cargo run --locked --release -p monade-core --example delay_eval`. The output is 768 rows including validation, held accuracy, penalties, visits, nonzero credits to the due action and weight clipping. Five byte-identical release runs produced SHA256 6720adb4deb10d51175e13dd1d6070165ea633dc987785c7dc1328216dd6e1ae. Linux wait4 measured median elapsed 10293 µs, user 10224 µs, system 0 µs, peak RSS up to 1092 KiB. An uncontended repeat of D-LEARN also preserved its digest (five runs, median elapsed 33716 µs, user 32333 µs, system 0 µs, peak up to 1228 KiB).
+
+The teacher chooses a rotated bit or a three-bit majority and polarity. Sixteen fresh seeded byte permutations per task, each 96 fit / 32 validation / 128 held, repeated finite domain. Four passes give 384 greedy actions per fit. Feedback for an earlier decision arrives **after** the current action. At most nine unresolved actions. The learner receives a penalty for a wrong decision, zero otherwise. The binary outcome plus the action reveals the entire target. Aligned replay has the advantage of knowing the FIFO correspondence. The other routes update using the newest action, one pseudorandom pending action or a sum over unresolved actions with independently halved contributions. Frozen stays at zero. This tests attribution given fixed delays, without a value estimator, exploration or learned timing.
+
+| Task | Lag | Aligned | Trace Q4 | Trace Q8 | Newest | Blind | Frozen |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Single | 0 | 2048 | 2048 | 2048 | 2048 | 2048 | 993 |
+| Single | 1 | 2046 | 1737 | 1737 | 1137 | 2046 | 993 |
+| Single | 4 | 2046 | 992 | 992 | 1122 | 1561 | 993 |
+| Single | 8 | 2046 | 1017 | 941 | 1030 | 1413 | 993 |
+| Majority | 0 | 2042 | 2042 | 2042 | 2042 | 2042 | 1013 |
+| Majority | 1 | 2037 | 1325 | 1325 | 1134 | 1954 | 1013 |
+| Majority | 4 | 2043 | 1076 | 1076 | 1087 | 1314 | 1013 |
+| Majority | 8 | 2040 | 1039 | 1147 | 1146 | 1353 | 1013 |
+
+Correct out of 2048 dependent evaluations per cell. Q4 uses 16 shifted right by age, so the due term vanishes after four ticks. The exploratory Q8 control suggested during review uses 256. At lag eight it retains the due term but gives it 1/256 of the current action's magnitude. No weight clipping occurred. The higher precision helped majority and hurt single. Neither trace warrants integration. Equal action counts leave unequal update cost. At lag eight on majority, Q4 visited 27572 actions including zero contributions and credited zero due actions. Q8 visited 27183 and included all 3051 due actions with nonzero weight. Aligned made 301 visits. Rebuilding these traces uses a queue. The pilot has no persistent in-flight resume or production state.
+
+### Integrated checks on develop
+
+- Rust 1.97.0 `cargo check --workspace --locked` and `cargo all --locked` passed including integer-only scan, formatting, Clippy, 309 tests and 203 doctests in each of debug and release. D-DELAY was added during the suite. After its last edit, workspace format, check and all-feature all-target Clippy passed again. Five D-DELAY tests passed debug and release, and `cargo test --locked --release --workspace --examples` passed all 25 example tests.
+- `tools/.venv/bin/python -m unittest discover -s tools/tests` passed 43 tests. Optional Lean audit and D34 conformance passed as recorded above. Release CLI check passed 18/18.
+- Rebuilt release CLI, repeated diagnostic bench with 64 MiB table, held 1, limit 1, four frozen workers on the retained 143/24 shared-source development fixture. Fingerprint e13427fdba42e79e. Per-work CSV matched the prior baseline byte for byte. Frozen 3.240, prequential 2.225, cold-pure 3.473, cold-structural 3.441, plain PPM 3.682 bits per character. Cold decode identical. Peak RSS 153 MB, 935 ms end to end. PPMd unavailable. No additional compression gain or independent corpus claim. No sealed access.
+
+Open items from Remaining dependencies still apply. The readout and fixed-lag pilots are partial D evidence only. Next implement a bounded counterfactual gate comparison using a fixed two-unit DAG in a new example. First exhaustively check that replacing a single legal atom and replaying its descendants agrees with a clean rebuild for all 256 bytes. Compare a frozen proposal and a blind proposal at the same replay budget on fresh development partitions. Never alter production weights or promote from this pilot alone.
+
+## D-FORK — finite counterfactual replay
+
+Commit 4cc38b3. Run `cargo run --locked --release -p monade-core --example gate_replay`. An identity Tensor8 feeds an adjacent XOR ring through current-tick edges. A proposal actually replaces one first-layer atom, preserves unrelated lanes, then recomputes the descendant tensor. Input, original tensors, slot and context are bound to a local cache. Evaluating a choice builds a fresh Network. The original wins tied fits if eligible, then lowest byte wins. The operator library, intervention slot, readout lane, two relevant positions and downstream XOR stage are supplied. Only the operator and its neighbor are selected.
+
+The three debug example tests passed. All 8 slots × 32 candidates × 256 known inputs matched both layers of a clean graph, including unaffected downstream lanes. Mismatched context, slot and gates were rejected. Full-domain best scores were 256/256 parity, 192/256 majority. A single projected bit can also reach 192/256 majority. This correspondence is limited to this graph family and fully known inputs.
+
+Each task and split uses 16 seeded trials, 96 fit / 32 validation / 128 held examples. The grouped split partitions the eight relevant three-bit assignments into 3/1/4 groups. Labels use bit counts. Per table, cache construction uses 96 × 8 gate terms. Each of 32 interventions uses 96 × 9 terms, totaling 28416 including cache creation. Blind and frozen choices ignore the shared real-label scores. Shuffled labels use a second table. The separate projection baseline scores eight individual input lanes. These are replay budgets, without a CPU equivalence claim.
+
+| Task and split | Selected | Shuffled | Blind | Frozen | Projection | Unique best fits of 16 | Selected validation of 512 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Parity, byte | 2048 | 976 | 1024 | 1014 | 975 | 16 | 512 |
+| Parity, grouped | 1664 | 992 | 992 | 1088 | 736 | 4 | 384 |
+| Majority, byte | 1489 | 987 | 1088 | 1026 | 1491 | 16 | 371 |
+| Majority, grouped | 1056 | 1104 | 1152 | 1088 | 1248 | 9 | 288 |
+
+Correct out of 2048 dependent evaluations. Withheld byte identity overstates generalization to unseen assignments. On grouped parity 12 trials had tied leaders, 11 achieved perfect held scores. On grouped majority selection trailed even the blind control. The supplied XOR scaffold changes the hypothesis space relative to D-LEARN. There is no evidence here of autonomous discovery of an architecture, transfer or an overall winner.
+
+Five release runs produced the same 320 CSV rows, SHA256 3d72e074a04ba16c66dbc61108108788c7abd5add0ca8f9557362b98931debc2. Linux wait4 median elapsed 11942 µs, user 7842 µs, system 4166 µs, peak RSS up to 1212 KiB. After D-FORK, workspace check, format, all-feature all-target Clippy and all 28 release example tests passed. No change to production behavior after the integrated suite.
+
+### Resume point after 4cc38b3
+
+Keep A–H dependencies listed above open. Next D-SUFFIX starts with `cargo test --locked -p monade-core --example gate_replay`. In an isolated example, add one Previous edge to the two-unit graph. Compare full replay from episode start under a fixed one-tick intervention against replay from the immediately preceding checkpoint. Preserve state at the intervention boundary explicitly because the topology digest changes with an atom. Reject raw cross-topology restore. Check unknown masks, context, bounded replay length, unchanged pre-intervention outputs, divergent delayed effects, and rollback of the untouched original. Establish exact trajectory equivalence before scoring a training intervention. No change to MTICK, MREAD, the mixer or the constitution.
+
+## D-SUFFIX — temporal replay gate
+
+Commit 5bcec72. Baseline gate_replay 3/3 passed. The new `cargo run --locked --release -p monade-core --example temporal_replay` checks eight-tick two-unit episodes. Previous B0 supplies A7 and A feeds the current adjacent XOR ring B. A single tick replaces gate A0. The independent full trajectory uses explicit optional Boolean values. For the restored suffix, the transient gate output is supplied at the input of the isolated identity lane A0. This substitution works because no other gate reads external lane zero. It cannot be assumed valid in a general graph. No cross-topology state conversion or format change.
+
+For 256 seeds × 8 intervention positions × 32 atoms, both layers and masks matched from the pre-intervention snapshot onward in all 65536 known-input and 65536 masked trajectories. In 22144 and 10607 cases respectively the next B output differed from the unmodified branch, including differences of known masks. Final-tick interventions have no successor. The live snapshot stayed unchanged during every set of forks. Different contexts and raw topology changes failed restore atomically. One release run measured 105765 µs elapsed, 105634 µs user, 0 µs system and 1172 KiB peak process RSS. These are replay checks with no learning signal.
+
+Three temporal tests passed debug and release. Workspace format, locked check, all-target all-feature Clippy with denied warnings and 31 release example tests passed. The last fetch found no remote-only changes. Current work is on local develop. No main merge or release.
+
+Next D-CREDIT. Start with `cargo test --locked -p monade-core --example temporal_replay`. Reuse the proven suffix mechanism for training-only candidate scoring against an independently generated next-tick outcome on fresh seeded episodes. Split by causal input assignments, keep a separate observed-mask control, count abstentions and ties, and compare aligned versus shifted reward, blind, frozen and shuffled controls at identical replay budgets. Lock choices before validation. Keep the existing audit mode intact. No promotion without replication, retention and resource evidence. See Remaining dependencies for open A–H work.
+
+## D-CREDIT prerequisite — temporal influence boundary
+
+Recovered c9176f0 on develop, clean working tree, fetch showed zero remote-only commits. Baseline temporal_replay passed 3/3. Commit 74d9d99 adds the independent DC-LEAN proof and extends the Rust audit. With identical future inputs and masks, the transient A0 change can affect only A7 and B6/B7 one step later. The entire finite suffix agrees from two steps later. Lean 4.19.0 pins only propext for both claims. bash formal/check.sh passed including 1807 D34 rows and both negative controls. The 3 Rust tests passed again and the release audit matched 65536 full + 65536 masked trajectories with 22144 + 10607 changed next B outputs. Neither a Rust refinement proof nor a learning claim follows. Next implement training-only scoring inside the existing example.
+
+## D-CREDIT — delayed supervised gate selection
+
+Commit 3d24c76. Run `cargo run --locked --release -p monade-core --example temporal_replay -- --credit` or append one arm name. Rust 1.97.0 baseline cargo check and cargo test --workspace --locked passed 309 tests and 203 doctests. A CSV formatting error and a nested test module path error were fixed before measurement. The 10 temporal tests passed debug and release, targeted Clippy passed, and the original no-argument audit reproduced all counts.
+
+The first four of eight shuffled assignments to a, b and c train the gate. Two are validation and two held. Here a,b are the two low bits at t, c rotates over A2–A7, including previous B0. Both values of d (next A6) appear with identical masks. The target is parity or majority of a,b,c combined with d by parity. Training uses the most hits out of 160 observations. A tie favors identity then lowest atom byte. One gate is fixed before scoring validation and held groups, with 80 views each. Sixteen seeded splits per task. The total 1280 held views per cell represent only 32 held group occurrences, with repetitions of the same eight assignments. Sealed data were never used.
+
+| Arm | Parity full | Majority full | Parity occlusion | Majority occlusion | wall / CPU µs | KiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Aligned | 1160 | 680 | 648/776 | 440/896 | 214942 / 214064 | 1336 |
+| Shifted | 520 | 680 | 364/896 | 476/896 | 218076 / 217842 | 1332 |
+| Shuffled | 560 | 560 | 380/880 | 416/888 | 216899 / 216754 | 1316 |
+| Blind | 720 | 640 | 464/824 | 412/824 | 211811 / 211629 | 1336 |
+| Frozen | 520 | 680 | 364/896 | 476/896 | 240039 / 239935 | 1328 |
+| Projection | 560 | 880 | 392/896 | 616/896 | 210454 / 210362 | 1328 |
+| Masks | 640 | 640 | 512/1024 | 512/1024 | 238972 / 238881 | 1208 |
+| Cut | 640 | 560 | 512/1024 | 448/1024 | 214212 / 214110 | 1332 |
+
+Full columns are correct out of 1280. Occlusion columns give correct / answered, with the same primary denominator of 1280 including abstentions. Ten views comprise one intact, eight single-lane occlusions at intervention and one hidden d. Aligned validation correct (full parity, majority, occluded parity, majority) was 1240, 760, 696, 444. Best-score ties occurred in 3, 9, 4, 6 of 16 fits. In 200 of 1280 occluded views the observable A inputs and d also occurred in training. On the other 1080 views aligned parity scored 648 correct, 768 answered, majority 408 correct, 836 answered. The observations-only check is separate from the latent group split. Mask-only predictions were at chance among answers. Distinct worlds and opaque episode IDs keep experimental snapshots apart. A regression changes context identifiers and checks the same predictions.
+
+At t+2 every candidate ties by construction, yielding identity. The Cut control clamps the feedback value at t+1 while preserving knownness. Shuffling happens at group level before applying d. Three parity and four majority shuffles preserved all four latent labels. The parity gain is consistent with selecting supplied XOR. With full observations d cancels exactly, and tests matched a direct single-step reduction for all 32 candidates and all six signal lanes. No evidence of learned timing. Majority failed to beat identity and trailed a projection. No production change.
+
+Two complete CSV runs matched SHA256 283044a96630585d9e3a21c5e28c0606dcd1c785e07fbb7e12235776a2afd85d. Each of five interleaved release runs per arm reproduced its 64 corresponding rows. Linux wait4 median elapsed and user+system, maximum whole-process RSS above. One row uses 960 prefix ticks, 5280 restores and 15840 suffix ticks. Frozen and blind controls also pay for the candidate table. These are padded protocol costs. Full fitting has 5120 known comparisons, occluded fitting 3312 except shifted 5120. Next check sensitivity over all 70 four-group training subsets without tuning the selection rule.
+
+## DC-CENSUS — sensitivity to assignment choice
+
+7ee613a. Run `cargo run --locked --release -p monade-core --example temporal_replay -- --credit-census`. Cache all fully observed group scores from actual replays, combine each four-group fitting subset, lock the original tie rule, and diagnose the whole four-group complement. No validation tuning. Across the six signal positions the distribution is identical. In each set of 70 splits, parity gives 52 perfect, 13 half and 5 zero scores, averaging 83.57% versus 50% identity and projection. All 21 tied leaders produce different complement scores among the tied alternatives. Majority gives 21 three-quarter, 35 half, 8 quarter and 6 zero scores, averaging 50.36% versus 50% identity and 75% projection. Among the 37 tied fits, 28 allow distinct complement scores. The min/max columns are post-selection sensitivity diagnostics only. This accounts for subset and tie dependence in the first 16-seed comparison. Repeated views and lane rotations are not independent replications.
+
+12 temporal tests passed debug and release including cache equivalence, full-domain winners and independently derived tie counts. All 40 release example tests passed. Original credit CSV unchanged. Five runs of 840 rows matched SHA256 5127ddd4f80a4dda9dd839568e9b4726531a3f01034989c45ddc526f3351126e. Median wall 82900 µs, CPU 82569 µs, peak RSS 1200 KiB. Next isolate one typed connection proposal with fixed gates and an ambiguity control before any joint gate and wiring search.
+
+## D-WIRE — isolated learned choice of a typed connection
+
+df943ad. `cargo run --locked --release -p monade-core --example wire_eval`. The two-unit graph fixes XOR and its first operand. The 16 possible second inputs are actual Current/Previous edges from an identity sensor. Independent arithmetic supplies labels for 14 teacher sources excluding lane zero. Each episode resets the network and runs two ticks. Sixteen partitions keep complement pairs and both history and current bytes inside their 96/32/128 splits. Fit and policies are fixed before evaluating any validation or held pair. All teacher tasks share the same executable prediction table, 16 candidates × 928 episodes × 16 seeds, or 237568 two-tick executions. One fit per task, history condition and seed. Reported counts share inputs and are dependent.
+
+| Training history | Exact greedy wire / 224 | Correct on balanced / 57344 | Correct on reversed / 28672 | Top score gap / 96 |
+|---|---:|---:|---:|---:|
+| Varied | 224 | 57344 | 28672 | 30–46 |
+| Identical to current | 112 | 43008 | 14336 | 0 |
+| Swap one complementary pair | 224 | 57344 | 28672 | 2 |
+| Same swap, one label flipped | 112 | 43008 | 14336 | 0 |
+| Same swap, both labels flipped | 0 | 28672 | 0 | 2 |
+
+When histories were identical, first-code tie breaking selected current for every target. It identified 112/112 current sources and 0/112 delayed ones. Consensus among tied leaders answered 28672/57344 balanced queries correctly with no errors and abstained on all reversed queries. Requiring a unique source abstained everywhere. With both contrast labels wrong, all policies relying on the unique best fit picked the wrong time. Two labels can reverse the result with identical apparent training quality. Varied histories gave 15/224 exact blind, 16/224 frozen and 112/224 current-only. The swap is supplied and the hypothesis class contains every teacher. This measures supervised selection of one connection, with no autonomous sampling, new operator discovery or persistent graph edits.
+
+Four D-WIRE tests passed debug and release, 44 release example tests passed. Workspace check, format and all-target all-feature Clippy passed. cargo all --locked passed after DC-CENSUS with 309 tests and 203 doctests per profile. Five release D-WIRE runs emitted identical 6720-row CSV SHA256 80b8c0847403950e0b941c8447bf0c929e3438d4314294bae5019f4e6e6051ef. Linux wait4 median wall 43625 µs, CPU 43401 µs, maximum RSS 1220 KiB. Next stress a declared label-error bound and determine how many independent contrasts the small wire family actually requires.
+
+## D-GUARD — robustness under an explicit label-error bound
+
+Commit 4c191f0. Run `cargo run --locked --release -p monade-core --example wire_eval -- --guard`. Each of 16 seeds and 14 fixed teaching wires uses 96 rows. Swap the history of the first 0, 1, 2 or 3 complementary pairs. Keep all 16 candidate wires whose observed error count is at most two. Answer only when the retained set is nonempty and unanimous. This is a declared corruption model, with the teacher known to belong to the family. No estimate that two errors is realistic.
+
+| Swapped pairs | Ambiguous with 0 flips of 1 | With 1 of 96 | With 2 of 4560 | Total of 4657 |
+|---|---:|---:|---:|---:|
+| 0 | 1 | 96 | 4560 | 4657 |
+| 1 | 1 | 2 | 189 | 192 |
+| 2 | 0 | 0 | 6 | 6 |
+| 3 | 0 | 0 | 0 | 0 |
+
+Counts identical for each teacher and seed. All 4172672 fits were checked via the aggregated CSV, including teacher membership and correctness at each reported coverage. This enumerates repeated corruptions, not independent trials or probabilities. With two compatible sources the rule answered 32/64 validation, 128/256 balanced and 0/128 reversed queries. With one it answered every query correctly. The opposite-time wire differs on exactly twice the swapped pair count. Two independent enumerations found the nearest unrelated wire at distance 28 or higher. At three swaps six differing rows exceed twice the error bound. Outside it, three targeted flips can empty the set. Four can force the wrong source and 0/128 on reversed queries. Data alone do not certify the error bound.
+
+Seven wire tests passed debug and release. Baseline wire CSV unchanged. Five runs of 3360 aggregate rows matched SHA256 83e07ff7a82df42214e4c4cc70d335282da88d917ee102e2da00bdb09ecc4ec9. Median elapsed 267315 µs, CPU 267042 µs and maximum RSS 1228 KiB. Workspace format, locked check, all-target all-feature Clippy and 47 release example tests passed. Next prove the separation argument with explicit premises in optional Lean.
+
+## DC-GUARD-LEAN
+
+Commit a4c877f. The optional Lean 4.19.0 audit passed with three additional named statements. The Hamming triangle inequality and unique recovery depend on propext and Quot.sound. Unanimity given inclusion of the true hypothesis uses no axioms. Recovery requires clean signature distance strictly above twice the declared error count against every competing wire. A formal counterexample admits two hypotheses at equality. These are mathematical implications. They do not prove the assumptions about the teacher, the label budget, or the Rust implementation. D34 comparison again passed 1807 cases and both negative controls were rejected.
+
+An independent one-off Python Boolean-count oracle agreed with all 840 DC-CENSUS rows, including held extrema over tied alternatives. It used the three relevant bits and a marginal nuisance bit, independently of the replay and sampling code. Next finish A-EXAMPLES and confirm debug and release example totals through cargo all.
+
+## Integrated checkpoint after A-EXAMPLES
+
+a05a981 makes the existing cargo all runner execute examples as well as ordinary tests and doctests, in both profiles. The alias passes --locked to xtask, now forwarded to its Cargo Clippy and test subprocesses. Final `cargo all --locked` on Linux, Rust 1.97.0, passed formatting, warnings-denied workspace Clippy, integer scan and **559 tests per profile** (309 unit/integration, 203 doc, 47 example). No Windows run here. Python tools discovery passed 43 tests. CLI check passed 18/18. The 64 MiB retained diagnostic with 143/24 works, limit 1, held 1, four frozen workers matched the earlier per-work CSV byte for byte. Fingerprint e13427fdba42e79e, frozen 3.240, prequential 2.225, cold-pure 3.473, cold-structural 3.441 and PPM 3.682 bits per character. Peak RSS 154 MB, 1275 ms end to end. Earlier shared-source caveat stands. No compression improvement claimed.
+
+D-CREDIT and D-WIRE are isolated development examples. No production mixer, codec, UI, constitution, memory format, dependency or main-branch change. No sealed data. Latest fetch had no remote-only changes. The partial A–H and WP0–9 work described under Remaining dependencies stays open, including generalization, provenance, resource governance and the wider cognitive components. No release approval inferred.
+
+Next D-SHORTLIST under P8. Start with `cargo test --locked -p monade-core --example wire_eval`. Keep both existing command outputs intact. Compare four candidate connections proposed by a training-only ranking with four selected blindly, before attempting joint operator and connection changes. Charge the ranking for every signal and label it uses. Do not rank using the full executable score table for free. Compare to the existing exhaustive 16-wire reference, reporting misses of the true source, ambiguous answers, retention on earlier assignments, CPU and peak RSS. No promotion without independent replication.
+
+## D-SHORTLIST prerequisite — preserving ties
+
+Resumed 8e9b8de on develop with no local edits or remote-only commits after fetch. Rust 1.97.0 `cargo check --locked --workspace` and the seven wire_eval tests passed. Rebuilt baseline and --guard release outputs matched the retained CSVs byte for byte. Commit 92c8825 adds the independent optional Lean proof. `bash formal/check.sh` on Lean 4.19.0 passed including three new named results, 1807 D34 rows and both negative controls. Minority count in a two-bit input bin lower-bounds the loss of a fixed Boolean gate. Distinct pilot rows with unchanged labels give a bound for full training. If every excluded candidate has a lower bound strictly greater than the loss of some common included candidate, all minimizers survive. Equality can drop a tie. The final implication has no axioms, the arithmetic uses propext and Quot.sound. Rust correspondence and teacher correctness are separate. Next finish the executable reduced-search comparison and cross-check every certificate against the exhaustive table.
+
+## D-SHORTLIST — P8 connection proposals
+
+Commit 695d608. Run `cargo run --locked --release -p monade-core --example wire_eval -- --shortlist` for the diagnostic, optionally followed by an arm name. The original CLI and --guard CSVs matched the prior checkpoint byte for byte. Twelve wire tests passed in debug and release, plus targeted Clippy. Two runs of the seven-arm report matched SHA256 a5b203969cfc18ecbd4225ea1d9137a6b412d19d02cf4c744bc685c26510c299. Independent CSV checks matched all 1120 original Full tasks to the prior consensus reference, verified episode counts and compared every certified fit with the full table after selection.
+
+Each fit has its own 96 training episodes, no truth table shared between teachers. Full executes all 16 wires. Blind executes four. Ranked reads eight distinct training rows, bins each of 16 signals by both input bits and counts minority labels. Lowest losses win, with seeded tie order independent of the teacher. Paired reserves both temporal versions of the two best represented lanes. Charged pays for ranking but retains Blind's choices. BlindPairs similarly chooses pairs without using scores. Shuffled permutes the eight pilot labels only. All reduced arms execute just four networks. Full costs 1536 two-tick training executions, reduced 384, each with a label comparison. Ranking also requires sampling, eight reused labels, 128 bin updates, 64 reductions and ordering. Blind skips those costs. Equal widths do not imply equal CPU. All choices lock before validation. Only selected leaders vote, abstaining on disagreement.
+
+| Arm | True source proposed | Identical leader set | Local singleton hiding a global tie | Certified identical | Median wall / CPU µs |
+|---|---:|---:|---:|---:|---:|
+| Full | 1120 / 1120 | 1120 / 1120 | 0 / 0 | – | 508722 / 508558 |
+| Blind | 270 / 285 | 178 / 199 | 362 / 346 | – | 130390 / 129753 |
+| Charged | 270 / 285 | 178 / 199 | 362 / 346 | – | 137012 / 136861 |
+| Shuffled | 276 / 311 | 221 / 264 | 203 / 195 | – | 130446 / 130345 |
+| Ranked | 1064 / 1090 | 1069 / 1094 | 31 / 13 | 981 / 989 | 137855 / 137689 |
+| Paired | 1076 / 1087 | 1076 / 1087 | 0 / 0 | 945 / 959 | 135685 / 135545 |
+| BlindPairs | 260 / 310 | 260 / 310 | 0 / 0 | – | 140873 / 140704 |
+
+Count pairs are seeds 0–15 / fresh 16–31, each of 1120 dependent fits across 14 assignments and five D-WIRE history conditions. Timing is for both cohorts together via `--shortlist-fit ARM`, Linux wait4 five interleaved release runs per arm, peak RSS up to 1236 KiB. No held execution or CSV in these timings. Of 32 pilot samples, 24 missed both contrast rows, eight saw one and none saw both. Seed 4, Aliased, source 3 drops the true wire, leaves 11 unique and fails all 128 reversed queries. Keeping timing pairs prevents that type of false uniqueness but can drop both sources. Certification compares optimization outcomes only. In BothWrong the correct training optimum is systematically the wrong temporal source.
+
+Fresh-seed balanced hits / answered out of 286720 queries were 200296 / 230912 for Ranked, 161011 / 262132 for Blind and 200704 / 229376 for Full. The divergent tasks share inputs and have different coverage. Overwriting with the opposite timing task gave 172180 / 230912 for Ranked. Explicit two-slot lookup (two u16 masks, four payload bytes excluding routing and metadata) reproduced original predictions exactly. This is a storage control, not learned continual retention. Each retained wire costs 448 validation and held episodes plus 256 per revisit. Next complete the uncertified leader sets by executing any excluded wire still capable of matching the best training score.
+
+## DS-COMPLETE — conditional exact expansion
+
+1f0b645. `cargo run --locked --release -p monade-core --example wire_eval -- --shortlist Exact` starts with Ranked. If the certificate fails, execute the next lowest group of excluded bounds up to and including the incumbent error count. Recheck after each expansion. Each wire is executed at most once per fit. Worst case all 16. The proposal column is the final executed mask. The computation can preserve training optima even for a teacher outside the family. It cannot certify truth or held accuracy.
+
+All 2240 comparisons (32 seeds × 14 sources × 5 histories) exactly matched Full on the training loss, complete winner set, validation, balanced, reversed and overwrite metrics. All fits certified. Earlier seeds executed 496704 training episodes and fresh seeds 496416, versus 1720320 per cohort for Full. Overall 993120 versus 3440640, a 71.14% reduction in training network executions plus the pilot overhead. Mean 4.618 wires, 1970 cases stayed at four and 68 required all sixteen. Five newly interleaved release runs of `--shortlist-fit ARM` yielded median wall / CPU µs Full 407261 / 406956, Exact 129019 / 128807, Ranked 119683 / 119595, peak RSS up to 1236 KiB. Timing is local to this synthetic fit-only process. The codec and mixer do not use it.
+
+Original wire, guard and seven-arm CSVs unchanged. Exact repeated identically with SHA256 8d5b7b13cb659d7832494f646f00570ef8fa71bd56dd6e61edd34a67a5012dc6. All 15 wire tests passed debug and release, targeted Clippy passed. Additional regressions cover a recovered missing tie, arbitrary corrupted labels and an uninformative sample requiring all candidates. Next compare the isolated edge and gate proposals against joint search because the current wire-only experiment supplies XOR in advance.
+
+## D-JOINT — choosing one wire and one gate together
+
+45b1f7e. Run `cargo run --locked --release -p monade-core --example wire_eval -- --joint` or append a route name. One operand remains fixed at current bit zero. The other input may be any of 16 temporal sources. Four supplied native operators give 64 executable hypotheses. Each bit of the leader mask is indexed by 16 × logic code + wire. AND and OR on current bit zero paired with itself implement the same function. The DS-PROOF bound still applies to every operator on the same pair of inputs. Full searches all 64. Exact starts with four wires, evaluates all four gates per wire, then preserves ties by the same strict bound as DS-COMPLETE. Ranked and Blind execute four wires times four gates under matched ranking work. WireOnly fixes XOR. GateOnly fixes current wire 1. Expert recommendations DJ-MATH and DJ-CRITIC were applied before running.
+
+Sixteen fresh seeds 32–47 × 14 sources × 4 gates × 5 training conditions give 4480 dependent tasks per route. Evaluation uses the same held inputs across teacher assignments, with 256 balanced and 128 reversed probes per task. The constant control chooses the majority training label, with false on a tie. Every leader set was frozen before validation. Bit disagreements cause abstention. The 96 training inputs, 32 validation and 128 held byte identities stay disjoint, including their histories.
+
+| Route | Same leaders as Full | Unique true configuration | Balanced correct / answered | Training episodes | Median wall / CPU µs | Peak KiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Full | 4480 | 2016 | 903168 / 1003520 | 27525120 | 3218055 / 3217817 | 1224 |
+| Exact | 4480 | 2016 | 903168 / 1003520 | 10920192 | 1282100 / 1268174 | 1224 |
+| Ranked | 3953 | 1913 | 894289 / 1012810 | 6881280 | 801920 / 801633 | 1280 |
+| Blind | 856 | 988 | 767414 / 1073366 | 6881280 | 835819 / 832547 | 1264 |
+| WireOnly | 1120 | 448 | 521910 / 706793 | 6881280 | 836506 / 835262 | 1252 |
+| GateOnly | 224 | 320 | 698942 / 1061124 | 1720320 | 207664 / 207385 | 1256 |
+
+Each row has 1146880 balanced probes. Constant scored 710904 correct. Computation times are medians over three interleaved release runs of `--joint-fit ROUTE` with Linux wait4. Exact avoided 60.33% of full fit network executions, before charging the pilot overhead separately. In 3175 fits it stopped after four wires and in 690 it needed all 16. Ranked alone hid 141 ties. All 4480 Exact fits matched Full on the training loss, all leaders, and the complete validation and held counts. The equivalence concerns the supplied grammar.
+
+Full and Exact identified the true configuration uniquely for 896/896 varied histories and 896/896 clean contrast tasks. All 896 aliased tasks tied. Under aliasing, consensus answers 192/256 balanced probes for AND and OR and 128/256 for XOR and NOT. With one corrupted label the temporal alternatives tie for XOR and NOT. AND and OR have just one informative contrast row, so one error selected a unique wrong source in 224/448 combined cases. With both labels wrong the opposite-time wire won all 896 tasks. This rules out treating a unique optimum as reliable evidence without additional premises.
+
+Nineteen wire tests passed debug and release including all 63 function signatures, gate-dependent ambiguity, controlled corruption, actual candidate execution counts and restricted references. Main, guard, seven-arm and Exact CSVs unchanged. Two 26880-row joint reports matched SHA256 d96fdb144135e17f9f140588a2e910b2eebeb5a432d596d3ced97300bf2a5290. A post-run Python checker initially compared derived columns before adding them to the new row. Restricting comparison to emitted fields corrected that checker. All row-count, work, certificate and ambiguity checks passed.
+
+## Integrated checkpoint after 45b1f7e
+
+Local develop, Linux, pinned Rust 1.97.0. Latest fetch confirmed no remote-only changes. `cargo check --workspace --locked` and `cargo all --locked` passed including format, Clippy, integer rule, 309 ordinary tests, 203 doctests and 59 example tests (571 per profile in debug and release). Python tools discovery passed 43. The optional Lean 4.19.0 audit passed with Shortlist, 1807 D34 rows and both negative controls. No Windows run in this environment.
+
+Release CLI check passed 18/18. Repeated the retained 143/24 shared-source development fixture with 64 MiB table, held 1, limit 1 and four frozen workers. Per-work CSV identical to the earlier checkpoint, fingerprint e13427fdba42e79e. Frozen 3.240, prequential 2.225, cold-pure 3.473, cold-structural 3.441 and PPM 3.682 bits per character. Peak RSS 153 MB, 2035 ms elapsed with concurrent tests. No compression improvement claimed. No main merge, publication, sealed access or production changes. The proof and experiments establish limited results for a fixed gate library, with explicit storage and no autonomous discovery of logic primitives.
+
+Next DJ-GUARD. Start with `cargo test --locked -p monade-core --example wire_eval` (19 tests). Keep all existing report modes byte-stable. For the 64 joint hypotheses, compare the exhaustive set with training loss at most two to the set from executing only candidates whose aligned pilot minority bound is at most two. Preserve all compatible alternatives, including non-winners, before unanimity. Verify that ambiguity yields abstention, measure lost coverage, include a teacher outside the library and more than two corruptions as falsifiers. This gate must be kept separate from DS-COMPLETE's guarantee about argmin sets. Before any P9 reuse, measure functional equivalence under unknown inputs and full metadata plus replay cost. Existing A–H dependencies and owner approval remain open.

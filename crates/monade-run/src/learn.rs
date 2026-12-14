@@ -43,25 +43,41 @@ pub fn read_exclude(file: &Path) -> Result<BTreeSet<String>, String> {
         .map_err(|e| format!("cannot read the exclude list {}: {e}", file.display()))
 }
 
-fn read_learned(dir: &Path) -> BTreeSet<String> {
-    mindstore::load_learned(dir)
-        .map(|b| {
-            String::from_utf8_lossy(&b)
-                .lines()
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default()
+/// Live training state. Its mutex covers both the model and the work ledger.
+pub struct TrainingMind {
+    pub mind: Mind,
+    learned: BTreeSet<String>,
+    revision: mindstore::Revision,
 }
 
-/// Saves the mind and the list of works read, as one.
-fn save(dir: &Path, mind: &Mind, learned: &BTreeSet<String>) -> Result<(), String> {
-    let mut text = String::new();
-    for id in learned {
-        text.push_str(id);
-        text.push('\n');
+fn parse_learned(bytes: &[u8]) -> Result<BTreeSet<String>, mindstore::MindStoreError> {
+    let list = std::str::from_utf8(bytes)
+        .map_err(|e| mindstore::MindStoreError::Invalid(format!("invalid work list: {e}")))?;
+    Ok(list.lines().map(str::to_owned).collect())
+}
+
+impl TrainingMind {
+    pub fn load(dir: &Path) -> Result<Self, mindstore::MindStoreError> {
+        let checkpoint = mindstore::load_with_learned(dir)?;
+        Ok(Self {
+            mind: checkpoint.mind,
+            learned: parse_learned(&checkpoint.learned)?,
+            revision: checkpoint.revision,
+        })
     }
-    mindstore::save_with(dir, mind, text.as_bytes()).map_err(|e| e.to_string())
+
+    pub fn save(&mut self, dir: &Path) -> Result<(), mindstore::MindStoreError> {
+        let mut text = String::new();
+        for id in &self.learned {
+            text.push_str(id);
+            text.push('\n');
+        }
+        mindstore::save_revision(dir, &self.mind, text.as_bytes(), &mut self.revision)
+    }
+}
+
+fn read_learned(dir: &Path) -> Result<BTreeSet<String>, mindstore::MindStoreError> {
+    parse_learned(&mindstore::load_learned(dir)?)
 }
 
 /// How many training works there are and how many the mind in `dir` has read.
@@ -70,7 +86,10 @@ pub fn status(corpus: &Path, dir: &Path) -> String {
         return format!("no corpus in {}", corpus.display());
     };
     let count = |s: &str| all.iter().filter(|w| bench::split(w.bucket) == s).count();
-    let learned = read_learned(dir);
+    let learned = match read_learned(dir) {
+        Ok(ids) => ids,
+        Err(e) => return format!("cannot read learned works: {e}"),
+    };
     let read = bench::training(&all)
         .iter()
         .filter(|w| learned.contains(&w.id))
@@ -92,7 +111,7 @@ pub fn status(corpus: &Path, dir: &Path) -> String {
 pub fn learn(
     corpus: &Path,
     dir: &Path,
-    mind: &Mutex<Mind>,
+    mind: &Mutex<TrainingMind>,
     s: &Settings,
     progress: &dyn Fn(String),
     stop: &AtomicBool,
@@ -104,11 +123,14 @@ pub fn learn(
         .iter()
         .filter(|w| s.exclude.contains(&bench::work_key(&w.id)))
         .count();
+    let lock = || mind.lock().unwrap_or_else(|p| p.into_inner());
     let todo: Vec<&bench::Work> = {
-        let learned = read_learned(dir);
+        let state = lock();
         training
             .into_iter()
-            .filter(|w| !learned.contains(&w.id) && !s.exclude.contains(&bench::work_key(&w.id)))
+            .filter(|w| {
+                !state.learned.contains(&w.id) && !s.exclude.contains(&bench::work_key(&w.id))
+            })
             .collect()
     };
     if !s.exclude.is_empty() {
@@ -117,13 +139,11 @@ pub fn learn(
             s.exclude.len()
         ));
     }
-    let mut learned = read_learned(dir);
-    let lock = || mind.lock().unwrap_or_else(|p| p.into_inner());
     {
         // A new mind gets the table it will learn into (fixed for its life).
         let mut m = lock();
-        if m.stats().units == 0 && m.memory_bytes() < s.memory / 2 {
-            *m = Mind::with_memory(s.memory);
+        if m.mind.stats().units == 0 && m.mind.memory_bytes() < s.memory / 2 {
+            m.mind = Mind::with_memory(s.memory);
         }
     }
     let start = Instant::now();
@@ -135,10 +155,10 @@ pub fn learn(
         let (id, text, _) = item.map_err(|e| e.to_string())?;
         let evicted = {
             let mut m = lock();
-            m.learn_bulk(&text);
-            m.evicted()
+            m.mind.learn_bulk(&text);
+            m.learned.insert(id.clone());
+            m.mind.evicted()
         };
-        learned.insert(id.clone());
         n += 1;
         bytes += text.len() as u64;
         since_save += text.len() as u64;
@@ -152,14 +172,14 @@ pub fn learn(
             start.elapsed().as_secs()
         ));
         if since_save >= s.save_every {
-            save(dir, &lock(), &learned)?;
+            lock().save(dir).map_err(|e| e.to_string())?;
             since_save = 0;
         }
     }
-    save(dir, &lock(), &learned)?;
+    lock().save(dir).map_err(|e| e.to_string())?;
     let (table, evicted) = {
         let m = lock();
-        (m.contexts_bytes(), m.evicted())
+        (m.mind.contexts_bytes(), m.mind.evicted())
     };
     let left = todo.len() - n;
     let secs = start.elapsed().as_secs().max(1);
@@ -196,7 +216,7 @@ mod tests {
             .unwrap();
         }
         let dir = base.join("mind");
-        let mind = Mutex::new(Mind::new());
+        let mind = Mutex::new(TrainingMind::load(&dir).unwrap());
         let s = Settings {
             memory: 64 << 20,
             limit: None,
@@ -207,7 +227,7 @@ mod tests {
         let out = learn(&corpus, &dir, &mind, &s, &|_| {}, &stop).unwrap();
         assert!(out.contains("0 works left"), "{out}");
         let all = bench::works(&corpus).unwrap();
-        let learned = read_learned(&dir);
+        let learned = read_learned(&dir).unwrap();
         assert_eq!(learned.len(), bench::training(&all).len());
         assert!(all
             .iter()
@@ -217,6 +237,32 @@ mod tests {
         assert!(again.starts_with("learned 0 works"), "{again}");
         assert!(status(&corpus, &dir).contains("has read"));
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn loaded_work_list_follows_the_in_memory_model() {
+        let dir = std::env::temp_dir().join(format!("monade-work-list-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut mind = Mind::new();
+        mind.learn_bulk("first training item");
+        mindstore::save_with(&dir, &mind, b"first.txt\n").unwrap();
+        let mut state = TrainingMind::load(&dir).unwrap();
+        mind.learn_bulk("a later training item");
+        mindstore::save_with(&dir, &mind, b"first.txt\nsecond.txt\n").unwrap();
+        assert_eq!(state.learned.len(), 1);
+        assert!(state.learned.contains("first.txt"));
+        assert_ne!(state.mind.stats().units, mind.stats().units);
+        assert!(state
+            .save(&dir)
+            .unwrap_err()
+            .to_string()
+            .contains("changed after load"));
+        assert_eq!(TrainingMind::load(&dir).unwrap().learned.len(), 2);
+
+        mindstore::save_with(&dir, &mind, &[255]).unwrap();
+        assert!(TrainingMind::load(&dir).is_err());
+        assert!(read_learned(&dir).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -272,7 +318,7 @@ mod tests {
             exclude: read_exclude(&file).unwrap(),
         };
         let dir = base.join("mind");
-        let mind = Mutex::new(Mind::new());
+        let mind = Mutex::new(TrainingMind::load(&dir).unwrap());
         let stop = AtomicBool::new(false);
         let lines = Mutex::new(Vec::new());
         let progress = |l: String| lines.lock().unwrap().push(l);
@@ -283,7 +329,7 @@ mod tests {
         );
         assert!(out.contains("0 works left"), "{out}");
         assert!(lines.lock().unwrap()[0].contains(&format!("{skipped} training works skipped")));
-        let learned = read_learned(&dir);
+        let learned = read_learned(&dir).unwrap();
         assert_eq!(learned.len(), training.len() - skipped);
         for w in &training {
             let key = bench::work_key(&w.id);

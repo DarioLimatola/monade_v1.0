@@ -1,0 +1,6 @@
+name = "monade_formal"
+version = "0.1.0"
+defaultTargets = ["Monade"]
+
+[[lean_lib]]
+name = "Monade"

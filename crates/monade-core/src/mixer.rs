@@ -445,6 +445,15 @@ impl Apm {
     }
 }
 
+/// State along a known tag. Forced edges consume depth but no coded decision.
+struct Prefix {
+    node: usize,
+    depth: usize,
+    decisions: usize,
+    bits: u64,
+    score: u64,
+}
+
 /// One node of the dictionary trie: its children (0: none), the count and the distinct units
 /// below it; a node with one unit is a leaf and names it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -847,6 +856,23 @@ impl Mixer {
         io: &mut Io<'_, '_>,
         trace: &mut Vec<Decision>,
     ) -> Option<u32> {
+        let (mut branch, sel) = self.branches(table, chain);
+        let root = trie.nodes[0];
+        if root.distinct == 0 || self.flag_bit(&branch, root, known.is_none(), io, trace) == 1 {
+            return None;
+        }
+        Some(self.digits(
+            trie,
+            table,
+            &mut branch,
+            known.map_or(0, tag),
+            sel,
+            io,
+            trace,
+        ))
+    }
+
+    fn branches(&self, table: &Table, chain: &[(i8, u64)]) -> ([Option<Branch>; SLOTS3], usize) {
         let rows = self.levels.slots();
         let mut branch: [Option<Branch>; SLOTS3] = [None; SLOTS3];
         let mut keys = [None; SLOTS3];
@@ -877,19 +903,89 @@ impl Mixer {
             // One input slot for orders 7 and 8: the longer one present.
             branch[ORDERS - 2] = None;
         }
+        (branch, sel)
+    }
+
+    /// Visit known leaves in descending local branch probability. The callback
+    /// returns a lower bound for admission. Q32 truncation is monotone, so no
+    /// descendant can exceed its prefix. A tie can still win on lexical order.
+    pub(crate) fn known_scores(
+        &self,
+        trie: &Trie,
+        table: &Table,
+        chain: &[(i8, u64)],
+        mut offer: impl FnMut(u32, u64) -> u64,
+    ) {
         let root = trie.nodes[0];
-        if root.distinct == 0 || self.flag_bit(&branch, root, known.is_none(), io, trace) == 1 {
-            return None;
+        if root.distinct == 0 {
+            return;
         }
-        Some(self.digits(
-            trie,
-            table,
-            &mut branch,
-            known.map_or(0, tag),
-            sel,
-            io,
-            trace,
-        ))
+        let (mut branch, sel) = self.branches(table, chain);
+        let mut trace = Vec::with_capacity(1);
+        let mut p = Probe(1 << 32);
+        self.flag_bit(&branch, root, false, &mut Io::Put(&mut p), &mut trace);
+        // One pending sibling per tag bit. Save only live contexts, not
+        // a full array of branches on each stack frame.
+        let mut pending = Vec::new();
+        let mut saved = Vec::new();
+        let mut path = Prefix {
+            node: 0,
+            depth: 0,
+            decisions: 0,
+            bits: 0,
+            score: p.0 as u64,
+        };
+        let mut minimum = 0;
+        loop {
+            let node = trie.nodes[path.node];
+            if path.score >= minimum && node.distinct > 1 {
+                let j = path.depth;
+                trace.clear();
+                let p1 = self.digit(
+                    trie,
+                    node,
+                    table,
+                    &mut branch,
+                    path.decisions,
+                    sel,
+                    j,
+                    path.bits,
+                    &mut trace,
+                );
+                let first = usize::from(p1 > 2048);
+                let child = |bit: usize| Prefix {
+                    node: node.ch[bit] as usize,
+                    depth: j + 1,
+                    decisions: path.decisions + usize::from(p1 != 0 && p1 != 4096),
+                    bits: path.bits | ((bit as u64) << j),
+                    score: (path.score * (if bit == 1 { p1 } else { 4096 - p1 }) as u64) >> 12,
+                };
+                let other = child(1 - first);
+                if other.node != 0 && other.score >= minimum {
+                    pending.push((other, saved.len()));
+                    for (o, b) in branch.iter().enumerate() {
+                        if let Some(b) = b {
+                            saved.push((o, *b));
+                        }
+                    }
+                }
+                path = child(first);
+                Self::advance(table, &mut branch, j, path.bits);
+                continue;
+            }
+            if path.score >= minimum {
+                minimum = offer(node.id, path.score);
+            }
+            let Some((next, start)) = pending.pop() else {
+                break;
+            };
+            path = next;
+            branch.fill(None);
+            for (o, b) in saved.drain(start..) {
+                branch[o] = Some(b);
+            }
+            Self::advance(table, &mut branch, path.depth - 1, path.bits);
+        }
     }
 
     /// The top word slot present (0: none, 1 … 8).
@@ -984,30 +1080,10 @@ impl Mixer {
             if n.distinct <= 1 {
                 break;
             }
-            let [c0, c1] = n.ch.map(|c| trie.nodes[c as usize]);
-            let (e0, e1) = (
-                n.ch[0] == 0 || c0.distinct == 0,
-                n.ch[1] == 0 || c1.distinct == 0,
-            );
-            let y = if e0 || e1 {
-                u8::from(e0)
+            let p = self.digit(trie, n, table, branch, k, sel, j, prefix, trace);
+            let y = if p == 0 || p == 4096 {
+                u8::from(p == 4096)
             } else {
-                let mut counts = [(0u64, 0u64, false); SLOTS3];
-                counts[0] = (c0.count, c1.count, false);
-                let mut top = 0;
-                for (o, slot) in branch.iter_mut().enumerate().skip(1) {
-                    let Some(b) = slot else { continue };
-                    let (n0, n1, single) = table.split(b, j, prefix);
-                    if n0 + n1 == 0 {
-                        *slot = None;
-                        continue;
-                    }
-                    counts[o] = (n0, n1, single);
-                    if o < ORDERS {
-                        top = o;
-                    }
-                }
-                let p = self.decision(&counts, branch, top, k, sel, j, prefix, trace);
                 k += 1;
                 let y = io.bit(p, ((g >> j) & 1) as u8);
                 if let Some(last) = trace.last_mut() {
@@ -1016,16 +1092,59 @@ impl Mixer {
                 y
             };
             prefix |= u64::from(y) << j;
-            for slot in branch.iter_mut().skip(1) {
-                if let Some(b) = slot {
-                    if !table.advance(b, j, prefix) {
-                        *slot = None;
-                    }
-                }
-            }
+            Self::advance(table, branch, j, prefix);
             node = n.ch[usize::from(y)] as usize;
         }
         trie.nodes[node].id
+    }
+
+    fn advance(table: &Table, branch: &mut [Option<Branch>; SLOTS3], j: usize, prefix: u64) {
+        for slot in branch.iter_mut().skip(1) {
+            if let Some(b) = slot {
+                if !table.advance(b, j, prefix) {
+                    *slot = None;
+                }
+            }
+        }
+    }
+
+    /// Q12 probability of a one. Only forced edges have probability 0 or 4096.
+    #[allow(clippy::too_many_arguments)]
+    fn digit(
+        &self,
+        trie: &Trie,
+        n: Node,
+        table: &Table,
+        branch: &mut [Option<Branch>; SLOTS3],
+        k: usize,
+        sel: usize,
+        j: usize,
+        prefix: u64,
+        trace: &mut Vec<Decision>,
+    ) -> i32 {
+        let [c0, c1] = n.ch.map(|c| trie.nodes[c as usize]);
+        if n.ch[0] == 0 || c0.distinct == 0 {
+            return 4096;
+        }
+        if n.ch[1] == 0 || c1.distinct == 0 {
+            return 0;
+        }
+        let mut counts = [(0u64, 0u64, false); SLOTS3];
+        counts[0] = (c0.count, c1.count, false);
+        let mut top = 0;
+        for (o, slot) in branch.iter_mut().enumerate().skip(1) {
+            let Some(b) = slot else { continue };
+            let (n0, n1, single) = table.split(b, j, prefix);
+            if n0 + n1 == 0 {
+                *slot = None;
+                continue;
+            }
+            counts[o] = (n0, n1, single);
+            if o < ORDERS {
+                top = o;
+            }
+        }
+        self.decision(&counts, branch, top, k, sel, j, prefix, trace)
     }
 
     /// The inputs and the mixed probability of one decision (number `k`, bit `j`); the

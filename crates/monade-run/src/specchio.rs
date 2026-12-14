@@ -8,8 +8,8 @@
 //! it), and only when the `Host` is this computer (no DNS rebinding). Long work runs
 //! as one background job at a time, shown at the bottom of the page.
 
+use crate::learn::TrainingMind;
 use crate::{bench, learn, mindstore};
-use monade_core::mind::Mind;
 use std::io::{BufRead as _, Read as _};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -78,7 +78,7 @@ pub struct Specchio {
     pub mind_dir: PathBuf,
     /// The corpus (made by `tools library export`).
     pub corpus: PathBuf,
-    mind: Arc<Mutex<Mind>>,
+    mind: Arc<Mutex<TrainingMind>>,
     job: Arc<Mutex<Job>>,
     stop: Arc<AtomicBool>,
     child: Arc<Mutex<Option<Child>>>,
@@ -92,7 +92,7 @@ impl Specchio {
         mind_dir: PathBuf,
         corpus: PathBuf,
     ) -> Result<Specchio, mindstore::MindStoreError> {
-        let mind = mindstore::load(&mind_dir)?;
+        let mind = TrainingMind::load(&mind_dir)?;
         Ok(Specchio {
             dir,
             runs,
@@ -106,7 +106,7 @@ impl Specchio {
     }
 
     fn save(&self) -> String {
-        match mindstore::save(&self.mind_dir, &lock(&self.mind)) {
+        match lock(&self.mind).save(&self.mind_dir) {
             Ok(()) => format!("mind saved in {}", self.mind_dir.display()),
             Err(e) => format!("NOT SAVED: {e}"),
         }
@@ -125,7 +125,8 @@ impl Specchio {
     }
 
     fn stats(&self) -> String {
-        let m = lock(&self.mind);
+        let guard = lock(&self.mind);
+        let m = &guard.mind;
         let (st, life, mem) = (m.stats(), m.life(), m.memory_bytes());
         format!(
             "units     {}\ncontexts  {}\nlinks     {}  (score 1: {} · 2-3: {} · 4-15: {} · 16-63: {} · 64-253: {} · 254: {})\nscars     {}\nsleeps    {}\nread      {} characters · {}.{:03} bits per character\nmemory    about {} MB\nfolder    {}\n",
@@ -149,7 +150,7 @@ impl Specchio {
     }
 
     fn read(&self, t: &str) -> String {
-        let r = lock(&self.mind).read(t);
+        let r = lock(&self.mind).mind.read(t);
         format!(
             "{} characters · {} units ({} new) · {}.{:03} bits per character · first choice right {}‰\n{}\n",
             r.chars,
@@ -166,7 +167,7 @@ impl Specchio {
     fn predict(&self, body: &str) -> String {
         let (first, prompt) = body.split_once('\n').unwrap_or(("24", body));
         let n = first.trim().parse::<usize>().unwrap_or(24).min(400);
-        crate::talk::prediction(&lock(&self.mind), prompt, n)
+        crate::talk::prediction(&lock(&self.mind).mind, prompt, n)
     }
 
     fn job_text(&self) -> String {
@@ -202,12 +203,22 @@ impl Specchio {
         }
         self.stop.store(false, Ordering::Relaxed);
         let job = Arc::clone(&self.job);
-        std::thread::spawn(move || {
-            let out = work(Arc::clone(&job));
-            let mut j = lock(&job);
-            j.text = out;
+        let worker = std::thread::Builder::new()
+            .name(name.to_owned())
+            .spawn(move || {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    work(Arc::clone(&job))
+                }));
+                let mut j = lock(&job);
+                j.text = result.unwrap_or_else(|_| "job failed: worker panicked".into());
+                j.running = false;
+            });
+        if let Err(e) = worker {
+            let mut j = lock(&self.job);
             j.running = false;
-        });
+            j.text = format!("could not start {name}: {e}");
+            return j.text.clone();
+        }
         format!("{name} started")
     }
 
@@ -239,14 +250,14 @@ impl Specchio {
                 if cut < rest.len() {
                     cut = rest[..cut].rfind('\n').map_or(cut, |i| i + 1);
                 }
-                let x = lock(&mind).read(&rest[..cut]);
+                let x = lock(&mind).mind.read(&rest[..cut]);
                 r.chars += x.chars;
                 r.units += x.units;
                 r.novel += x.novel;
                 r.cost_q16 += x.cost_q16;
                 rest = &rest[cut..];
             }
-            let saved = mindstore::save(&dir, &lock(&mind))
+            let saved = lock(&mind).save(&dir)
                 .map_or_else(|e| format!("NOT SAVED: {e}"), |()| "saved".into());
             format!(
                 "{}: {} characters · {} units ({} new) · {}.{:03} bits per character · mind {saved}",
@@ -294,9 +305,21 @@ impl Specchio {
             x.and_then(|v| v.trim().parse::<u64>().ok())
                 .filter(|&v| v > 0)
         };
-        let sleep_every = num(lines.next()).map(|k| k * 1000);
+        let sleep_every = match num(lines.next()) {
+            Some(k) => match k.checked_mul(1000) {
+                Some(units) => Some(units),
+                None => return "sleep interval is too large".into(),
+            },
+            None => None,
+        };
         let near = num(lines.next()).map_or(0, |d| d.min(64) as u32);
-        let limit = num(lines.next()).map(|mb| mb << 20);
+        let limit = match num(lines.next()) {
+            Some(mb) => match mb.checked_mul(1 << 20) {
+                Some(bytes) => Some(bytes),
+                None => return "training limit is too large".into(),
+            },
+            None => None,
+        };
         let flags = lines.next().unwrap_or("");
         if let Err(e) = bench::ready(&corpus) {
             return e;
@@ -389,7 +412,7 @@ impl Specchio {
             "/api/read" => ok(self.read(body)),
             "/api/predict" => ok(self.predict(body)),
             "/api/sleep" => {
-                let s = lock(&self.mind).sleep();
+                let s = lock(&self.mind).mind.sleep();
                 ok(format!(
                     "{} links before · {} deleted (scarred) · {} contexts removed\n{}\n",
                     s.links_before,
@@ -587,6 +610,26 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         panic!("job did not end");
+    }
+
+    #[test]
+    fn background_panic_finishes_job_and_allows_next_job() {
+        let s = specchio("job-panic");
+        s.spawn("first", |_| panic!("injected"));
+        assert!(wait(&s).contains("job failed: worker panicked"));
+        s.spawn("second", |_| "completed".into());
+        assert!(wait(&s).contains("completed"));
+    }
+
+    #[test]
+    fn bench_form_rejects_resource_overflow() {
+        let s = specchio("overflow");
+        assert!(s
+            .job_bench(&format!("corpus\n{}\n0\n1", u64::MAX))
+            .contains("sleep interval is too large"));
+        assert!(s
+            .job_bench(&format!("corpus\n0\n0\n{}", u64::MAX))
+            .contains("training limit is too large"));
     }
 
     #[test]

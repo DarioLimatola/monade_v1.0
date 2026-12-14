@@ -1,7 +1,7 @@
 //! `cargo all`: every check of the Monade, in order, stopping at the first failure.
 //!
 //! Steps: formatting; clippy with warnings as errors; no floating point in
-//! `monade-core`; tests in debug; tests in release. The same command runs on
+//! `monade-core`; debug and release tests including examples. The same command runs on
 //! Windows, on Linux and in CI.
 
 #![forbid(unsafe_code)]
@@ -25,8 +25,22 @@ const CARGO_STEPS: &[(&str, &[&str])] = &[
     ),
     ("tests (debug)", &["test", "--workspace", "--all-features"]),
     (
+        "example tests (debug)",
+        &["test", "--workspace", "--all-features", "--examples"],
+    ),
+    (
         "tests (release)",
         &["test", "--workspace", "--all-features", "--release"],
+    ),
+    (
+        "example tests (release)",
+        &[
+            "test",
+            "--workspace",
+            "--all-features",
+            "--examples",
+            "--release",
+        ],
     ),
 ];
 
@@ -46,14 +60,22 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    // The cargo alias passes flags after the xtask binary name.
+    let locked = std::env::args_os().skip(1).any(|arg| arg == "--locked");
     for (i, (name, args)) in CARGO_STEPS.iter().enumerate() {
         if i == 2 {
             println!("== no floating point in monade-core");
             no_float(&root.join("crates/monade-core/src"))?;
         }
         println!("== {name}");
-        let ok = Command::new(&cargo)
-            .args(*args)
+        let mut command = Command::new(&cargo);
+        // Keep cargo-clippy flags before the separator for rustc options.
+        command.arg(args[0]);
+        if locked && args[0] != "fmt" {
+            command.arg("--locked");
+        }
+        let ok = command
+            .args(&args[1..])
             .current_dir(&root)
             .status()
             .map_err(|e| format!("{name}: {e}"))?

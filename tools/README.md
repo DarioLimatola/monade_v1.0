@@ -32,3 +32,6 @@ The same through the Rust program: `cargo run -p monade-run -- tools doctor`.
 Data lives outside the repository (default `D:\monade-data` on Windows, or `C:\monade-data`
 without a D: drive; `~/monade-data` elsewhere; set `MONADE_DATA` to change it). The format of the cards
 is in `docs/data-cards.md`.
+
+Before comparing development runs, use `uv run --project tools monade-tools corpus audit CORPUS`.
+The command checks all training and validation paths with the engine's BLAKE3 bucket rule. It skips sealed test contents. The JSON report groups identical decompressed files and flags cross-split pairs using the corpus builder's prefix sketch. Exit status 1 means a split is missing or a pair needs investigation. The sketch covers only the beginning of each work; source independence and loaded-checkpoint history require separate evidence.

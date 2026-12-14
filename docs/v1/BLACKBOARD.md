@@ -1,0 +1,225 @@
+# Parliament shared blackboard
+Coordinator is sole writer of this index. Specialists submit concise structured reports through the available agent messaging mechanism or separate task artifacts; coordinator integrates them. A Git file is persistent shared state, not a real-time message bus. Never assume isolated agents see uncommitted changes. Pass the current board snapshot and relevant evidence when dispatching tasks.
+## Protocol
+1. Read AGENTS.md, decision register, progress and relevant board entries before dispatch.
+2. Assign unique task ID, WP, owner, dependencies, scope, exclusive write paths, budget and acceptance criteria. No duplicate assignments or overlapping writes unless explicitly coordinated.
+3. Specialists return task ID, base commit, finding, evidence (file/function/line or test command and actual result), proposal, risks, unresolved questions and changed paths. Distinguish observed, inferred and proposed. Reference existing findings instead of repeating analysis.
+4. Skeptic and QA challenge high-risk changes independently; coordinator records objections, resolutions and dissent. No fabricated consensus or test results. Actual subagents only when supported; otherwise label simulated perspectives.
+5. Coordinator integrates patches sequentially, checks conflicts, runs acceptance tests, updates board and PROGRESS.md, and records architectural decisions in DECISIONS.md only with appropriate approval.
+6. On budget exhaustion, checkpoint current state, unfinished tasks, exact next command and blockers. Resume from latest verified commit; do not redo completed work. Prefer small scoped tasks and concise evidence over full transcript replication. Do not fetch or merge remote changes blindly over local work.
+## Task states
+OPEN / ASSIGNED / BLOCKED / REVIEW / VERIFIED / REJECTED. VERIFIED requires actual acceptance evidence.
+## Active tasks
+| ID | WP | Owner | State | Dependencies | Write scope | Acceptance |
+|---|---|---|---|---|---|---|
+| BOOT-01 | WP0 | Coordinator | OPEN | none | baseline reports | record actual build/test results and reconcile any existing Codex work |
+## Findings and objections
+No specialist reports imported yet. Existing static review is in REVIEW.md; consult extended review if present.
+## Handoff
+Original source baseline ba24313ddf46cd1c0bd04e352d65a30c62d646d1. Existing Codex session status unknown; reconcile rather than restart. No implementation status inferred from this board.
+
+## Council handoff — 2026-12-10
+O1–O10 and neural directions N1–N8 approved; see COUNCIL_RESOLUTIONS.md and NEURAL_LEARNING_COUNCIL.md. Documentation updates are not completion of implementation tasks. BOOT-01 remains the first reconciliation checkpoint unless actual Codex work establishes otherwise. Coordinator must recover existing task branches/patches and test evidence, reconcile latest develop docs, then assign unique dependent tasks and exclusive write paths for WP0–WP9/checkpoints A–H. Keep nine specialist roles in AGENTS.md; record dissent, evidence and remaining blockers. No blind restart.
+
+## Recovery board at 94be005
+
+The clean local develop branch was fast-forwarded from 58c6ee6 to the owner's 94be005. Only documentation changed. The previous run left baseline logs, an archived engine, a diagnostic corpus, and uncommitted prototype files in the instance's temporary directory. Recovered prototypes require review against the new specifications.
+
+| ID | Owner | State | Dependency and exclusive scope | Budget and acceptance |
+|---|---|---|---|---|
+| BOOT-01 | Coordinator, architect | VERIFIED | clean checkout, branch history and previous test logs | match remote SHA and compare code trees before reusing baseline |
+| RUST-01 | Independent Rust engineer | ASSIGNED | WP0, learnable, mind, table, mindstore | one compatibility-preserving patch series, targeted failure and recovery tests |
+| SCI-01 | Independent skeptic | ASSIGNED | WP0–1, bench.rs and experimental runner in tools | exercise cold modes, error propagation, independent evaluation and provenance |
+| PERF-01 | Independent performance engineer | ASSIGNED | WP2, ppm.rs | reuse old engine and corpus, require parity and measurements |
+| QA-01 | Coordinator pending independent QA | ASSIGNED | WP0, CLI/Specchio argument boundaries and async jobs | reject overflow, fail visibly, test ordinary and injected failure paths |
+| FM-01 | Independent formal specialist covering math review | ASSIGNED | optional formal directory | packing/XOR invariants with trust boundary and negative controls; no ABI edits |
+| NR-01 | Independent neural specialist | ASSIGNED | isolated examples/rrl experiment | small bounded A–F comparison with independent seeds; no integration ahead of A |
+| SM-01 | Independent semantic specialist | ASSIGNED | isolated examples/relational experiment | exact ordered relation truth under conflicting evidence, context and time |
+
+The historical Ludus D register and the later review D register use overlapping numbers. O1 takes the historical 3+2 Logos interpretation forward. O6 adds communication as the seventh instinct. N1–N8 authorize experiments and are distinct from the neural test IDs. Constitution, codec, and saved word layouts remain the baseline for compatibility.
+
+## Extended council handoff
+X1–X8 ADG, B1–B9 Critica and P1–P12 recursive neural contracts approved. See XOR_DIFFERENTIAL_GEOMETRY.md, CRITICA.md, RECURSIVE_NEURAL_CONTRACTS.md and RESUME_HANDOFF.md. Coordinator reconciles actual prior work and resumes earliest unmet dependency; do not mark tasks VERIFIED from documentation. Register ADG-0 measurement and neural oracle/sidecar work only after checking existing task IDs and scopes. Maintain nine specialist roles and checkpoint after each accepted slice.
+
+## Recovery board at 937578b (owner handoff 0566375)
+
+SCI-01 and PERF-01 have local implementation commits 8c9653b and 90e955d. Regression evidence, separate from scientific acceptance, is being reconciled. The current bounded assignments depend on the recovered baseline.
+
+| ID | Owner | Exclusive write scope | Current gate |
+|---|---|---|---|
+| A-STORE | Rust specialist | mindstore.rs, table.rs | resolve failed concurrent publication test, check malformed data and lengths |
+| A-RANK | QA specialist | learnable.rs, mind.rs | recover pending changes, test error paths, prediction/codec parity |
+| A-DELTA | Performance and geometry | tools ADG diagnostic only | measure real checkpoint data, exact reconstruction, explicitly identify inference limits |
+| D-ORACLE | Neural specialist | examples/rrl.rs and atom oracle tests | reconcile existing experiment, exhaustive P1 gate checks, preserve mixer |
+| B-EVID | Semantic specialist | examples/relational* | retain recovered prototype, source-duplication and contradictory evidence tests |
+| C-PROOF | Formal specialist | formal/ | verify recovered Lean project, report axioms/negative controls and Rust refinement gap |
+| A-CLI | Architect/coordinator | main.rs and specchio.rs | verify numeric conversions and job failure propagation |
+| A-AUDIT | Independent skeptic, after a slot frees | review only | challenge measurements and partial-completion claims |
+
+Each owner reports test command, outcome, scope and next dependency. Coordinator updates this board and PROGRESS. The ABI and final release are outside these assignments.
+
+A-STORE partial verification at 5b342c8: concurrent writer and bounded table cases passed (9 store and 19 table tests); concurrent readers remain under review.
+
+A-CLI VERIFIED c71f81f (2 overflow tests and 1 injected panic). A-RANK VERIFIED ed06061/acfe381 for worker identity and known-unit causal rankings. A-DELTA VERIFIED 11b0969 for spelling/SEE counters only. D-ORACLE VERIFIED f0897e5 for individual lanes; c73967b pilot needs matched comparisons. B-EVID VERIFIED efb77ba for the isolated source-grouped ledger. Skeptic A-AUDIT owns strict paired comparison, coordinator owns the train/validation content audit in tools. Evidence of path-split contamination: identical 5,400-byte copy-1.txt and copy-8.txt entered different buckets. Pending verification includes checkpoint provenance, independent corpora, source-block assignment and end-to-end gates.
+
+A-STORE VERIFIED through 2cfbddc on Linux, A-AUDIT comparator and corpus gate VERIFIED fcabc33/3b0fb0f on diagnostics, C-PROOF VERIFIED a1a8bab for the pinned model only. G-AXES 77fc4e8 verified four geometry tests. A-CONCEPTS owns loaded-checkpoint evaluation options; A-FROZEN owns only worker scheduling and its numeric option. A-CAUSAL (coordinator, logos.rs) checks independence of prefix scores from suffix vocabulary; verify base probabilities, golden selection and codec regressions. C-LOGOS (Rust, new functions module only) and H-GENESIS (QA, new example only) are bounded independent typed-execution experiments pending release gates.
+
+A-CAUSAL VERIFIED 73bc924 (15 release Logos tests). A-FROZEN VERIFIED on 7573d55, 24 held works, per-work byte parity. A-CONCEPTS VERIFIED on the same integrated revision. C-LOGOS a9b324a verified four typed registry tests; H-GENESIS fc1627f is an isolated narrow byte-transform pilot with two tests. D-TICK owns a bounded synchronous Tensor8 experiment; B-MEM owns promotion of the tested relational ledger. Both require backward-compatible integration and dedicated tests. No level of general cognition has been established.
+
+C-LOGOS and H-GENESIS VERIFIED for the restricted finite-domain pilot at f8f0bad/ab10342 (5 registry and 2 Genesis tests). A-RUN VERIFIED at 9d14d52 for Linux diagnostic execution, including 3 driver tests and 2 real configurations. A-COMPRESS VERIFIED at 1e84fc3, 11 bench tests. Next interface slice: coordinator owns ask.rs and command dispatch; B-MEM supplies immutable external observations, ordered witness IDs and contradiction status. Production benchmark validation on independently identified sources remains open.
+
+B-MEM VERIFIED f6d72d2 and ask command exercised through the real CLI on three queries. D-TICK 77a2225 provides an isolated synchronous Tensor8 substrate. Next E-REASON is limited to declared inference rules and bounded, traceable traversal; F-WORLD owns the independent sparse world/renderer experiment, pending source and safety gates. The diagnostic TSV is independent of the legacy mind checkpoint.
+
+E-REASON VERIFIED 4854912, G-PERCEPTION VERIFIED 695f2b4 for synthetic four-class associations, C-REFINE VERIFIED f09a2b2 for finite D34 comparison, F-WORLD VERIFIED 4868120 for sparse parametric worlds. E-MODES is an isolated local-session controller experiment; analyst must report measured reward components and supplied primitives separately. No production adaptive topology, general grounded language or release approval follows from these checks.
+
+## Recovery on develop at f872595
+
+The fetched 0566375 is already an ancestor. No stash to apply. Retained the pending scars reader, modes.rs and its module export. CI on the archived 96d382b tree passed. A-ZSTD VERIFIED 184f221. A-BUDGET manifest VERIFIED 61a19ff. Subsequent coordinated scopes are as follows.
+
+| ID | Owner | Scope and dependency | Budget and acceptance |
+|---|---|---|---|
+| A-SCARS | Coordinator | recovered mind.rs reader only | legacy and truncated streams in debug and release |
+| A-RANKFAST | Coordinator | mind.rs, mixer.rs after f872595 | exact encoder Q32 parity, same six digests, repeated timings |
+| E-SESSION | Neural specialist | recovered modes.rs only after C-LOGOS | one local goal, honest signals, source independence, feedback and rollback limits |
+| E-CRITIC | Independent skeptic and QA | read-only assessment of E-SESSION | find falsifying examples and review judge and budget boundaries |
+| ADG-1a | Storage and geometry specialist | standalone tools differential experiment after 11b0969 | single immutable temporal base, exact bytes and failure tests, compare full stored size on diagnostic data |
+| A-RANKQA | Independent Rust performance specialist | read-only review of ranking and oracle | check exact pruning and causal edge cases for A-RANKFAST |
+
+No production format change or learned scheduler is authorized by these experiments.
+
+A-SCARS VERIFIED c4ea053, legacy round trip and four wrong-length or short-stream cases passed in both profiles. Global memory accounting still open.
+
+ADG-1a VERIFIED 1548c3f for two counter arrays on a single transition. Dense input regressed. The compressed comparison also includes the base. Chain depth stays one, with no persisted ABI change.
+
+E-SESSION VERIFIED 88efec7 for a private single-goal pilot. E-CRITIC identified possible rejection of corrections when the log fills, reuse of feedback sources and a masked overlap test. The regression suite exercises each fix. No causal claim about communication follows. H-SESSION assigned to independent QA, only crates/monade-core/examples/session_eval.rs, one deterministic bounded multi-seed test after 88efec7 with independently generated transformations, confounds, identity, withheld queries and no sealed feedback.
+
+A-RANKFAST first pass VERIFIED fb12c97. A-RANKQA highlighted independent first-hit versus exclusion semantics, forced trie edges, lexical ties and the cost of copying large branch arrays. Next gate is Q32 parity for all three levels and exact top eight.
+
+A-RANKFAST VERIFIED 33597a2 including all-leaf tests and six archived mixed codec comparisons. H-SESSION VERIFIED b76e496 as an experiment exposing failed generalization. E-QUESTION assigned to coordinator in functions/mod.rs, modes.rs and session_eval.rs. One supervised query before validation, identical data and fuel limits, independent new permutations, no access to final inputs or labels by the selector. Preserve existing baseline.
+
+E-QUESTION VERIFIED 438778f on the public diagnostic, including the null result on XOR. A-PIN assigned to coordinator in mindstore.rs, bench.rs and the Python family comparator with its tests. Hash the exact streamed checkpoint manifest, report ledger limitations and observed held-out key overlaps, bind frozen file bytes to reports, reject swapped files even at equal aggregate cost. Preserve legacy readers.
+
+A-PIN VERIFIED a2fcb69 with paired report/score swaps, ledger keys, saved-generation checks and real CLI reads. A-WINDOW assigned to coordinator in mind.rs, main.rs, bench.rs. Opt-in replay of training IDs only with a digest supplied by the prior report, no new arena. Verify frozen equality with words and concepts, reject wrong data and preserve the default no-training-access path.
+
+A-WINDOW VERIFIED 809a1e8 on a fixed concept and group layout. The missing transient window explained the 3.191 versus 3.240 discrepancy. A-WINDOW-QA coordinator owns the bench regression with a synthetic corpus, per-work byte equality, negative control and unchanged saved generation.
+
+A-WINDOW-QA VERIFIED 502bee3. A-FIXTURE assigned to coordinator in tools/src/monade_tools/diagnostic_fixture.py, no production data. Recreate only the 167 unsealed works from 58c6ee6 and verify the actual Rust training and validation digests. Source overlap makes this a regression fixture only.
+
+A-FIXTURE VERIFIED 44d3864 including byte comparison and CLI remeasurement. Shallow checkouts may lack the pinned source commit. Default development reconstruction excludes the sealed split.
+
+A-SPOOL assigned to coordinator in mindstore.rs, after A-PIN. Replace full manifest strings and per-page heap strings with a bounded per-arena spool. Verify legacy bytes exactly, force the temporary-file path, inject failure before publication, and report disk overhead and reader limitations.
+
+A-SPOOL VERIFIED 05b60d4 in 15 storage tests and 64 monade-run tests per profile including integration. Cross-load and exact generation bytes verified under actual spill. Median save time unchanged in small runs. No global memory guarantee. A-INDEX OPEN for Rust specialist after 05b60d4, exclusive mindstore.rs, one bounded reader-index patch. Check a multi-arena aggregate limit before allocation, retain old readers, test atomic rejection and document measured scope. Coordinator owns integrated tests. D-SIDECAR remains a separate experimental task with no codec change.
+
+Final checkpoint b5c1f4e VERIFIED for the integrated regression suite after A-SPOOL. 504 Rust tests per profile, 18 release example tests, 43 Python tests, 1807 D34 conformance vectors and two rejected negative controls. A-INDEX remains next. No release decision.
+
+## Continuation from c95fa1d
+
+Fetched develop 0566375 remains included. The initial storage filter passed 15 tests. The following assignments use separate write scopes and the pinned Rust toolchain. Each is a single experimental slice, with no change to legacy formats.
+
+| ID | Owner | Dependency and exclusive scope | Gate |
+|---|---|---|---|
+| A-INDEX | Rust engineer | 05b60d4, mindstore.rs only | aggregate hash capacity before reservation, fallible growth, exact boundary, atomic failure, explicit override |
+| A-INDEX-QA | QA | CLI process regression in tests/index_budget.rs only | observed low-limit refusal, same generation on failure, exact fit, invalid limits |
+| D-SIDECAR | Coordinator | D-TICK, ticks.rs and ticks/adaptive.rs | sparse optional local signed readout, masked inference, single-use feedback, atomic exact combined resume |
+| D-ORACLE2 | Mathematics | tests/readout_oracle.rs only | independent masked integer oracle and unknown controls |
+| D-LEARN | Neural researcher | examples/readout_eval.rs only | fixed seeds, withheld byte inputs, logic vs threshold vs hybrid with blind controls, measured budget and no integration claim |
+| D-PROOF | Formal verification | formal/Readout.lean only | check signed masked sum and update bounds independently, disclose trusted assumptions |
+| D-CRITIC | Scientific skeptic | read-only | challenge learning experiment, provenance, leakage, counterexamples and exact resumption |
+| A-MEASURE | Performance | read-only after A-INDEX | independently check aggregate memory limits and resource tradeoffs |
+| D-SEM | Semantic expert | read-only after D-SIDECAR | review unknown, context, evidence and identity boundaries |
+
+Recovery after interruption. All four dispatched agents (index13, indexqa13, readoutmath, neuro13) reported quota failures before returning patches. Only this board had changed. The coordinator takes the scopes directly. Additional specialist reviews in this continuation are simulated unless independent evidence is recorded. Automated oracles and Lean checks are separate from specialist review.
+
+A-INDEX and A-INDEX-QA VERIFIED 621872e by coordinator, including refused publication and retry. A-MEASURE exercised the real 240672-byte boundary. No independent specialist review was available. D-SIDECAR proceeds outside Mind. Any change to a readout requires the caller's context, tick and unit identity. State restoration must preserve the single-use label guard.
+
+### Resumed assignments after 20ef98e
+
+Coordinator (architecture) integrates D-SIDECAR including tests/adaptive_resume.rs and implements D-LEARN. Fresh attempts after the quota window, 4–5 minutes each. D-ORACLE2 math14 and D-PROOF proof14 retain the exclusive file scopes above. D-RUST rust14 checks atomicity/compatibility, D-SEM sem14 checks context/absence, D-CRITIC skeptic14 checks confounds, D-NEURAL neural14 reviews comparisons, D-QA qa14 checks regression coverage, D-COST perf14 checks budgets. Reviewers read only, report objections with evidence. Pilot design uses 16 seeded byte permutations split 96/32/128, all 256 one-atom candidates vs 16 epochs of signed threshold on identity vs adjacent XOR bank, frozen and shuffled-label controls. Equal forward lane terms during training, separate accounting for updates and evaluation. No test tuning, no sealed data. Coordinator may wire D-PROOF into formal/check.sh and document the proof boundary.
+
+D-SIDECAR / D-ORACLE2 VERIFIED 778f71a. Coordinator as architect with eight independent subagents after quota recovery. math14 supplied the finite oracle. rust14 and sem14 prompted precise cost, provenance and abstention documentation. qa14 prompted a corrupt second-record check and nested MTICK byte comparison. perf14 confirmed the partial cost model and per-manifest nature of A-INDEX. proof14 supplied D-PROOF VERIFIED b318916. Lean checks the mathematical model only. See PROGRESS for results.
+
+D-LEARN design correction before execution from skeptic14 and neural14. Adjacent XOR identifies complementary byte inputs. Partition pairs as groups then independently permute each split. Odd majority and parity must score exactly half on frozen XOR features. Include a non-adjacent XOR and record validation curves without model selection. Coordinator extends scope to extract the existing GateReadout unchanged from examples/rrl.rs into examples/common/gate.rs for reuse. Budget 16 seeds × 4 tasks, 24576 forward terms per active fit. Repeated splits are dependent.
+
+D-LEARN VERIFIED 07875ab. Independent pairing objection upheld by tests. PROGRESS records matched forward terms, true and shuffled accuracies, validation, costs and the parity failure. No RRL promotion.
+
+D-DELAY, coordinator, exclusive examples/delay_eval.rs, depends on D-SIDECAR and D-LEARN. Development-only N3 test of overlapping delayed rewards on fresh seeded byte splits. Fixed lags 0/1/4/8, bounded history. Compare aligned action replay, decaying eligibility, newest attribution, blind replay and frozen control. Use identical input order and action counts, no targets in learner, test zero-lag equivalence and exact flush. Keep isolated from synchronous teach and production state. No sealed feedback.
+
+D-DELAY VERIFIED 933c746. Reviews by skeptic14 and qa14 independently identified Q4 expiry and the information in binary feedback. Added exploratory Q8, counters for visits, effective due terms and clipping, and replay-selection regression. Independent Python calculations by skeptic14 agreed on Q4/Q8 trace totals at lags four and eight. Accurate FIFO replay has privileged correspondence. No general trace conclusion. PROGRESS holds all 8 rows, costs and integrated checks. Workspace and 25 release example tests green. No storage migration or codec promotion.
+
+Next D-FORK (coordinator, exclusive new examples/gate_replay.rs), decision N3 and P4/P7 after D-LEARN. Cap at 2 Tensor8 units, 32 legal variants of one gate per intervention, 256 inputs for equivalence. First compare cached replay with clean graph rebuild, reject mismatched topology or context. Then match training-only intervention scoring to blind selection and a frozen reference, separate validation and held labels. Save exact counts and limitations before moving to temporal suffixes. Other A–H dependencies remain open.
+
+D-FORK VERIFIED 4cc38b3. neural14 independently enumerated full-domain ceilings. Added the suggested single-bit control, tie accounting and check on unrelated outputs. 65536 finite replay cases agreed with rebuilt graphs. PROGRESS records grouped versus byte splits, nulls and majority failure. Release examples 28 passed. No new release or migration.
+
+D-SUFFIX next, coordinator scope new example for bounded temporal replay, depends on D-FORK and D-TICK. Two units, one explicit Previous edge, one intervention tick, at most eight ticks per trial. Start with the D-FORK test command in PROGRESS. Compare whole trajectories, preserve topology checks and original branch, no fitting until equivalence passes. Separate the simulated intervention from production snapshot import. Broad WP0–9 work and owner release review remain outstanding.
+
+D-SUFFIX VERIFIED 5bcec72. Coordinator implemented the isolated temporal example. All 131072 trajectories compared exactly with a separate full-episode oracle. This input substitution requires exclusive wiring to one identity gate. It establishes no general cross-topology migration and no learning. PROGRESS records scope, resource observation and controls. Final examples 31 passed.
+
+D-CREDIT next, coordinator scope examples/temporal_replay.rs and optional sibling helper only. Keep the 2-unit 8-tick ceiling and 32 variants. Begin with the existing three temporal tests. Establish delayed outcomes and controls on development episodes, freeze train-only gate choice before evaluation, report masks, ties and ablations. Ongoing dependencies and approval gates unchanged.
+
+### D-CREDIT assignments after c9176f0
+
+Fetched develop includes no unseen commits. Baseline temporal_replay passed 3 tests. Coordinator handles architecture and Rust integration in examples/temporal_replay.rs and examples/temporal_replay/credit.rs, connects formal/check.sh and README. D-CREDIT follows D-SUFFIX, using two Tensor8 units, 8 ticks, 32 training alternatives, 16 development seeds. Independent targets on the next B6, with a second-tick negative control, masks, abstentions, scrambled labels, frozen and blind arms. Preserve no-argument audit. All tasks inside Monade. No production edits or test access.
+
+| Task | Specialist | Scope and acceptance, 2–5 min each |
+|---|---|---|
+| DC-LEAN | leancons | formal/Temporal.lean only. Prove masked one-step influence boundary and coalescence for the specified graph, pin axioms. |
+| DC-MATH | matcons | Read-only. Check observable equivalence of 32 gates and causal task ceilings. |
+| DC-SKEPTIC | skeptic14 | Read-only. Review split and causal confound controls. |
+| DC-NEURAL | neural14 | Read-only. Challenge reward attribution and matched baselines. |
+| DC-SEM | sem14 | Read-only. Check missingness and outcome semantics. |
+| DC-PERF | perf14 | Read-only. Check cost units and measurement protocol. |
+| DC-RUST | rust14 | Read-only after implementation. Check replay and context boundaries. |
+| DC-QA | qa14 | Read-only after implementation. Check falsification tests and held-data isolation. |
+
+DC-LEAN VERIFIED 74d9d99. Independent proof by leancons and Rust checks by coordinator. DC-MATH and DC-NEURAL identified equivalent operators and majority shortcuts. DC-SKEPTIC recommended grouped shuffling, DC-SEM paired masks and a common denominator, DC-PERF separate tick and process accounting. All are independent reviews.
+
+D-CREDIT protocol fixed before running. For each of 16 seeds, group by all eight assignments of a,b (A0 and A1 inputs) and c (one of A2–A7, including previous B0). Split 4/2/2. Pair both values of next A6 (d) and balance nuisance lanes. Targets are parity or majority of a,b,c combined with d by parity. Full observations and separate balanced occlusions. Select B6 at t+1 by total correct, abstention earns zero, original wins a tie then lowest code. Controls include scoring at t+2, permuting latent labels by training group before recombining with d, blind, frozen, direct projection, masked values zeroed and cutting the delayed value while preserving missingness. Evaluate locked choices aligned. Never count multiple views of a group as independent evidence.
+
+D-CREDIT VERIFIED 3d24c76. DC-RUST found a context collision with audit-only worlds, now separated. DC-QA identified 200 collapsed held views per occluded task. Regressions pin that count, context invariance, mask and tie behavior, score reduction and validation independence. Eight independent specialists plus coordinating architect contributed. Decisions remain experimental. See PROGRESS for null and positive results.
+
+DC-CENSUS next, coordinator scope examples/temporal_replay.rs and temporal_replay/credit*. Reuse the verified scorer, fully known data only. Enumerate 70 training subsets of size four by six signal positions by two tasks. Score the unchanged tie rule, projection and identity on the complement, separately report sensitivity over tied choices. Cache each group's 32 replay results, check an uncached fit. Public finite diagnostic only, never choose from held scores.
+
+DC-CENSUS VERIFIED 7ee613a. All 70 four-group subsets evaluated per task and lane, no promotion. The 21 and 37 training-tie counts independently predicted by the council held for each signal position. See PROGRESS.
+
+D-WIRE, coordinator, exclusive new examples/wire_eval.rs. P8 isolated connection search after D-CREDIT. Two Tensor8 units, 16 legal current or delayed single-lane proposals, fixed output XOR, no topology migration. Task supplied current bit zero combined with an unknown source lane 1–7 at current or previous tick. Disjoint 96/32/128 byte sets grouped by complement. Compare varied histories, indistinguishable histories, and one supplied disambiguating training pair at equal fit size. Lock before validation. Check performance with independent and reversed histories. Include greedy, abstain on ambiguity, fixed or restricted and blind controls. Log uncertainty, cost, nulls and no architectural claim. D-WIRE-REVIEW neural14 and skeptic14 read-only design challenges, 2 minutes each.
+
+D-WIRE-REVIEW before implementation. Use one whole complementary pair (two rows of 96) in the contrast, preserving both marginals. Test one and two corrupted contrast labels. Balance every evaluation x with h and !h, plus the separate h=!x stress condition. Same episodes across all 14 teacher sources. Compare exact ID recovery, hard abstention and agreement per query as well as forced and restricted choices. Blind and fixed baselines ignore the shared table. No adaptive question generation or ranking claim.
+
+D-WIRE VERIFIED df943ad. Stable true selection on varied training histories and sensitivity to the two contrast labels are both real in this controlled family. Held outcomes share episodes. D-GUARD next, coordinator scope wire_eval.rs and a test helper only. Preserve the existing CSV as the baseline. Add a separate bounded-error diagnostic. Treat up to two training label flips as an explicit experimental assumption. Keep every wire within that absolute error budget and require unanimous predictions. Compare zero, one, two and three swapped pairs, enumerate all corruption patterns through two flips, verify safety and coverage and show failure outside the assumptions. No production trust rule. DC-GUARD-MATH matcons and DC-GUARD-QA qa14 read-only review, two minutes.
+
+D-GUARD VERIFIED 4c191f0. DC-GUARD-MATH and DC-GUARD-QA independently obtained ambiguity counts 4657/192/6/0 and minimum unrelated distance 28. No errors among answers within the specified model. An outside-bound targeted corruption reverses the inferred source. DC-GUARD-LEAN assigned to leancons, exclusive formal/WireGuard.lean, 3 minutes. Prove unique recovery from separation above twice the declared error budget and safety of unanimity conditional on teacher inclusion. Coordinator wires the formal audit and records trust limits.
+
+A-EXAMPLES coordinator scope crates/xtask/src/main.rs. Found cargo all in CI compiles example targets for Clippy but omits their tests. Add explicit debug and release example tests alongside normal tests, keeping doctests and all existing checks. Forward the optional --locked request to nested check commands. Acceptance requires the complete integrated run with the new temporal and wiring tests.
+
+DC-GUARD-LEAN VERIFIED a4c877f. Independent Lean specialist proof, coordinator integrated into formal/check.sh and reran all formal checks. Assumptions recorded in formal/README.md. No architectural approval or training efficacy implied.
+
+A-EXAMPLES VERIFIED a05a981. Final cargo all --locked passed 512 ordinary/doc plus 47 example tests per profile. Python, CLI self-check, optional Lean and legacy development benchmark confirmed in PROGRESS. Work remains local to develop.
+
+D-SHORTLIST next, coordinator scope examples/wire_eval.rs and a sibling helper. P8 after D-WIRE and D-GUARD. First rerun the seven wire tests. Compare learned relevance and blind shortlists of four connections against exhaustive search with proposal costs and identical supervision explicitly measured. Keep training, validation and evaluation distinct. Preserve both baseline CSVs. Continue other open dependencies from PROGRESS, no release authorization.
+
+### D-SHORTLIST session after 8e9b8de
+
+Clean develop, fetched 0566375 already included. Baseline seven wire_eval tests passed. Coordinator (architecture) owns examples/wire_eval.rs, examples/wire_eval/shortlist.rs and its tests, both logs and all commits. D-WIRE and D-GUARD stay byte-compatible. Compare single-task searches without the earlier cross-task table reuse. Fit on 96 training pairs. Rank all 16 raw candidate signals by label agreement within the four bins of (current low bit, candidate value) on eight seeded training rows. No true wire ID in proposal or fit. Randomized deterministic tie order. Evaluate four executable proposals versus four blind, matched-cost blind and shuffled-pilot controls plus exhaustive 16. Freeze the leading set before any validation or held feedback. Measure retention separately from performance under interference. No sealed data or production edits.
+
+Independent D-SHORTLIST reviews, read-only, 2–3 minutes each. DS-NEURAL neural reviewer checks the ranking and nulls. DS-CRITIC scientific skeptic checks identifiability and retention. DS-MATH mathematics checks the scoring bound and uncertainty. DS-PERF performance reviewer checks counts and timing methodology. DS-SEM semantics checks task identity and abstention. DS-LEAN verification reviewer checks the scope of any formal claims. DS-RUST and DS-QA inspect the implementation when available. Budget for each proposal arm is four networks times 96 training episodes, plus explicitly reported ranking work. Compare all original history modes, balanced and reversed histories.
+
+Pre-run review additions DS-MATH/NEURAL/CRITIC/SEM/PERF. Use eight distinct training indices, independent tie order shared by all sources. Test ordinary and timing-paired proposals against matched blind choices. Aliasing may turn a global tie into an apparent singleton when the rival is dropped. Distinguish exact recovery, inclusions, pilot diagnostic rows, coverage and wrong answers. Revisit A after replacing its choice with B, compare to explicit two-slot storage. Count replay costs apart from fitting. Report original seeds 0–15 separately from fresh seeds 16–31. DS-LEAN proposes a sufficient certificate that every excluded wire's pilot loss exceeds the best full training error among proposals. Strict inequality is necessary to exclude ties. Only aligned pilot labels support the certificate. No claim that a certified exhaustive optimum recovers the true source.
+
+DS-PROOF lean16, exclusive formal/Shortlist.lean, 5 minutes. Prove the sufficient condition for candidate optima, including ties. Coordinator integrates formal/check.sh and formal/README.md. DS-CHECK coordinator, independently compare matched CSVs to Full after fitting and verify every reported certificate. DS-PROOF and DC-GUARD-LEAN are distinct trust boundaries.
+
+DS-PROOF VERIFIED 92c8825 by lean16 and coordinator. Formal audit green. DS-RUST and DS-QA flagged contextual IDs, diagnostic row exposure and nonpilot leakage tests for the implementation under review. All eight specialists independent alongside the coordinator. Keep cheap blind costs distinct from the cost-matched blind ranking.
+
+D-SHORTLIST VERIFIED 695d608. DS-CHECK confirmed all 15680 rows, original full leader sets, matched blind and cheap blind equivalence and certificate validity. DS-QA's seed 4 failure and unsampled-label tests are locked in Rust. DS-RUST observations addressed through distinct dataset contexts, task-independent evaluation contexts and replay checks. D-SHORTLIST does not promote a topology or alter a codec.
+
+DS-COMPLETE coordinator only in wire_eval/shortlist.rs and shortlist_tests.rs. Preserve the existing seven-arm CSV. Start with Ranked, then evaluate each excluded candidate whose aligned lower bound can still match or beat the included optimum. Keep every tie. At most 16 distinct executions per input. Check exact equality with exhaustive search for every task, record work and costs separately from fixed-width proposals. No source recovery claim.
+
+DS-COMPLETE VERIFIED 1f0b645. Exact reached the same scores, leader sets and query results as Full for 2240/2240 tasks after 993120 training network episodes. See PROGRESS for timings and limitations.
+
+D-JOINT coordinator exclusive wire_eval.rs and wire_eval/joint.rs plus minimal shared helper extraction. Dependencies DS-COMPLETE, D-WIRE and D-FORK. The fixed XOR hypothesis cannot express all four native functions. Joint search permits exactly the four legal Logic choices at one gate and sixteen candidate wires in a fresh two-unit graph. Compare fixed XOR, fixed second input, four ranked or blind wires × four gates, bounded exact expansion and the 64-choice reference. Balanced and reversed histories. Check every winner including ties. Preserve prior reports and no production edits. DJ-CRITIC critic16 and DJ-MATH math16 read-only independent test design reviews, 2 minutes each.
+
+D-JOINT VERIFIED 45b1f7e. DJ-MATH identified the sole self-AND/self-OR alias and a compact 32-witness discriminator. DJ-CRITIC identified the one-informative-row AND/OR failure. Tests pin both findings. Absolute correctness of the teacher is outside the certificate. No promotion to the engine. Integrated verification ongoing.
+
+Integrated after 45b1f7e on develop. All 571 Rust checks per profile, 43 Python tests, CLI 18/18, optional Lean and development codec regression passed. PROGRESS holds the run conditions. No production adoption.
+
+DJ-GUARD next, coordinator scope wire_eval.rs and its helpers. Reuse D-GUARD and DS-PROOF with D-JOINT but preserve the entire set within a declared error budget instead of only minimizing loss. Cap at 64 candidates, same split and ablations. First rerun the 19 wire tests. Check empty-set abstention and an outside-family failure before any P9 reuse. No ABI or constitution change.
