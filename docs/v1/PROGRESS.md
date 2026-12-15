@@ -397,3 +397,5 @@ Resume on the task branch with `cargo test --locked -p monade-core --example act
 ## Alternate recovery from 660b2c0
 
 The owner has no old bundle. Complete checks for original Git objects failed. The remote reported “not our ref” for 956c34b4150e26adf81b6473604a282aa04d05d7. Only main, develop and pull/1/head are advertised. Neither the reflogs nor unreachable objects nor the available bundles or attachments contain those revisions. Verified e25e6e7 ancestor. `cargo test --locked -p monade-core --example wire_eval` 19 passed, active_eval 7 passed. Creating a separate reconstruction of the earliest missing guard from the last shared handoff. Preserve the active branch unchanged.
+
+With explicit owner authorization the previously verified 660b2c0 base was pushed to a new GitHub branch recovery/pr9-active. Verified SHA via ls-remote. No changes to main or develop. Earlier local-only hashes remain absent. R-DJ-LOGIC applies the proven pilot lower bound pointwise to every fixed gate and wire independently of teacher membership. `cd formal && lake env lean Shortlist.lean` passed including the equality boundary and pinned axioms.
