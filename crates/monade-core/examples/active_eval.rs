@@ -1,5 +1,7 @@
 //! PR9-ACTIVE. Offline queries on the five-role Tensor8 fork.
 //! Run with cargo run --locked --release --example active_eval.
+//! Use --audit for all replay cuts, --shift for a wrong context assignment,
+//! or --cost Fixed|Low|Challenge|Blocked for one timed policy digest.
 #[path = "active_eval/fork.rs"]
 mod fork;
 #[cfg(test)]
@@ -209,17 +211,18 @@ impl Plan<'_> {
     }
 }
 
+#[path = "active_eval/census.rs"]
+mod census;
+
 fn main() -> Checked<()> {
     let table = Table::build()?;
     table.validate()?;
-    for policy in POLICIES {
-        let plan = Plan::new(&table, policy)?;
-        for i in 0..81 {
-            let ep = plan.play(&[], 0, |r| oracle(i, r))?;
-            if ep.state.joint() != 1 << i {
-                return Err("stable target mismatch");
-            }
-        }
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    match args.as_slice() {
+        [] => census::census(&table, false, false),
+        [flag] if flag == "--audit" => census::census(&table, false, true),
+        [flag] if flag == "--shift" => census::census(&table, true, false),
+        [flag, name] if flag == "--cost" => census::cost(&table, name),
+        _ => Err("usage: active_eval [--audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
     }
-    Ok(())
 }
