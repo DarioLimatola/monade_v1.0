@@ -111,6 +111,73 @@ pub(crate) fn run(filter: Option<&str>) {
     }
 }
 
+// This audit shares the network signatures across teachers and corruptions.
+// It checks membership, without attributing a new network run to each mask.
+fn signatures(rows: &[Pair], world: u64, work: &mut usize) -> [u128; 64] {
+    assert_eq!(rows.len(), TRAIN);
+    let mut table = [0; 64];
+    for gate in GATES {
+        let votes = predict_logic(rows, world, u16::MAX, gate, work);
+        for wire in 0..16 {
+            table[usize::from(gate.code()) * 16 + wire] =
+                guard::pack(votes.iter().map(|&v| v & (1 << wire) != 0));
+        }
+    }
+    table
+}
+
+pub(crate) fn audit() {
+    println!("seed,swaps,gate,source,ambiguous0,ambiguous1,ambiguous2");
+    let mut work = 0;
+    let mut cases = 0;
+    for seed in 2 * SEEDS..3 * SEEDS {
+        let keys = split(seed);
+        let pilot = sample(seed);
+        let pilot_mask = pilot.iter().fold(0u128, |m, &i| m | (1 << i));
+        assert_eq!(pilot_mask.count_ones() as usize, PILOT);
+        for swaps in 0..=5 {
+            let rows = contrasts(&keys[..TRAIN], swaps);
+            let world = 0x444a_4100_0000 + seed * 8 + swaps as u64;
+            let table = signatures(&rows, world, &mut work);
+            // At most 37 distinct pilot perturbations for each teacher.
+            // Reuse the screen only for identical observed pilot labels.
+            let mut screens = [None; 1 << PILOT];
+            for gate in GATES {
+                for source in (1..8).chain(9..16) {
+                    let t = Teacher { gate, source };
+                    let clean = guard::pack(rows.iter().map(|&p| t.target(p)));
+                    let id = 16 * usize::from(gate.code()) + source;
+                    assert_eq!(table[id], clean);
+                    let mut ambiguous = [0; RADIUS + 1];
+                    for flips in guard::patterns() {
+                        let observed = clean ^ flips;
+                        let key =
+                            guard::pack(pilot.iter().map(|&i| observed >> i & 1 != 0)) as usize;
+                        let proposed = *screens[key].get_or_insert_with(|| {
+                            let wires = screen(&pilot.map(|i| (rows[i], observed >> i & 1 != 0)));
+                            u64::from(wires) * 0x0001_0001_0001_0001
+                        });
+                        let mut full = 0u64;
+                        for (i, column) in table.iter().enumerate() {
+                            if (column ^ observed).count_ones() <= RADIUS as u32 {
+                                full |= 1 << i
+                            }
+                        }
+                        assert_ne!(full & (1 << id), 0);
+                        assert_eq!(full & proposed, full);
+                        ambiguous[flips.count_ones() as usize] +=
+                            usize::from(full.count_ones() > 1);
+                        cases += 1;
+                    }
+                    let [a, b, c] = ambiguous;
+                    println!("{seed},{swaps},{gate:?},{source},{a},{b},{c}");
+                }
+            }
+        }
+    }
+    eprintln!("checked {cases} perturbations using {work} training episodes");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

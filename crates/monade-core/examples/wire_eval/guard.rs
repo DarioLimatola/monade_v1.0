@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 
 const LIMIT: u32 = 2;
 
-fn patterns() -> impl Iterator<Item = u128> {
+pub(super) fn patterns() -> impl Iterator<Item = u128> {
     std::iter::once(0)
         .chain((0..TRAIN).map(|i| 1u128 << i))
         .chain((0..TRAIN).flat_map(|i| (0..i).map(move |j| (1u128 << i) | (1u128 << j))))
 }
 
-fn pack(bits: impl Iterator<Item = bool>) -> u128 {
+pub(super) fn pack(bits: impl Iterator<Item = bool>) -> u128 {
     bits.enumerate()
         .fold(0, |mask, (i, value)| mask | (u128::from(value) << i))
 }

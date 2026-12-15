@@ -7,6 +7,7 @@
 //! Use `-- --shortlist-fit ARM` to measure training without evaluation.
 //! Use `-- --joint [ARM]` or `-- --joint-fit ARM` for the unknown gate task.
 //! Use `-- --joint-guard [ARM]` to retain every fit within two errors.
+//! Use `-- --joint-guard-audit` for all zero, one and two-label corruptions.
 #[path = "wire_eval/guard.rs"]
 mod guard;
 #[path = "wire_eval/shortlist.rs"]
@@ -267,6 +268,7 @@ fn main() {
     match std::env::args().skip(1).collect::<Vec<_>>().as_slice() {
         [] => (),
         [flag] if flag == "--guard" => return guard::run(),
+        [flag] if flag == "--joint-guard-audit" => return shortlist::joint::budget::audit(),
         [flag] if flag == "--joint-guard" => return shortlist::joint::budget::run(None),
         [flag, arm] if flag == "--joint-guard" => return shortlist::joint::budget::run(Some(arm)),
         [flag] if flag == "--joint" => return shortlist::joint::run(None, false),
@@ -278,7 +280,7 @@ fn main() {
             return shortlist::run(Some(arm), flag == "--shortlist-fit")
         }
         _ => {
-            eprintln!("usage: wire_eval [--guard | --shortlist [ARM] | --shortlist-fit ARM | --joint [ARM] | --joint-fit ARM | --joint-guard [ARM]]");
+            eprintln!("usage: wire_eval [--guard | --shortlist [ARM] | --shortlist-fit ARM | --joint [ARM] | --joint-fit ARM | --joint-guard [ARM] | --joint-guard-audit]");
             std::process::exit(2);
         }
     }
