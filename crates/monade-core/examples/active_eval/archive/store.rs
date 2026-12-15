@@ -76,7 +76,7 @@ impl Bank {
             self.changed(table, change).as_ref() == Ok(next)
         })
     }
-    fn health(&self, table: &Columns) -> Checked<()> {
+    pub(super) fn health(&self, table: &Columns) -> Checked<()> {
         // Test latent entries as well, even when both are asleep.
         for e in &self.0 {
             let one = 1 << e.p;
@@ -201,7 +201,7 @@ impl Image {
                 let min = from.0.len() + from.0.iter().filter(|e| !e.active).count();
                 let earliest = min as u64 + u64::from(flag);
                 if generation < earliest
-                    || (generation - earliest) % 2 != 0
+                    || !(generation - earliest).is_multiple_of(2)
                     || !from.adjacent(to, table)
                 {
                     return Err("invalid transition");

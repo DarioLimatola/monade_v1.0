@@ -70,3 +70,10 @@ for a third, all axiom-free. The general disjoint-support counting lemma
 uses `propext`, `Classical.choice` and `Quot.sound`. Rust separately checks
 the finite design and the execution graphs. These proofs do not establish
 Rust refinement or transcript authenticity.
+
+`Archive.lean` checks strict masking (using `propext`), substitution at a
+verified exit, the missing-wrapper XOR shortcut, consensus conditional on
+retaining the target and exact rechecking of excluded programs. The last
+four proofs are axiom-free. The model assumes pure same-tick evaluation and
+consistent role binding. It does not certify the Rust loader, evidence
+provenance, archive admission or discovery of a relevant context.

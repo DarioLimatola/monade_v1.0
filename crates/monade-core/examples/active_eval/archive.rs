@@ -5,7 +5,10 @@ use monade_core::mix::mix64;
 mod graph;
 #[path = "archive/store.rs"]
 pub(super) mod store;
+#[path = "archive/transfer.rs"]
+mod transfer;
 use graph::{audit, truth, Columns, Mode, ALL, MOVED, ORIGINAL};
+pub(super) use transfer::census;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Trace {

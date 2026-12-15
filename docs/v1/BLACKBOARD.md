@@ -273,3 +273,7 @@ Nine real read-only specialist reviews. ARCH requires distinct execution and sea
 ### PA persistence boundary
 
 A fresh single-writer directory, checked generation and canonical entries. Decode and replay before same-directory rename. A digest retained separately is needed to recognize stale valid images. Unkeyed hashes do not authenticate a writer. No concurrent writer, power-loss or production recovery guarantee. Failure reports the restore error after checking expanded execution. Dormant entries retain evidence and stop sharing. Rollback restores the prior bank with increasing generation. Next integrate the cut census with the validated bank and keep the target out of selection.
+
+### PA transfer decision
+
+Replicated the independent counts including the foreign singleton and off-family failures. Archive-selected search stays in shadow. Correctness requires a retained teacher. An exact complement scan restores the full in-family result at full candidate cost. Keep domain shift and missing-wrapper leakage as explicit blockers to an efficacy claim. No automatic activation in production. Formal results apply to the pure model only. Pin the four new recovery reports separately from earlier evidence.
