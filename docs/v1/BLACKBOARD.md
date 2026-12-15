@@ -285,3 +285,7 @@ Coordinator scope limited to active_eval transfer controls, recovery checks and 
 ### PA-SHADOW decision
 
 Exchanging b/c within the declared alternatives is covered. The separate c/d exchange is a counterexample to extrapolation. Extra local veto discards 512,812 correct joint answers on the six shifted tasks. Do not select automatic activation. The archive is an isolated tested lifecycle. No learned relevance, reliable out-of-family routing or marginal gain over syntax is established.
+
+## Resume at R-P9-RELEVANCE
+
+Current executable scope through bef226a. Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`. PA-SHADOW and the private two-slot lifecycle are reproducible. Next test whether any candidate earns admission under a matched syntax baseline once discovery, lookup, metadata, recovery and abstentions are charged. Require selection from observed evidence without a supplied relevant prefix, a matched no-archive control, wrong contexts, novel wrappers without a missing-wrapper cue and an independent withheld source. Keep earlier production and WP gates. A null result is acceptable. No automatic promotion, no ABI change, no attribution of this reconstruction to the missing archive.
