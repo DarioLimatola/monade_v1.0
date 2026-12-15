@@ -469,3 +469,7 @@ Clean recovery/pr9-active 1c2bc20 with e25e6e7 ancestor. No stash. cargo test --
 ### R-P9-RELEVANCE fixed-cut trial
 
 Latest remote checkpoint 1c2bc20 confirmed, develop and main unchanged. Added five-role remapped Tensor8 panels, 243 ternary inputs, 36 bounded archive trials and actual byte reload through the existing digest/health checks. cargo test --locked -p monade-core --example active_eval relevance passed three tests. Targeted Clippy passed. Full vs restricted on held outer OR/XOR gives 8,633,700 correct and zero wrong vs 9,248,866 correct and 430,412 wrong. 104,903 of 182,338 sole prefix choices were foreign. Verified per-case equality with matched syntax and after exact exclusion rechecking. All development pairs rejected. Two distinct sleep changes per bank retain evidence and restore unrestricted held results. A separate majority source outside the grammar still defeats Full. No archive-specific benefit established. Next active query control.
+
+### REL active control after e804f1b
+
+Six relevance tests passed. Balanced queries resolve all 81 in-family programs, 47 after six and 34 after seven queries. At the eight-query budget 1,944/1,944 held bits are correct, with exact replay from 729 transcript prefixes. Nine majority teachers outside the family yield 26 wrong with no abstention. The query policy uses the whole candidate table. It needs no bank. A fixed nonadaptive design for the entire family needs 16 observations by 16 disjoint disagreement supports, with 0xaaaaaaaa sufficient.

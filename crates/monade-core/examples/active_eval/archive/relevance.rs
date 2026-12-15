@@ -1,6 +1,8 @@
 //! Candidate selection without task identity. A two-prefix proposal is
 //! evaluated in shadow alongside a matched, transient syntax graph.
 use super::{audit, mix64, sources, store::Trial, Checked, Mode, ALL, ORIGINAL};
+#[path = "relevance/active.rs"]
+pub(crate) mod active;
 #[path = "relevance/panel.rs"]
 mod panel;
 use panel::{build, Panel};
