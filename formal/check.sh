@@ -12,6 +12,7 @@ lake env lean Temporal.lean
 lake env lean WireGuard.lean
 lake env lean Shortlist.lean
 lake env lean Active.lean
+lake env lean Context.lean
 (cd .. && cargo run --locked --quiet -p monade-core --example d34_vectors) > "$work/rows"
 lake env lean --run Conformance.lean < "$work/rows"
 

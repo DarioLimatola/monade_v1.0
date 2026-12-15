@@ -56,3 +56,17 @@ The converse can fail because the diagonal excludes mixed sources.
 An example shows why choosing the wrong component can give the opposite
 answer. The assignment of rows to contexts remains an assumption. No
 result proves Rust refinement, the measured query count or speaker identity.
+
+## Recovery obligations
+
+`Shortlist.lean` checks that an aligned pilot bounded by the total training
+loss never drops a candidate within the declared budget. The implication
+uses `propext` and `Quot.sound`. Excluding equality can lose a valid fit.
+Correct predictions additionally require that the true teacher survives.
+
+`Context.lean` reconstructs the ordered replay implication, preservation
+when feedback is missing and a concrete substitution of two responders
+for a third, all axiom-free. The general disjoint-support counting lemma
+uses `propext`, `Classical.choice` and `Quot.sound`. Rust separately checks
+the finite design and the execution graphs. These proofs do not establish
+Rust refinement or transcript authenticity.
