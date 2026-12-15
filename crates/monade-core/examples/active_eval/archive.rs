@@ -3,6 +3,8 @@ use super::Checked;
 use monade_core::mix::mix64;
 #[path = "archive/graph.rs"]
 mod graph;
+#[path = "archive/relevance.rs"]
+pub(super) mod relevance;
 #[path = "archive/store.rs"]
 pub(super) mod store;
 #[path = "archive/transfer.rs"]

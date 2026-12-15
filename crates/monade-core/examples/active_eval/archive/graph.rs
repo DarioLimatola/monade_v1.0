@@ -35,7 +35,7 @@ pub(super) fn truth(id: usize) -> u16 {
     })
 }
 
-fn read(net: &Network, id: UnitId) -> Checked<Option<bool>> {
+pub(super) fn read(net: &Network, id: UnitId) -> Checked<Option<bool>> {
     let (b, k) = net.output(id).ok_or("missing archive exit")?.parts();
     Ok((k & 1 != 0).then_some(b & 1 != 0))
 }

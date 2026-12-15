@@ -225,10 +225,13 @@ impl Image {
         File::open(path)
             .and_then(|f| f.take((MAX + 1) as u64).read_to_end(&mut data))
             .map_err(|_| "archive read")?;
-        if blake3::hash(&data) != expected {
+        Self::verify(&data, expected, table)
+    }
+    fn verify(data: &[u8], expected: blake3::Hash, table: &Columns) -> Checked<Self> {
+        if blake3::hash(data) != expected {
             return Err("unexpected archive identity");
         }
-        let image = Self::decode(&data, table)?;
+        let image = Self::decode(data, table)?;
         image.live.health(table)?;
         if let Some(old) = &image.prior {
             old.health(table)?
@@ -322,6 +325,36 @@ pub(crate) fn resume(dir: &Path, digest: &str) -> Checked<()> {
     };
     image.report();
     Ok(())
+}
+
+// A trial retains the verified generation for subsequent sleep changes.
+// Keep all evidence and serialization details outside the selector.
+pub(super) struct Trial(Image);
+impl Trial {
+    pub(super) fn pair(table: &Columns, a: Evidence, b: Evidence) -> Checked<Self> {
+        let image = Image::default()
+            .next(table, Some(Change::Admit(a)))?
+            .next(table, Some(Change::Admit(b)))?;
+        Self::reload(image, table)
+    }
+    fn reload(image: Image, table: &Columns) -> Checked<Self> {
+        let bytes = image.encode();
+        let checked = Image::verify(&bytes, image.digest(), table)?;
+        if checked != image {
+            return Err("trial readback");
+        }
+        Ok(Self(checked))
+    }
+    pub(super) fn mask(&self) -> u16 {
+        self.0.live.mask()
+    }
+    pub(super) fn bytes(&self) -> usize {
+        self.0.encode().len()
+    }
+    pub(super) fn sleep(&mut self, table: &Columns, p: usize) -> Checked<()> {
+        *self = Self::reload(self.0.next(table, Some(Change::Sleep(p)))?, table)?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

@@ -465,3 +465,7 @@ Next command on recovery/pr9-active is `cargo test --locked -p monade-core --exa
 ## R-P9-RELEVANCE baseline
 
 Clean recovery/pr9-active 1c2bc20 with e25e6e7 ancestor. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 18 tests. Use the private P9 lifecycle to test selection without a supplied relevant prefix.
+
+### R-P9-RELEVANCE fixed-cut trial
+
+Latest remote checkpoint 1c2bc20 confirmed, develop and main unchanged. Added five-role remapped Tensor8 panels, 243 ternary inputs, 36 bounded archive trials and actual byte reload through the existing digest/health checks. cargo test --locked -p monade-core --example active_eval relevance passed three tests. Targeted Clippy passed. Full vs restricted on held outer OR/XOR gives 8,633,700 correct and zero wrong vs 9,248,866 correct and 430,412 wrong. 104,903 of 182,338 sole prefix choices were foreign. Verified per-case equality with matched syntax and after exact exclusion rechecking. All development pairs rejected. Two distinct sleep changes per bank retain evidence and restore unrestricted held results. A separate majority source outside the grammar still defeats Full. No archive-specific benefit established. Next active query control.
