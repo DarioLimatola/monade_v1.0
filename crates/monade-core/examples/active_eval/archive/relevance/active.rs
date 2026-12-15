@@ -293,6 +293,44 @@ mod tests {
         }
     }
     #[test]
+    fn score_only_rows_held_by_both_policies() {
+        let full = build(ALL, true).unwrap();
+        let pad = Plan::new(&full.columns);
+        let mut challenge = Plan::new(&full.columns);
+        challenge.challenge = Some(full.prefix_bits);
+        let mut baseline = Score::default();
+        let mut challenged = Score::default();
+        let mut changes = [0; 2];
+        for y in outside(&full) {
+            let read = |r: u8| y >> r & 1 != 0;
+            let a = pad.episode(&[], read).unwrap();
+            let b = challenge.episode(&[], read).unwrap();
+            let observed_by_either = a.seen | b.seen;
+            baseline.add(vote(&full.columns, a.ids), observed_by_either, y);
+            challenged.add(vote(&full.columns, b.ids), observed_by_either, y);
+            changes[0] += usize::from(a.ids != 0 && b.ids == 0);
+            changes[1] += usize::from(a.ids == 0 && b.ids != 0);
+        }
+        assert_eq!(changes, [568, 84]);
+        assert_eq!(
+            baseline,
+            Score {
+                correct: 16591,
+                wrong: 6360,
+                abstain: 29060
+            }
+        );
+        assert_eq!(
+            challenged,
+            Score {
+                correct: 8855,
+                wrong: 2972,
+                abstain: 40184
+            }
+        );
+    }
+
+    #[test]
     fn no_hidden_lookahead() {
         let plan = Plan::new(&build(ALL, true).unwrap().columns);
         let mut ep = plan.episode(&[], |r| teacher(5) >> r & 1 != 0).unwrap();

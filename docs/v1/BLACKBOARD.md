@@ -311,3 +311,7 @@ Majority stressors exposed false certainty after early identification. Keep the 
 ### REL challenge decision
 
 Keep both query policies in the experiment. Confirmation after a singleton matters, but a novel cell is insufficient and trades coverage for errors. Pure membership preservation and exact restriction are Lean-checked. Stable teacher membership is a hypothesis, not a result of a singleton. Follow-up should compare budgets and explicit costs of abstention against the same hidden support. Never count the larger stress census as independent external evidence.
+
+## Resume at R-P9-CREDIT
+
+R-P9-RELEVANCE through 86428f9 plus the paired regression is a negative admission result and a positive finite active-identification control. Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`. Next design under checkpoint D and WP5. Compare development-only utility credit for distinct verified episodes with a context-permuted control and transient syntax. Require A→B→A retention, matched budgets, paired hidden rows and independently generated held contexts. Keep the 36-bank negative control. No recurrent activation from a confidence score alone, changes to the mixer or archive promotion. The challenge threshold is experimental. Preserve the earlier WP gates.
