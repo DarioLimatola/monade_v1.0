@@ -358,3 +358,5 @@ Next DJ-GUARD. Start with `cargo test --locked -p monade-core --example wire_eva
 ## PR9-ACTIVE independent continuation
 
 Replacement Cloud workspace. Clean work at ba24313, no stash or previous bundle. Explicit fetch after proxy retry restored develop e25e6e7. This is the last available common ancestor. GitHub has no 956c34b object. The evidence and review from PR9-CONTEXT remain in the conversation. The local-only commits up to 4f1dc82 still require their original backup. Keep changes separate for integration. The first wire test attempt lacked Cargo. Restore the pinned toolchain and rerun `cargo test --locked -p monade-core --example wire_eval` before testing active_eval.
+
+Restored Rust 1.97.0. Wire baseline 19/19 passed. Workspace check passed after retrying dependency downloads outside the sandbox proxy. First five active tests passed using rustc --test against the locally built workspace libraries while Cargo held the build lock. They cover all 2592 output bits, aliases, last rejection, malformed prefixes and local class depths. Next run the complete paired census and the wrong-axis control.
