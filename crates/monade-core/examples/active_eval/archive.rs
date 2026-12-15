@@ -3,6 +3,8 @@ use super::Checked;
 use monade_core::mix::mix64;
 #[path = "archive/graph.rs"]
 mod graph;
+#[path = "archive/store.rs"]
+pub(super) mod store;
 use graph::{audit, truth, Columns, Mode, ALL, MOVED, ORIGINAL};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

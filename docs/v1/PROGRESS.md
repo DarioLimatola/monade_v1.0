@@ -437,3 +437,7 @@ Clean recovery/pr9-active 5ce519b confirmed locally and on GitHub, with e25e6e7 
 ### R-P9-ARCHIVE graph and discovery
 
 Added active_eval --archive-health. Two archive tests passed in debug. Real Network outputs on both 0123 and 7546 role layouts agree over 81 strict ternary rows with internal exit checks. Each of the 27 source pairs identifies its shared prefix. Rejected duplicates, non-unique or failed fits, unrelated prefixes and malformed bindings. Measured expanded/syntax/one/two units 81/39/77/73, and 45 for an uncapped all-prefix ceiling. No incremental execution benefit over syntax sharing. Next bounded storage and transfer controls.
+
+### R-P9-ARCHIVE two-slot lifecycle
+
+Workspace baseline cargo check and cargo test --locked --workspace passed (512 tests including docs). Verified e25e6e7 ancestry again after reconnect and preserved graph checkpoint 267c83d on GitHub recovery/pr9-active. Five archive tests passed. Fixed source evidence yields 163 reachable banks, 4,401 attempted changes and 153 admissions, 153 sleeps and 153 wakes. Round-tripped and undid all 459 valid transitions. A→B→A demo retained both evidence pairs through a further sleep and rollback. Image size 50/73/95/117/139 bytes including prior bank when present, version, generation and checksum. Stale and oversized files blocked publication after staging. Recomputed checksums could not bypass structural and evidence tests. Private experimental format only.

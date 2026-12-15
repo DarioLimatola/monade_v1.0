@@ -227,6 +227,16 @@ fn main() -> Checked<()> {
     if matches!(args.as_slice(), [flag] if flag == "--archive-health") {
         return archive::health();
     }
+    if let [flag, dir] = args.as_slice() {
+        if flag == "--archive-demo" {
+            return archive::store::demo(dir.as_ref());
+        }
+    }
+    if let [flag, dir, digest] = args.as_slice() {
+        if flag == "--archive-resume" {
+            return archive::store::resume(dir.as_ref(), digest);
+        }
+    }
     let table = Table::build()?;
     table.validate()?;
     match args.as_slice() {
