@@ -461,3 +461,7 @@ After correcting the row-exchange fold, cargo fmt --all -- --check, cargo clippy
 Linux x86_64, Rust/Cargo 1.97.0, Lean 4.19.0. cargo test --locked --workspace --all-features --release passed 512 ordinary and documentation tests. The debug workspace baseline passed 512. The 81 example tests in each profile are additional. Final bash scripts/check-recovery.sh passed, including every prior report, 25,036,032 joint perturbations and all five archive reports. Five independent process runs per archive, archive-health and archive-shadow reproduced each report byte for byte. Timings were collected under concurrent workspace load and are unsuitable for speed claims. Git diff against e25e6e7 shows changes confined to examples, documentation, formal checks and the recovery script. The main merge e18b104 and develop e25e6e7 still have identical trees.
 
 Next command on recovery/pr9-active is `cargo test --locked -p monade-core --example wire_eval --example active_eval`. Continue WP5 checkpoint D with the admission and relevance controls on BLACKBOARD. Keep the prior 65 local commits marked unavailable and the new experiments separate from that history. No main merge or release.
+
+## R-P9-RELEVANCE baseline
+
+Clean recovery/pr9-active 1c2bc20 with e25e6e7 ancestor. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 18 tests. Use the private P9 lifecycle to test selection without a supplied relevant prefix.
