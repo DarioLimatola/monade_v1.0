@@ -68,14 +68,14 @@ impl Table {
                 *col |= (((yes >> i) & 1) as u32) << r;
             }
         }
-        let mut minimal = Vec::new();
+        let mut minimal = Vec::<u32>::new();
         for (i, &x) in columns.iter().enumerate() {
             for &y in &columns[..i] {
                 let support = x ^ y;
                 if support == 0 {
                     return Err("duplicate programs");
                 }
-                if minimal.iter().any(|&s| support & s == s) {
+                if minimal.iter().any(|&s| s & !support == 0) {
                     continue;
                 }
                 minimal.retain(|&s| s & support != support);
