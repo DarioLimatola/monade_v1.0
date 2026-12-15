@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Linux recovery audit. The comparison covers generated reports only.
+# No source archive, production data or sealed observations are needed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cargo build --locked --release -p monade-core --example wire_eval --example active_eval
+bin="${CARGO_TARGET_DIR:-target}/release/examples"
+
+check_report() {
+    local expected="$1" actual
+    shift
+    actual=$("$@" | sha256sum)
+    if [[ "${actual%% *}" != "$expected" ]]; then
+        printf 'Mismatch for %s, expected %s, got %s\n' "$*" "$expected" "$actual" >&2
+        exit 1
+    fi
+    printf 'Verified %s  %s\n' "$expected" "$*"
+}
+
+# Existing e25e6e7 wire modes and the independently saved active checkpoint.
+check_report 80b8c0847403950e0b941c8447bf0c929e3438d4314294bae5019f4e6e6051ef "$bin/wire_eval"
+check_report 83e07ff7a82df42214e4c4cc70d335282da88d917ee102e2da00bdb09ecc4ec9 "$bin/wire_eval" --guard
+check_report a5b203969cfc18ecbd4225ea1d9137a6b412d19d02cf4c744bc685c26510c299 "$bin/wire_eval" --shortlist
+check_report 8d5b7b13cb659d7832494f646f00570ef8fa71bd56dd6e61edd34a67a5012dc6 "$bin/wire_eval" --shortlist Exact
+check_report d96fdb144135e17f9f140588a2e910b2eebeb5a432d596d3ced97300bf2a5290 "$bin/wire_eval" --joint
+check_report 7f0cd31db0c8f8ba6cc0682d44ef05fa2b0b6fbf5001bac84601cc8aaf2dd5a5 "$bin/active_eval"
+check_report 6a196ed3c8c3bb9a1396d6074e605cb59a5550ca48857008126039fe29e7aef7 "$bin/active_eval" --shift
+"$bin/active_eval" --audit
+
+# Historical evidence from 956c34b. No matching source bundle was available.
+check_report 0f876a1a4bc7d8dfe7256ddf9dd73bad9519eec761a962f2f78dcc93e854e36c "$bin/active_eval" --context-design
+check_report b7668828031cdec476fd142fda9073836f721009bec5cd8055b070cc69263db8 "$bin/active_eval" --context-resume
+for policy in Full One Two; do
+    trace=$("$bin/active_eval" --context-cost "$policy")
+    if [[ "$trace" != fb946d35a8c32530c1c2404195056b5d8305a00d6daa55d903b9f6dbb333823f ]]; then
+        echo "Logical vote trace differs for $policy" >&2
+        exit 1
+    fi
+    echo "Verified logical vote trace for $policy"
+done
+
+# These three hashes refer to the reconstruction, not the unavailable files.
+check_report d10d05dd651f5b38d2f3132fbb54bc956ed68fe45f3b238f30aacc9a57715c6f "$bin/active_eval" --context
+check_report c58d870cf0863c101f7fd09cc88c59cfea3e63fed92e0578ecf264cc27c3b158 "$bin/wire_eval" --joint-guard
+check_report 558c48963c7ba083274159e3d5fd1c3cdadd977797b7c8c80307cbed1016e8b2 "$bin/wire_eval" --joint-guard-audit
