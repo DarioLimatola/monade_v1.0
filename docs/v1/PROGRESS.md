@@ -411,3 +411,9 @@ Three misplaced flips can produce zero survivors or a wrong singleton on the sam
 ## R-DJ-RADIUS
 
 `target/release/examples/wire_eval --joint-guard-audit` covers 16 seeds, six contrast counts (zero to five complementary pairs), 56 teachers and all 4657 perturbations up to radius two. 5376 CSV rows, SHA256 558c48963c7ba083274159e3d5fd1c3cdadd977797b7c8c80307cbed1016e8b2. All 25036032 complete sets matched their filtered sets. Ambiguous by zero, one and two flips respectively 2240, 132160 and 4304384. The independent combinatorial count agreed for every row. The temporal twin differs on d = swaps rows for AND and OR or twice that many for XOR and NOT. With f flips, k of them on differences, include the twin exactly when d+f−2k ≤ 2. The audit used 589824 network episodes, reusing 64 signatures over each training set, keyed pilot observations and bitset distances. Do not equate reported perturbations to network calls.
+
+## R-DJ regression and R-CTX-DESIGN
+
+The default, --guard, --shortlist, --shortlist Exact and --joint CSVs matched the saved 660b2c0 binary byte for byte. --joint-fit Exact and --shortlist-fit Exact remained silent. Repeated --joint-guard identical. Lean conformance passed 1807 vectors, both negative controls and axiom checks. All 23 wire tests passed.
+
+`cargo run --locked --release -p monade-core --example active_eval -- --context-design` reproduced the 19683-row PR9-CONTEXT design CSV exactly. SHA256 0f876a1a4bc7d8dfe7256ddf9dd73bad9519eec761a962f2f78dcc93e854e36c as originally recorded. New implementation uses the two separate conversational marginals. Recovered behavioral evidence only. The 96 silent shifts still include six false identifications of a third function. Eight active tests passed.

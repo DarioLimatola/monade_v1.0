@@ -1,5 +1,6 @@
 //! PR9-ACTIVE. Offline queries on the five-role Tensor8 fork.
 //! Run with cargo run --locked --release --example active_eval.
+//! Use --context-design for fixed subsets and the full substitution control.
 //! Use --audit for all replay cuts, --shift for a wrong context assignment,
 //! or --cost Fixed|Low|Challenge|Blocked for one timed policy digest.
 #[path = "active_eval/fork.rs"]
@@ -220,9 +221,10 @@ fn main() -> Checked<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [] => census::census(&table, false, false),
+        [flag] if flag == "--context-design" => census::design(&table),
         [flag] if flag == "--audit" => census::census(&table, false, true),
         [flag] if flag == "--shift" => census::census(&table, true, false),
         [flag, name] if flag == "--cost" => census::cost(&table, name),
-        _ => Err("usage: active_eval [--audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
+        _ => Err("usage: active_eval [--context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
     }
 }

@@ -150,9 +150,82 @@ pub(super) fn cost(t: &Table, name: &str) -> Checked<()> {
     Ok(())
 }
 
+// Fixed schedules from PR9-CONTEXT. Unlike an adaptive episode this
+// diagnostic can observe the entire table or leave several joint IDs.
+fn fixed_case(t: &Table, mask: u32, reply: impl Fn(usize) -> bool) -> Checked<(u128, u32, u32)> {
+    let mut s = State::NEW;
+    for r in 0..32 {
+        if mask >> r & 1 != 0 {
+            s.update(t, r, reply(r))?;
+        }
+    }
+    let (joint, _) = votes(t, s);
+    let mut hits = 0;
+    for r in 0..32 {
+        if joint.answered >> r & 1 != 0 {
+            hits += u32::from((joint.ones >> r & 1 != 0) == reply(r));
+        }
+    }
+    Ok((s.joint(), hits, joint.answered.count_ones()))
+}
+
+pub(super) fn design(t: &Table) -> Checked<()> {
+    let design = t.fixed()?;
+    let low = |m: u32| (1u32 << m.count_ones()) - 1;
+    let first = low(design & 65535) | (low(design >> 16) << 16);
+    println!("left,right,arm,mask,labels,ids,singleton,hits,answers");
+    for a in 0..81 {
+        for b in 0..81 {
+            for (arm, mask) in [("First", first), ("Design", design), ("All", u32::MAX)] {
+                let (ids, hits, answers) = fixed_case(t, mask, speaker(a, b, 16))?;
+                if a == b
+                    && (ids & (1 << a) == 0
+                        || hits != answers
+                        || (arm != "First" && !ids.is_power_of_two()))
+                {
+                    return Err("clean identification failure");
+                }
+                let single = if ids.is_power_of_two() {
+                    ids.trailing_zeros() as i32
+                } else {
+                    -1
+                };
+                println!(
+                    "{a},{b},{arm},{mask:08x},{},{ids:021x},{single},{hits},{answers}",
+                    mask.count_ones()
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_design_distinguishes_functions_but_not_speakers() {
+        let t = Table::build().unwrap();
+        let mask = t.fixed().unwrap();
+        let (mut silent, mut third) = (0, 0);
+        for a in 0..81 {
+            assert_eq!(
+                fixed_case(&t, mask, speaker(a, a, 16)),
+                Ok((1 << a, 18, 18))
+            );
+            for b in 0..81 {
+                let (ids, hits, answers) = fixed_case(&t, u32::MAX, speaker(a, b, 16)).unwrap();
+                assert_eq!((hits, answers), (0, 0));
+                if a != b && ids != 0 {
+                    assert!(ids.is_power_of_two());
+                    silent += 1;
+                    third += usize::from(ids & ((1 << a) | (1 << b)) == 0);
+                }
+            }
+        }
+        assert_eq!((silent, third), (96, 6));
+    }
 
     #[test]
     fn wrong_context_assignment_can_fool_both_votes() {
