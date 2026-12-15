@@ -23,38 +23,169 @@ pub(super) struct Table {
     pub yes: [u128; 32],
 }
 
-impl Table {
-    pub fn build() -> Checked<Self> {
+// A physical node can supply many logical votes. The key is the
+// requested ID mask and whether b is constrained to known false.
+pub(super) struct Fork {
+    net: Network,
+    exits: Vec<(usize, UnitId)>,
+    pub ids: u128,
+    pub folded: bool,
+    pub size: usize,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Fold([usize; 9]);
+
+impl Fold {
+    // Evaluate every candidate left exit on all nine ternary (a,c)
+    // inputs. The equivalence is invalid for any other b.
+    pub fn learn() -> Checked<Self> {
         use Source::{Current, Input};
-        let mut nodes = Vec::with_capacity(WIDTH);
-        let first = OPS.map(|g| append(&mut nodes, g, Input(0), Input(4)));
-        let left = first.map(|x| OPS.map(|h| append(&mut nodes, h, Current(x, 0), Input(1))));
-        let right = OPS.map(|k| append(&mut nodes, k, Input(2), Input(3)));
-        let mut exits = Vec::with_capacity(81);
-        for x in left.into_iter().flatten() {
-            for y in right {
-                for op in OPS {
-                    exits.push(append(&mut nodes, op, Current(x, 0), Current(y, 0)));
-                }
+        let mut nodes = Vec::new();
+        let mut exits = Vec::new();
+        for g in OPS {
+            for h in OPS {
+                let x = append(&mut nodes, g, Input(0), Input(4));
+                exits.push(append(&mut nodes, h, Current(x, 0), Input(1)));
             }
         }
         let mut ctx = Context {
             world: 0x5039,
             episode: 0,
         };
-        let mut net = Network::new(&nodes, WIDTH, ctx)?;
-        let mut yes = [0; 32];
-        for (r, mask) in yes.iter_mut().enumerate() {
-            ctx.episode = r as u64;
+        let mut net = Network::new(&nodes, 18, ctx)?;
+        let mut signatures = [[None; 9]; 9];
+        for i in 0..9 {
+            let (bits, known) = ternary(i, 2);
+            ctx.episode = i as u64;
             net.reset(ctx);
-            net.advance(ctx, Lanes::new(r as u8, 31), WIDTH)?;
-            for (i, &id) in exits.iter().enumerate() {
-                let (value, known) = net.output(id).ok_or("missing output")?.parts();
-                if known & 1 == 0 {
-                    return Err("unknown prediction");
-                }
-                *mask |= u128::from(value & 1) << i;
+            net.advance(ctx, Lanes::new(bits, known | 16), 18)?;
+            for (s, &id) in signatures.iter_mut().zip(&exits) {
+                let (v, k) = net.output(id).ok_or("missing prefix")?.parts();
+                s[i] = (k & 1 != 0).then_some(v & 1 != 0);
             }
+        }
+        let mut reps = [0; 9];
+        for (i, s) in signatures.iter().enumerate() {
+            reps[i] = signatures
+                .iter()
+                .position(|v| v == s)
+                .ok_or("missing representative")?;
+        }
+        Ok(Self(reps))
+    }
+
+    pub fn checked() -> Checked<Self> {
+        let fold = Self::learn()?;
+        let mut full = Fork::build(ALL, None)?;
+        let mut compact = Fork::build(ALL, Some(fold))?;
+        for i in 0..243 {
+            let (bits, known) = ternary(i, 5);
+            let votes = full.step(bits, known)?;
+            let expected = if known != 31 {
+                (0, 0)
+            } else {
+                let yes = (0..81).fold(0u128, |m, id| {
+                    m | (u128::from(oracle(id, bits as usize)) << id)
+                });
+                (ALL, yes)
+            };
+            if votes != expected {
+                return Err("masked oracle mismatch");
+            }
+            if known & 16 != 0 && bits & 16 == 0 && compact.step(bits, known)? != votes {
+                return Err("masked folding mismatch");
+            }
+        }
+        Ok(fold)
+    }
+}
+
+fn ternary(mut i: usize, width: u8) -> (u8, u8) {
+    let (mut value, mut known) = (0, 0);
+    for j in 0..width {
+        let trit = i % 3;
+        if trit != 2 {
+            known |= 1 << j;
+        }
+        if trit == 1 {
+            value |= 1 << j;
+        }
+        i /= 3;
+    }
+    (value, known)
+}
+
+impl Fork {
+    pub fn build(ids: u128, fold: Option<Fold>) -> Checked<Self> {
+        use Source::{Current, Input};
+        if ids == 0 || ids & !ALL != 0 {
+            return Err("invalid logical mask");
+        }
+        let mut nodes = Vec::with_capacity(WIDTH);
+        let mut exits = Vec::with_capacity(ids.count_ones() as usize);
+        let mut first = [None; 3];
+        let mut left = [None; 9];
+        let mut right = [None; 3];
+        let mut last = [None; 81];
+        for id in 0..81 {
+            if ids >> id & 1 == 0 {
+                continue;
+            }
+            let p = fold.map_or(id / 9, |f| f.0[id / 9]);
+            let (g, h, k, l) = (p / 3, p % 3, id / 3 % 3, id % 3);
+            let x = *first[g].get_or_insert_with(|| append(&mut nodes, OPS[g], Input(0), Input(4)));
+            let y =
+                *left[p].get_or_insert_with(|| append(&mut nodes, OPS[h], Current(x, 0), Input(1)));
+            let z = *right[k].get_or_insert_with(|| append(&mut nodes, OPS[k], Input(2), Input(3)));
+            let out = *last[9 * p + id % 9]
+                .get_or_insert_with(|| append(&mut nodes, OPS[l], Current(y, 0), Current(z, 0)));
+            exits.push((id, out));
+        }
+        let ctx = Context {
+            world: 0x5039,
+            episode: 0,
+        };
+        let net = Network::new(&nodes, WIDTH, ctx)?;
+        Ok(Self {
+            net,
+            exits,
+            ids,
+            folded: fold.is_some(),
+            size: nodes.len(),
+        })
+    }
+
+    pub fn step(&mut self, bits: u8, known: u8) -> Checked<(u128, u128)> {
+        if self.folded && (known & 16 == 0 || bits & 16 != 0) {
+            return Err("invalid fold context");
+        }
+        let ctx = Context {
+            world: 0x5039,
+            episode: u64::from(bits) | (u64::from(known) << 8),
+        };
+        self.net.reset(ctx);
+        self.net.advance(ctx, Lanes::new(bits, known), self.size)?;
+        let (mut valid, mut yes) = (0, 0);
+        for &(i, id) in &self.exits {
+            let (v, k) = self.net.output(id).ok_or("missing output")?.parts();
+            valid |= u128::from(k & 1) << i;
+            yes |= u128::from(v & 1) << i;
+        }
+        Ok((valid, yes))
+    }
+}
+
+impl Table {
+    pub fn build() -> Checked<Self> {
+        let mut graph = Fork::build(ALL, None)?;
+        let mut yes = [0; 32];
+        for (i, mask) in yes.iter_mut().enumerate() {
+            let (valid, v) = graph.step(i as u8, 31)?;
+            if valid != ALL {
+                return Err("unknown prediction");
+            }
+            *mask = v;
         }
         Ok(Self { yes })
     }
