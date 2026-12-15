@@ -281,3 +281,7 @@ Replicated the independent counts including the foreign singleton and off-family
 ### PA-SHADOW follow-up to a09108e
 
 Coordinator scope limited to active_eval transfer controls, recovery checks and documentation. PA-SKEPTIC and PA-SEM identified silent logical rewiring. The 41,031 Full errors justify a bounded second interpretation of the same observations. Predeclare two bindings, original and b/c exchanged. Run the restricted proposal in shadow, compare full unanimity across all surviving (program, binding) pairs, and measure lost coverage on the original tasks. Keep both identities even when truth columns coincide. Test the six prior shifted tasks and all exchanged tasks. Include a held-out swap outside the two-binding assumption. No production routing. Cross-check with a separate truth-table enumeration.
+
+### PA-SHADOW decision
+
+Exchanging b/c within the declared alternatives is covered. The separate c/d exchange is a counterexample to extrapolation. Extra local veto discards 512,812 correct joint answers on the six shifted tasks. Do not select automatic activation. The archive is an isolated tested lifecycle. No learned relevance, reliable out-of-family routing or marginal gain over syntax is established.

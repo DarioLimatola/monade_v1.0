@@ -52,3 +52,4 @@ trap 'rm -rf "$scratch"' EXIT
 check_report 36942d26a08e26566f69c1de994b66d324edaad066b4e53668744455c46a24a8 "$bin/active_eval" --archive-demo "$scratch/archive"
 digest=b94ec2afc015256e000d2011d2931e5db42fd8a0cd62f519d65aec38f914d384
 check_report a481758b069c71cbfedffc2572f6d610b3c73714c67de6ad336ceb1e8d15ef14 "$bin/active_eval" --archive-resume "$scratch/archive" "$digest"
+check_report 8b918acf7938788e2a4170f79ced3c1c0ed1aa21d646a660b0e5c8833a47b34d "$bin/active_eval" --archive-shadow

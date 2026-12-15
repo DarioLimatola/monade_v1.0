@@ -8,7 +8,7 @@ pub(super) mod store;
 #[path = "archive/transfer.rs"]
 mod transfer;
 use graph::{audit, truth, Columns, Mode, ALL, MOVED, ORIGINAL};
-pub(super) use transfer::census;
+pub(super) use transfer::{census, shadow};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Trace {
