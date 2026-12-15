@@ -307,3 +307,7 @@ Nine read-only reviews integrated. ARCH and RUST require exact survivor parity a
 ### REL challenge follow-up
 
 Majority stressors exposed false certainty after early identification. Keep the existing lowest-row padding control. Spend remaining budget on previously unseen (inferred prefix output,d,e) cells with deterministic lowest-row tie breaking, use full checks on every reply and abstain if contradicted. Freeze this rule before the next test. Evaluate all 256 Boolean continuations of three bits for all nine actual source prefixes, separate in-language functions, keep identities and count overlap. The extra source is synthetic. No external empirical corroboration claim.
+
+### REL challenge decision
+
+Keep both query policies in the experiment. Confirmation after a singleton matters, but a novel cell is insufficient and trades coverage for errors. Pure membership preservation and exact restriction are Lean-checked. Stable teacher membership is a hypothesis, not a result of a singleton. Follow-up should compare budgets and explicit costs of abstention against the same hidden support. Never count the larger stress census as independent external evidence.

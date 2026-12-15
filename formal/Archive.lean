@@ -64,4 +64,35 @@ theorem recheck {H : Type} (fits selected : H → Prop) (i : H)
 #guard_msgs in
 #print axioms recheck
 
+/-- Identification by restriction is exact only if every excluded
+candidate fails. Existence of a survivor is a separate obligation. -/
+theorem restriction {H P : Type} [DecidableEq P]
+    (fits : H → Prop) (key : H → P) (p : P) :
+    (∀ i, (key i = p ∧ fits i) ↔ fits i) ↔
+      (∀ i, key i ≠ p → ¬fits i) := by
+  constructor
+  · intro same i outside ok
+    exact outside (((same i).mpr ok).1)
+  · intro excluded i
+    constructor
+    · exact And.right
+    · intro ok
+      by_cases inside : key i = p
+      · exact ⟨inside,ok⟩
+      · exact False.elim (excluded i inside ok)
+
+/-- A further truthful query cannot remove the target, regardless of
+how its row was chosen. -/
+theorem retain {H R : Type} (fits : H → Prop) (predict : H → R → Bool)
+    (teacher : H) (row : R) (survives : fits teacher)
+    (value : Bool) (truthful : value = predict teacher row) :
+    (fun i => fits i ∧ predict i row = value) teacher :=
+  ⟨survives, truthful.symm⟩
+
+/-- info: 'Monade.Archive.restriction' does not depend on any axioms -/
+#guard_msgs in
+#print axioms restriction
+/-- info: 'Monade.Archive.retain' does not depend on any axioms -/
+#guard_msgs in
+#print axioms retain
 end Monade.Archive

@@ -24,10 +24,12 @@ struct Episode {
 
 struct Plan {
     yes: [u128; 32],
+    challenge: Option<[u8; 9]>,
 }
 impl Plan {
     fn new(t: &Columns) -> Self {
         Self {
+            challenge: None,
             yes: std::array::from_fn(|r| {
                 indices(FULL)
                     .filter(|&i| t[i] >> r & 1 != 0)
@@ -36,10 +38,23 @@ impl Plan {
         }
     }
     // Binary split nearest half. Lowest available row breaks ties and
-    // pads the fixed measurement budget after resolution or contradiction.
+    // pads the fixed budget unless there is a new cell to challenge.
     fn choose(&self, ids: u128, seen: u32) -> Checked<(u8, u32)> {
         if seen == u32::MAX {
             return Err("no available query");
+        }
+        if let Some(exits) = &self.challenge {
+            if ids.count_ones() == 1 {
+                let p = ids.trailing_zeros() as usize / 9;
+                let cell = |r: usize| 1u8 << ((r >> 3) * 2 + usize::from(exits[p] >> (r & 7) & 1));
+                let covered = indices(u128::from(seen)).fold(0u8, |m, r| m | cell(r));
+                for r in 0..32 {
+                    if covered & cell(r) == 0 {
+                        return Ok((r as u8, r as u32 + 1));
+                    }
+                }
+                return Ok((seen.trailing_ones() as u8, 32));
+            }
         }
         if ids.count_ones() <= 1 {
             return Ok((seen.trailing_ones() as u8, 0));
@@ -100,9 +115,7 @@ struct Summary {
     replays: usize,
 }
 
-fn evaluate(stress: bool) -> Checked<Summary> {
-    let full = build(ALL, true)?;
-    let plan = Plan::new(&full.columns);
+fn panels() -> Checked<Vec<super::Panel>> {
     let source = audit(ALL, Mode::Expanded, ORIGINAL)?.columns;
     let mut banks = Vec::with_capacity(36);
     for a in 0..9 {
@@ -111,9 +124,35 @@ fn evaluate(stress: bool) -> Checked<Summary> {
             banks.push(build(trial.mask(), false)?);
         }
     }
+    Ok(banks)
+}
+
+// Test-only truth source. Enumerate all mappings of (h,d,e) to one bit
+// without exposing the mapping or the generating prefix to the plan.
+fn continuation(p: usize, f: u32) -> u32 {
+    (0..32).fold(0, |column, r| {
+        let h = super::apply(
+            p % 3,
+            super::apply(p / 3, r & 1, (r >> 1) & 1),
+            (r >> 2) & 1,
+        );
+        let cell = (r >> 3) * 2 + h;
+        column | ((f >> cell) & 1) << r
+    })
+}
+
+fn evaluate(
+    full: &super::Panel,
+    banks: &[super::Panel],
+    targets: &[u32],
+    challenge: bool,
+) -> Checked<Summary> {
+    let mut plan = Plan::new(&full.columns);
+    if challenge {
+        plan.challenge = Some(full.prefix_bits)
+    }
     let mut summary = Summary::default();
-    for id in 0..if stress { 9 } else { 81 } {
-        let truth = if stress { majority(id) } else { teacher(id) };
+    for &truth in targets {
         let read = |r: u8| truth >> r & 1 != 0;
         let ep = plan.episode(&[], read)?;
         if ep.seen.count_ones() != BUDGET as u32 {
@@ -131,7 +170,12 @@ fn evaluate(stress: bool) -> Checked<Summary> {
             }
             summary.replays += 1;
         }
-        if !stress && ep.ids != 1 << id {
+        if full
+            .columns
+            .iter()
+            .position(|&x| x == truth)
+            .is_some_and(|id| ep.ids != 1 << id)
+        {
             return Err("failed to isolate program");
         }
         if ep.ids == 0 {
@@ -148,7 +192,7 @@ fn evaluate(stress: bool) -> Checked<Summary> {
         summary.score.add(reference, ep.seen, truth);
         // Counterfactual availability only. The development gate does not
         // approve these banks. A contradiction after early resolution vetoes reuse.
-        for bank in &banks {
+        for bank in banks {
             if prefixes(ep.ids).count_ones() == 1 && ep.ids & !bank.ids == 0 {
                 summary.bank_hits += 1;
                 if vote(&bank.columns, ep.ids) != reference {
@@ -160,19 +204,43 @@ fn evaluate(stress: bool) -> Checked<Summary> {
     Ok(summary)
 }
 
+fn outside(full: &super::Panel) -> Vec<u32> {
+    (0..9)
+        .flat_map(|p| (0..256).map(move |f| continuation(p, f)))
+        .filter(|col| !full.columns.contains(col))
+        .collect()
+}
+
 pub(crate) fn run() -> Checked<()> {
-    println!("source,first_prefix,depth,teachers");
-    for (name, stress) in [("family", false), ("majority", true)] {
-        let s = evaluate(stress)?;
-        for (prefix, counts) in [(true, s.prefix_depth), (false, s.depth)] {
-            for (depth, count) in counts.iter().enumerate().skip(1) {
-                println!("{name},{prefix},{depth},{count}");
-            }
+    let full = build(ALL, true)?;
+    let banks = panels()?;
+    println!("source,challenge,targets,correct,wrong,abstain,contradictions,scans,bank_hits,replays,prefix5,prefix6,prefix7,program6,program7");
+    for (name, targets) in [
+        ("family", (0..81).map(teacher).collect::<Vec<_>>()),
+        ("majority", (0..9).map(majority).collect()),
+        ("outside", outside(&full)),
+    ] {
+        for challenge in [false, true] {
+            let s = evaluate(&full, &banks, &targets, challenge)?;
+            let Score {
+                correct,
+                wrong,
+                abstain,
+            } = s.score;
+            println!(
+                "{name},{challenge},{},{correct},{wrong},{abstain},{},{},{},{},{},{},{},{},{}",
+                targets.len(),
+                s.empty,
+                s.scans,
+                s.bank_hits,
+                s.replays,
+                s.prefix_depth[5],
+                s.prefix_depth[6],
+                s.prefix_depth[7],
+                s.depth[6],
+                s.depth[7]
+            );
         }
-        eprintln!(
-            "{name} score={:?} empty={} scans={} bank_hits={} replays={}",
-            s.score, s.empty, s.scans, s.bank_hits, s.replays
-        );
     }
     Ok(())
 }
@@ -182,20 +250,47 @@ mod tests {
     use super::*;
     #[test]
     fn exact_active_depth_and_replay() {
-        let s = evaluate(false).unwrap();
-        assert_eq!((s.depth[6], s.depth[7]), (47, 34));
+        let full = build(ALL, true).unwrap();
+        let banks = panels().unwrap();
+        let targets = outside(&full);
+        assert_eq!(targets.len(), 2223);
         assert_eq!(
-            s.score,
-            Score {
-                correct: 81 * 24,
-                wrong: 0,
-                abstain: 0
-            }
+            targets
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            2095
         );
-        assert_eq!((s.replays, s.bank_hits), (729, 648));
-        let shift = evaluate(true).unwrap();
-        assert_eq!(shift.replays, 81);
-        assert!(shift.empty > 0 || shift.score.wrong > 0);
+        for challenge in [false, true] {
+            let s = evaluate(&full, &banks, &full.columns, challenge).unwrap();
+            assert_eq!((s.depth[6], s.depth[7]), (47, 34));
+            assert_eq!(&s.prefix_depth[5..8], &[36, 35, 10]);
+            assert_eq!(
+                s.score,
+                Score {
+                    correct: 81 * 24,
+                    wrong: 0,
+                    abstain: 0
+                }
+            );
+            assert_eq!((s.replays, s.bank_hits), (729, 648));
+            let shift = evaluate(&full, &banks, &targets, challenge).unwrap();
+            assert_eq!(shift.replays, 9 * 2223);
+            let result = (
+                shift.empty,
+                shift.score.correct,
+                shift.score.wrong,
+                shift.score.abstain,
+            );
+            assert_eq!(
+                result,
+                if challenge {
+                    (1712, 9208, 3056, 41088)
+                } else {
+                    (1228, 16952, 6928, 29472)
+                }
+            );
+        }
     }
     #[test]
     fn no_hidden_lookahead() {

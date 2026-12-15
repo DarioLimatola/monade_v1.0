@@ -7,6 +7,7 @@ use monade_core::ticks::{Context, Lanes, Network, Source};
 
 pub(super) struct Panel {
     pub ids: u128,
+    pub prefix_bits: [u8; 9],
     pub columns: Columns,
     pub units: usize,
 }
@@ -48,6 +49,7 @@ pub(super) fn build(mask: u16, syntax: bool) -> Checked<Panel> {
         episode: 0,
     };
     let mut net = Network::new(&nodes, units, ctx)?;
+    let mut prefix_bits = [0; 9];
     let mut columns = [0; 81];
     let map = |v: u8| {
         layout
@@ -66,11 +68,15 @@ pub(super) fn build(mask: u16, syntax: bool) -> Checked<Panel> {
             let prefix = OPS[p % 3].apply(OPS[p / 3].apply(r & 1 != 0, r & 2 != 0), r & 4 != 0);
             let inner = OPS[id / 3 % 3].apply(prefix, r & 8 != 0);
             let outer = OPS[id % 3].apply(inner, r & 16 != 0);
-            if read(&net, h)? != (known & 7 == 7).then_some(prefix)
+            let exit = read(&net, h)?;
+            if exit != (known & 7 == 7).then_some(prefix)
                 || read(&net, x)? != (known & 15 == 15).then_some(inner)
                 || vote != (known == 31).then_some(outer)
             {
                 return Err("relevance masked exit");
+            }
+            if exit == Some(true) {
+                prefix_bits[p] |= 1 << (r & 7)
             }
             if vote == Some(true) {
                 columns[id] |= 1 << r
@@ -79,6 +85,7 @@ pub(super) fn build(mask: u16, syntax: bool) -> Checked<Panel> {
     }
     Ok(Panel {
         ids,
+        prefix_bits,
         columns,
         units,
     })

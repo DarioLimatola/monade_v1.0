@@ -473,3 +473,9 @@ Latest remote checkpoint 1c2bc20 confirmed, develop and main unchanged. Added fi
 ### REL active control after e804f1b
 
 Six relevance tests passed. Balanced queries resolve all 81 in-family programs, 47 after six and 34 after seven queries. At the eight-query budget 1,944/1,944 held bits are correct, with exact replay from 729 transcript prefixes. Nine majority teachers outside the family yield 26 wrong with no abstention. The query policy uses the whole candidate table. It needs no bank. A fixed nonadaptive design for the entire family needs 16 observations by 16 disjoint disagreement supports, with 0xaaaaaaaa sufficient.
+
+### REL adaptive challenge from 2b51443
+
+Verified GitHub recovery/pr9-active at 2b51443. Implemented the unseen-cell challenge with internal exit bits read from the network. The first compilation exposed a fold returning unit, corrected before measurements. Pinned Rust 1.97.0 formatting, workspace Clippy with warnings denied and 87 example tests each in debug and release passed. bash formal/check.sh passed under Lean 4.19.0 with two additional axiom-free restriction/retention theorems, 1,807 D34 vectors and both negative controls.
+
+Over all 2,223 external continuation identities, the challenge detects 1,712 contradictions vs 1,228 for padding. Wrong held answers fall from 6,928 to 3,056, correct answers from 16,952 to 9,208 and abstentions increase from 29,472 to 41,088. Both policies still err on 26 of the 216 majority bits. Independent Python counts agree. Replay checks all nine transcript lengths with no duplicated measurement. No reliable shift detector or production improvement established.

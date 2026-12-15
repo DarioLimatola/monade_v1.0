@@ -77,3 +77,10 @@ retaining the target and exact rechecking of excluded programs. The last
 four proofs are axiom-free. The model assumes pure same-tick evaluation and
 consistent role binding. It does not certify the Rust loader, evidence
 provenance, archive admission or discovery of a relevant context.
+
+For R-P9-RELEVANCE the same file also checks `restriction` and `retain`.
+Restricting to a prefix preserves the complete set of fits precisely when
+no excluded program fits. A truthful additional observation preserves a
+fitting teacher for any queried row. Both results are axiom-free. The
+finite 16-row fixed lower bound and adaptive depths are separate Rust
+checks. The proofs do not assume that a fitting teacher always exists.
