@@ -2,6 +2,9 @@
 //! A unique fit means one best supplied configuration within the search.
 use super::*;
 
+#[path = "joint_guard.rs"]
+pub(crate) mod budget;
+
 const GATES: [Logic; 4] = [Logic::And, Logic::Or, Logic::Xor, Logic::Not];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,7 +60,7 @@ impl Teacher {
     }
 }
 
-fn train(route: Route, seed: u64, world: u64, pairs: &[Pair], y: &[bool]) -> Search {
+fn candidates(route: Route, seed: u64, pairs: &[Pair], y: &[bool]) -> (Proposal, &'static [Logic]) {
     let arm = match route {
         Route::Full | Route::GateOnly | Route::WireOnly => Arm::Full,
         Route::Exact => Arm::Exact,
@@ -74,6 +77,11 @@ fn train(route: Route, seed: u64, world: u64, pairs: &[Pair], y: &[bool]) -> Sea
     } else {
         &GATES
     };
+    (proposal, gates)
+}
+
+fn train(route: Route, seed: u64, world: u64, pairs: &[Pair], y: &[bool]) -> Search {
+    let (proposal, gates) = candidates(route, seed, pairs, y);
     search(proposal, route == Route::Exact, world, pairs, y, gates)
 }
 
@@ -85,6 +93,19 @@ fn assess(
     teacher: Teacher,
     episodes: &mut usize,
 ) -> Score {
+    assess_by(leaders, world, rows, |p| teacher.target(p), episodes)
+}
+
+fn assess_by(
+    leaders: u64,
+    world: u64,
+    rows: &[Pair],
+    target: impl Fn(Pair) -> bool,
+    episodes: &mut usize,
+) -> Score {
+    if leaders == 0 {
+        return Score::default();
+    }
     let mut counts = vec![0u32; rows.len()];
     for gate in GATES {
         let mask = (leaders >> (16 * gate.code())) as u16;
@@ -100,7 +121,7 @@ fn assess(
     for (count, &p) in counts.into_iter().zip(rows) {
         if count == 0 || count == leaders.count_ones() {
             result.answered += 1;
-            result.hits += usize::from((count != 0) == teacher.target(p));
+            result.hits += usize::from((count != 0) == target(p));
         }
     }
     result
