@@ -433,3 +433,7 @@ Recovery gate `bash scripts/check-recovery.sh` passed. Keep the historical hashe
 ## R-P9-ARCHIVE baseline
 
 Clean recovery/pr9-active 5ce519b confirmed locally and on GitHub, with e25e6e7 in history. Remote develop e25e6e7, main e18b104. No stash. `cargo test --locked -p monade-core --example wire_eval --example active_eval` passed 23 and 10 tests. Proceed with a bounded new archive under active_eval. No assertion that this is the missing historical format.
+
+### R-P9-ARCHIVE graph and discovery
+
+Added active_eval --archive-health. Two archive tests passed in debug. Real Network outputs on both 0123 and 7546 role layouts agree over 81 strict ternary rows with internal exit checks. Each of the 27 source pairs identifies its shared prefix. Rejected duplicates, non-unique or failed fits, unrelated prefixes and malformed bindings. Measured expanded/syntax/one/two units 81/39/77/73, and 45 for an uncapped all-prefix ceiling. No incremental execution benefit over syntax sharing. Next bounded storage and transfer controls.

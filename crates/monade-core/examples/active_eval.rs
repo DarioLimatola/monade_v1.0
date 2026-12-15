@@ -5,6 +5,9 @@
 //! Use --context-design for fixed subsets and the full substitution control.
 //! Use --audit for all replay cuts, --shift for a wrong context assignment,
 //! or --cost Fixed|Low|Challenge|Blocked for one timed policy digest.
+//! Use --archive-health for the four-role P9 graph audit.
+#[path = "active_eval/archive.rs"]
+mod archive;
 #[path = "active_eval/context.rs"]
 mod context;
 #[path = "active_eval/fork.rs"]
@@ -220,9 +223,12 @@ impl Plan<'_> {
 mod census;
 
 fn main() -> Checked<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if matches!(args.as_slice(), [flag] if flag == "--archive-health") {
+        return archive::health();
+    }
     let table = Table::build()?;
     table.validate()?;
-    let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [] => census::census(&table, false, false),
         [flag,mode] if flag == "--context-cost" => context::measure(mode),

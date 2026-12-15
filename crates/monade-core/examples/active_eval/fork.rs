@@ -6,10 +6,10 @@ use monade_core::{
     ticks::{Context, Lanes, Network, Source, Unit, UnitId},
 };
 
-const OPS: [Logic; 3] = [Logic::And, Logic::Or, Logic::Xor];
+pub(super) const OPS: [Logic; 3] = [Logic::And, Logic::Or, Logic::Xor];
 const WIDTH: usize = 3 + 9 + 3 + 81;
 
-fn append(nodes: &mut Vec<Unit>, op: Logic, a: Source, b: Source) -> UnitId {
+pub(super) fn append(nodes: &mut Vec<Unit>, op: Logic, a: Source, b: Source) -> UnitId {
     let id = UnitId(nodes.len() as u32);
     let mut inputs = [Source::Empty; 8];
     inputs[..2].copy_from_slice(&[a, b]);
@@ -101,7 +101,7 @@ impl Fold {
     }
 }
 
-fn ternary(mut i: usize, width: u8) -> (u8, u8) {
+pub(super) fn ternary(mut i: usize, width: u8) -> (u8, u8) {
     let (mut value, mut known) = (0, 0);
     for j in 0..width {
         let trit = i % 3;
