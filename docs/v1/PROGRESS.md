@@ -429,3 +429,7 @@ The recovered graph compiler keeps one vote for each logical ID. It discovers le
 Post-reconstruction verification on Linux, Rust 1.97.0. Formatting, warnings-denied workspace Clippy, and all 73 example tests in both debug and release passed. This includes 23 wire and 10 active tests. Production code did not change. The earlier full workspace suite remains recorded at 660b2c0. No claim of rerunning ordinary and doc tests for this reconstruction. The active census and role-mismatch CSVs matched 660b2c0 byte for byte and 393660 active prefix cuts passed again. No change to production code, constitution or persistence.
 
 Recovery gate `bash scripts/check-recovery.sh` passed. Keep the historical hashes and the reconstructed baselines separate. Next run `cargo test --locked -p monade-core --example wire_eval --example active_eval` on recovery/pr9-active. R-P9-ARCHIVE remains open, including bounded lifecycle, transfer, retention, recovery of corrupt evidence and the remaining historical macro_eval controls. Do not wait for a missing bundle to run independent work. Preserve the current branch if a historical copy becomes available.
+
+## R-P9-ARCHIVE baseline
+
+Clean recovery/pr9-active 5ce519b confirmed locally and on GitHub, with e25e6e7 in history. Remote develop e25e6e7, main e18b104. No stash. `cargo test --locked -p monade-core --example wire_eval --example active_eval` passed 23 and 10 tests. Proceed with a bounded new archive under active_eval. No assertion that this is the missing historical format.
