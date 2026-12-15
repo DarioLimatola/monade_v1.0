@@ -43,3 +43,12 @@ done
 check_report d10d05dd651f5b38d2f3132fbb54bc956ed68fe45f3b238f30aacc9a57715c6f "$bin/active_eval" --context
 check_report c58d870cf0863c101f7fd09cc88c59cfea3e63fed92e0578ecf264cc27c3b158 "$bin/wire_eval" --joint-guard
 check_report 558c48963c7ba083274159e3d5fd1c3cdadd977797b7c8c80307cbed1016e8b2 "$bin/wire_eval" --joint-guard-audit
+
+# Private P9 archive reports and a cold restart in a separate process.
+check_report 76e29dd5c84d22544b889daac08ce093b33ea60628e70363c894c5654d13e43c "$bin/active_eval" --archive-health
+check_report c4ad09593db1ad3bdf02de348ef03abe8632c91149e44c294ae9b98d343ba780 "$bin/active_eval" --archive
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+check_report 36942d26a08e26566f69c1de994b66d324edaad066b4e53668744455c46a24a8 "$bin/active_eval" --archive-demo "$scratch/archive"
+digest=b94ec2afc015256e000d2011d2931e5db42fd8a0cd62f519d65aec38f914d384
+check_report a481758b069c71cbfedffc2572f6d610b3c73714c67de6ad336ceb1e8d15ef14 "$bin/active_eval" --archive-resume "$scratch/archive" "$digest"

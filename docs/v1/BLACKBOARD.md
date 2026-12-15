@@ -277,3 +277,7 @@ A fresh single-writer directory, checked generation and canonical entries. Decod
 ### PA transfer decision
 
 Replicated the independent counts including the foreign singleton and off-family failures. Archive-selected search stays in shadow. Correctness requires a retained teacher. An exact complement scan restores the full in-family result at full candidate cost. Keep domain shift and missing-wrapper leakage as explicit blockers to an efficacy claim. No automatic activation in production. Formal results apply to the pure model only. Pin the four new recovery reports separately from earlier evidence.
+
+### PA-SHADOW follow-up to a09108e
+
+Coordinator scope limited to active_eval transfer controls, recovery checks and documentation. PA-SKEPTIC and PA-SEM identified silent logical rewiring. The 41,031 Full errors justify a bounded second interpretation of the same observations. Predeclare two bindings, original and b/c exchanged. Run the restricted proposal in shadow, compare full unanimity across all surviving (program, binding) pairs, and measure lost coverage on the original tasks. Keep both identities even when truth columns coincide. Test the six prior shifted tasks and all exchanged tasks. Include a held-out swap outside the two-binding assumption. No production routing. Cross-check with a separate truth-table enumeration.
