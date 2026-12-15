@@ -239,3 +239,9 @@ ACT-CENSUS, ACT-REPLAY and ACT-SHIFT verified 7f2a8ae. Blocked covers both funct
 ACT-COST and ACT-LOGIC VERIFIED after dcae069 and fe059a3. All 96 timing digests independently matched. Fixed fastest. Blocked trades additional computation for complete held coverage in the assigned-context experiment. Four Lean implications audit the marginal representation. Wrong assignment still falsifies both votes. No promotion.
 
 Task branch ready for recovery, not a substitute for the original develop history. Prior PR #1 already merged e25e6e7 into main e18b104, identical trees. Neither remote branch includes 956c34b or 4f1dc82. First run `cargo test --locked -p monade-core --example active_eval`. ACT-RECONCILE depends on the missing source bundle. Keep earlier retention, preservation and replay gates pending. No new merge or push.
+
+## Recovery after PR9-ACTIVE, missing bundle
+
+Owner has no copy. Remote direct SHA fetch refused 956c34b, git fsck, reflogs, other branches, workspace bundles and chat attachments yielded no source history for the missing revisions. Preserve 660b2c0. Reconstruct from the actual e25e6e7 contract and independent evidence, never present the result as the missing commits. Coordinator writes wire_eval and its private helpers, verification and evidence logs only. No change to production or architecture.
+
+R-DJ depends on D-JOINT, DS-PROOF and D-GUARD. Nine independent read-only reviews within two minutes each. R-ARCH interface compatibility, R-RUST selection and abstention, R-NEURAL scope and bias, R-SEM alias semantics, R-MATH combinatorics, R-SKEPTIC negative cases, R-PERF work accounting, R-LOGIC bound proof and R-QA independent counts. Compare aligned pilot minority at most two with all 64 choices. Preserve non-winners, six ablations, known-bit scores and earlier modes. Require radius, empty set, shifted and off-family controls. No claims of original file recovery.
