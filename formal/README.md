@@ -42,3 +42,17 @@ Lean 4.19.0 reports `propext` and `Quot.sound` for the triangle and recovery cla
 `lake env lean Shortlist.lean` checks a sufficient condition for keeping every training optimum. Group a pilot sample by both input bits. For each bin a deterministic Boolean gate makes at least as many errors as the smaller label count. Sum these minima over the bins. Provided each sampled training row occurs once and retains its original label, this lower bound applies to the full training loss. If every excluded candidate has a lower bound strictly greater than the loss of an included candidate, the global and restricted sets of minimizers coincide. An example demonstrates the missing tie if equality is allowed.
 
 Under Lean 4.19.0 the minority bound uses `propext`, the sum also uses `Quot.sound`, and the set equality implication uses no axioms. The Rust sampling and counting implementations require independent checks. The guarantee concerns training minima only. It does not imply true-source identification, held accuracy, or a bound for shuffled labels.
+
+## Adaptive queries across two known contexts
+
+`lake env lean Active.lean` checks four axiom-free results. A labelled
+observation on one side filters only that marginal of a Cartesian product.
+A unanimous vote across compatible pairs is equivalent to unanimity in
+the queried context when the other context has at least one survivor.
+If the true pair survives, the answer agrees with its queried component.
+When the diagonal is nonempty it gives the same answer on these rows.
+The converse can fail because the diagonal excludes mixed sources.
+
+An example shows why choosing the wrong component can give the opposite
+answer. The assignment of rows to contexts remains an assumption. No
+result proves Rust refinement, the measured query count or speaker identity.
