@@ -6,6 +6,8 @@ use super::{
 };
 #[path = "credit/journal.rs"]
 mod journal;
+#[path = "credit/order.rs"]
+pub(crate) mod order;
 use journal::{Journal, Protocol};
 
 type Choice = Option<usize>;

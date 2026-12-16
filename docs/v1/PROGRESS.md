@@ -507,3 +507,7 @@ Next command on recovery/pr9-active is cargo test --locked -p monade-core --exam
 ## R-P9-ORDER baseline
 
 Clean 7318aca with e25e6e7 in history. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 30 tests. Freeze order-only comparisons before integration.
+
+### PO exact witness fitter from 970d84b
+
+Remote recovery/pr9-active verified at 7318aca before integration. Three targeted order tests passed including all 128 held masks × 256 possible replies × 10 priorities. Of 32,768 observations, 28,704 have no fit, 1,816 have one and 2,248 have multiple fits. The release --order report passed 32 independent comparisons. Full survivor, vote, abstention and replay parity held. Primary credit 908,687 column checks vs fixed 902,196. Stricter credit 254,336 vs fixed 252,396. Same-cut context swapping cancels. Next compare measured costs with the direct row and full scan baselines, audit the Lean invariants and run recovery gates.

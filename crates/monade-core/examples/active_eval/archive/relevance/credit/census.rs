@@ -108,7 +108,7 @@ impl World {
 
 // Use a scalar teacher on the held split, independent of the bit-parallel
 // training fixture. No student access to the teacher, its ID or the cut index.
-fn outer_xor(p: usize, k: usize) -> u32 {
+pub(super) fn outer_xor(p: usize, k: usize) -> u32 {
     let gate = |n: usize, x: bool, y: bool| match n {
         0 => x && y,
         1 => x || y,
@@ -122,7 +122,7 @@ fn outer_xor(p: usize, k: usize) -> u32 {
     })
 }
 
-fn observe(seen: u32, y: u32) -> Observations {
+pub(super) fn observe(seen: u32, y: u32) -> Observations {
     Observations {
         seen,
         yes: seen & y,
