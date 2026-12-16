@@ -2,6 +2,11 @@
 
 ## Current pilots and remaining corpus work
 
+[Robustness](P9_ROBUST.md) measures 144 paired target trials across
+eight seeds. Count source acquisition once per seed when both layouts
+share it. Charge the full source cost when reporting one layout alone.
+Neither repeated targets nor different policies are independent tasks.
+
 [Academia](P9_ACADEMIA.md) runs four independent schedules of one million
 single-label episodes with twelve saved stages. It revisits four input
 rows per skill in six encodings. Its per-seed result at 10,000 episodes

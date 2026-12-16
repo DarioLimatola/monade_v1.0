@@ -17,6 +17,7 @@ are chronological. The original baseline is retained for provenance.
 | [Index and marginal cost](P9_INDEX.md) | Binding changes and replay verified. Speed depends on reuse. Archive admission rejected in this trial. |
 | [Reuse and learning curve](P9_REUSE.md) | Matched cache veto. Synthetic context preference saturates by 10,000 episodes on this schedule. |
 | [Academia](P9_ACADEMIA.md) | 212 versus 279 target labels. The small control tied the long run. Syntax sharing still wins on cost. |
+| [Robustness](P9_ROBUST.md) | Hidden pairing and layout. The clean first pass saves 31 labels across both layouts. Noise reverses the gain. |
 
 ## Original handoff baseline
 
@@ -699,3 +700,33 @@ and formal/check.sh passed. The paired clean comparison used 96 source
 labels and 1,084 target queries versus 1,211 cold. Under source noise,
 seven rounds improved exact IDs from 16 to 23 of 24 at higher total cost.
 Next verify cargo all --locked and bash scripts/check-recovery.sh.
+
+### R-P9-ROBUST checkpoint after 6b633e0
+
+Closed the bounded study in [P9_ROBUST.md](P9_ROBUST.md). The query
+policy has no teacher ID, slot pairing or layout hint. Every survivor
+list matched Full. The clean first round saved 31 labels when reused
+across both panels and cost 33 extra for the crossed panel alone.
+Repetition under noise improves identity at a cost. Shared-storage
+retention and probabilistic calibration remain open.
+
+Verified on Linux x86-64, Rust 1.97.0. All listed commands returned zero.
+
+- `cargo check --workspace --locked` and `cargo all --locked` passed.
+  Both profiles ran 512 ordinary and 125 example tests, including
+  62 active_eval and 23 wire_eval. The full run began during baseline
+  preparation. Both example passes included all five new tests.
+  Repeated formatting and warnings-denied workspace Clippy on the final code.
+- `bash scripts/check-recovery.sh` verified the prior reports, six curve
+  and twelve Academia restarts, substitution controls and the new robust
+  digest. Three additional release runs produced the same bytes.
+- `bash formal/check.sh` passed on Lean 4.19.0, including the axiom
+  checks, 1,807 D34 vectors and both negative controls.
+- `tools/.venv/bin/python -m unittest discover -s tools/tests` passed
+  43 tests. Independent QA and cost scripts are included in the diagnostics.
+  No Windows execution, sealed corpus run, production training or release.
+
+Updated the user guide, context, changelog, documentation index, roadmap,
+handoff, architecture, scaling, neural, testing and formal notes. Next
+proposed R-P9-BUDGET starts from the last board entry and
+`cargo test --locked -p monade-core --example wire_eval --example active_eval`.

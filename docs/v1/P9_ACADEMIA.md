@@ -196,12 +196,9 @@ Slots 0, 1 and 2 mean A, B and C. Frequency and identity have no program
 mask. Composition identity and abstention totals are shared across
 policies after the survivor check. Count them once per seed and stage.
 
-## Next experiment
+## Follow-up
 
-Proposed **R-P9-ROBUST** stays in WP5/D. Hide the slot pairing, reserve
-new structures and seeds, and vary missing or noisy source observations.
-Keep target labels clean for the exact search comparison. Freeze splits
-and budgets before evaluation. Retain the small control and compare
-identity, coverage, errors, calibration, retention, total labels and
-full costs. Any production path still needs independent validation,
-rollback and the constitutional integration checks.
+[R-P9-ROBUST](P9_ROBUST.md) hides the slot pairing and layout. It uses
+fresh seeds and unreliable source observations, retains clean target
+answers and charges the source cost separately. Calibration, retention
+in shared storage, rollback and independent integration tests remain open.

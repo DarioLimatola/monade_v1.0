@@ -8,6 +8,10 @@ bound](P9_REUSE.md) assumes equal misses and counts Tensor8 calls only.
 unanimous preferred subset and dissent among other fits. The Rust search,
 training procedure and teacher assumptions need separate checks.
 
+[Order.noSplit](../../formal/Order.lean) adds the fit-set argument for
+[hidden wiring](P9_ROBUST.md). It requires a teacher consistent with
+all eligible labels and agreement on those rows among all survivors.
+
 Lean is an external independent verifier, not the cognitive engine. Ludus discovers candidate relations and Logos procedures; Reflectio requests verification under a separate budget; Somnium may consolidate according to evidence status and constitutional policy. Never confuse simulated, observed, inferred and formally proved claims.
 ## Scope
 Start with fixed-width binary algebra, address packing/unpacking (preserve constitutional layout), role binding/permutations, typed Logos semantics, composition and bounded execution, spatial/temporal invariants, isolation of hypothetical worlds and lossless codec invariants. A proof concerns a formal statement under explicit assumptions; neither empirical world truth nor language grounding nor arbitrary Rust implementation correctness follows automatically. Prove refinement/equivalence separately or report it unproved.

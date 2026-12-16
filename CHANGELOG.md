@@ -18,6 +18,9 @@ The numbered entries below retain their original release status.
   [Academia](docs/v1/P9_ACADEMIA.md) tests reuse across changed rules,
   active composition and graph cost. The audit covers twelve restarts
   and two optional Lean statements on unanimity.
+- Added `active_eval --robust`, exhaustive hidden-layout regression
+  checks and an optional Lean no-split lemma. The [report](docs/v1/P9_ROBUST.md)
+  separates target queries from the cost of acquiring noisy source labels.
 - Updated the [user guide](README.md) and [documentation map](docs/v1/README.md).
 
 ## 0.9.13 — unreleased (levels and Logos; experimental)

@@ -2,6 +2,13 @@
 
 ## P9 regression checks
 
+The [R-P9-ROBUST report](P9_ROBUST.md) is pinned by the recovery script.
+The five targeted tests (`cargo test --locked -p monade-core --example active_eval robust`)
+check slot permutations, layout novelty and symmetry, exhaustive adverse
+preference parity, corrupted observations and paired acquisition costs.
+A hidden layout must remain ambiguous when clean eligible rows cannot
+distinguish it.
+
 Run `cargo test --locked -p monade-core --example wire_eval --example active_eval`
 and `bash scripts/check-recovery.sh`. The latter pins deterministic reports
 and restarts six curve and twelve [Academia](P9_ACADEMIA.md) stages in

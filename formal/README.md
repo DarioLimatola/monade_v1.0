@@ -96,7 +96,10 @@ membership, context relevance, Rust refinement or archive efficacy.
 elimination by an observed contradiction, exact survivors at exhaustion
 and equivalence of unanimous answers. The sixth statement, `Order.sparse`,
 covers filtering on a subset given an exact transpose for that support.
-All six statements are axiom-free.
+The seventh statement, `Order.noSplit`, assumes a fitting teacher on
+the eligible rows and agreement there among all fits to a subset. It
+proves that the two fit sets coincide. The [robustness trial](../docs/v1/P9_ROBUST.md)
+checks these hypotheses separately. All seven statements are axiom-free.
 The model permits arbitrary pivot order. It assumes accurate observations
 of the supplied labels and does not prove that the labels are true.
 Rust separately checks mask construction, progress and finite replay.

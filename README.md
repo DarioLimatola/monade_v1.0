@@ -21,11 +21,11 @@ WP5, functional neurogenesis P9. This branch has no 1.0 release approval.
 | `ask`, `reason` | Bounded evidence queries over a supplied document |
 | `active_eval` | Isolated Tensor8 experiments on finite programs, including a restartable synthetic curriculum |
 
-The latest [Academia experiment](docs/v1/P9_ACADEMIA.md) studies how
-Monade reuses learned rules. Across 36 synthetic tasks it asked 212
-questions compared with 279 for a cold search. A control trained with
-12 clean labels per seed matched the long run. No proposed graph beat
-ordinary sharing of common operations.
+The [latest transfer experiment](docs/v1/P9_ROBUST.md) hides which
+skills and wiring a task uses. Across 144 synthetic tasks, one clean
+training pass brought total labels from 1,211 to 1,180. With noisy
+training labels the total rose to 1,226. Exact search retained every
+fitting program and abstained on 1,176 of 6,912 held bits.
 
 The predictive mixer and experimental controller have separate roles.
 P9 experiments leave the production mind, codec and saved generations
@@ -44,10 +44,12 @@ From the repository root with Rust 1.97.0, use PowerShell or a POSIX shell.
 ```sh
 cargo run --locked -p monade-run -- --help
 cargo test --locked -p monade-core --example wire_eval --example active_eval
-cargo run --locked --release -p monade-core --example active_eval -- --academia
+cargo run --locked --release -p monade-core --example active_eval -- --robust
 ```
 
-Use the [Academia report](docs/v1/P9_ACADEMIA.md) to interpret the rows
+The [robustness report](docs/v1/P9_ROBUST.md) explains the output,
+training costs and limitations. Use `--academia` with the
+[Academia report](docs/v1/P9_ACADEMIA.md) to interpret the rows
 and resume any of the twelve saved stages. The earlier [P9 reuse
 study](docs/v1/P9_REUSE.md) covers the separate `--reuse` and `--curve`
 experiments.

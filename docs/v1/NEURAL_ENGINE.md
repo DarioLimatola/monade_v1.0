@@ -2,6 +2,11 @@
 
 ## WP5 evidence
 
+In the [hidden-layout follow-up](P9_ROBUST.md) seven cumulative rounds
+under static noise recovered 23 of 24 source identities versus 16 in
+one round. Repeating incomplete rows left 13 of 24 identities resolved.
+Source observations are costly. No production learning law was selected.
+
 The [Academia pilot](P9_ACADEMIA.md) learns a set of candidate rules
 per supplied skill. Each observed row contributes at most one majority
 vote to the fit. Recent evidence adapts faster than cumulative counts

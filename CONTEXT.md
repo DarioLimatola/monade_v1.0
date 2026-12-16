@@ -209,7 +209,7 @@ prereg/               pre-registered experiments (v0.8-cycle.md, v0.9.7.md)
 3. Later 0.9.x work added predictive mixing, `bench --mind`, word and concept
    features, and Logos programs. See the changelog for experimental controls.
 4. Monade 1.0 follows WP0–WP9 with checkpoints A–H. For WP5/D, see
-   [Academia](docs/v1/P9_ACADEMIA.md) and the latest [board](docs/v1/BLACKBOARD.md) entry.
+   [robustness](docs/v1/P9_ROBUST.md) and the latest [board](docs/v1/BLACKBOARD.md) entry.
 
 ## Commands (Windows PowerShell)
 
@@ -232,11 +232,16 @@ Where 1.97.0 cannot be downloaded: `$env:RUSTUP_TOOLCHAIN = "stable"`.
 
 ## Sessions
 
+- R-P9-ROBUST on `recovery/pr9-active` adds hidden-pair and wiring tests,
+  a noisy source trial and a Lean no-split lemma. See the [report](docs/v1/P9_ROBUST.md).
+  The next proposed study is R-P9-BUDGET under WP5/D. Keep acquisition
+  costs separate from target queries and retain Full search.
+
 - R-P9-ACADEMIA adds three supplied skill slots, a change and return,
   exact composition queries and temporary graph comparisons. Save and
   restart the twelve stages using [the report](docs/v1/P9_ACADEMIA.md).
   The 12-label control ties the long run on terminal target queries.
-  Full search remains in place. R-P9-ROBUST is proposed within WP5/D.
+  Full search remains in place.
 
 - R-P9-REUSE on `recovery/pr9-active` adds matched cache controls and a
   restartable frequency-learning pilot in an isolated example. Verified

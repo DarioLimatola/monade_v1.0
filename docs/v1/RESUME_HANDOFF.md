@@ -11,9 +11,15 @@ Start with [the guide](README.md), then follow the protocol below and the
 latest [progress](PROGRESS.md) and [board](BLACKBOARD.md) entries.
 Current scope is WP5/D. Read [P9 reuse](P9_REUSE.md) and the
 [Academia pilot](P9_ACADEMIA.md). The six linked experiments retain
-Full search and reject graph promotion on cost. The next proposed
-study is R-P9-ROBUST. Freeze new seeds, hidden pairings, noisy or
-incomplete source evidence and the small calibration control first.
+Full search and reject graph promotion on cost. The subsequent
+[R-P9-ROBUST report](P9_ROBUST.md) covers hidden pairings and two
+layouts with incomplete or noisy source observations. The clean saving
+depends on reuse across layouts. Leave Full in place.
+
+Next proposed study **R-P9-BUDGET**. Freeze independent structures,
+balanced omissions, label budgets and separate per-layout comparisons
+before measuring selective source acquisition. Keep the target judge
+independent. WP5/D and subsequent checkpoints remain open.
 
 ```sh
 cargo test --locked -p monade-core --example wire_eval --example active_eval

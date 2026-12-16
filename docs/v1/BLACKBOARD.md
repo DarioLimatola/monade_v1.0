@@ -535,3 +535,20 @@ seven-round arm loses on total labels in each seed. Exact search returns
 90 singleton IDs across 144 tasks. It abstains on 1,176 of 6,912 held
 bits and gives no incorrect composed answer. Preserve Full. The proposed
 next question is whether bounded evidence acquisition can earn its cost.
+
+### RB handoff after 6b633e0
+
+R-P9-ROBUST passed the frozen exactness checks. All 637 tests in each
+profile, the recovery script, Lean and Python checks passed. The gain
+depends on reuse and clean evidence. No automatic route, graph admission,
+persistent state change or checkpoint D completion.
+
+Next proposal R-P9-BUDGET. First run
+`cargo test --locked -p monade-core --example wire_eval --example active_eval`.
+Read [the robustness study](P9_ROBUST.md). Assign the nine roles before
+measurement. Reserve independent structures and seeds, balance missing
+rows, freeze costs, compare bounded requests for evidence with fixed
+and random acquisition and the zero-source baseline. Report both single
+use and repeated use, retain the exact search fallback and veto, and keep
+judging separate from search. Cost, calibration and shared-state retention
+remain decision gates.

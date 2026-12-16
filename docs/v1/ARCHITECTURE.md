@@ -6,7 +6,10 @@ boundary see the [checkpoint map](README.md). In particular, the
 separate private images in the evaluation example. Academia partitions
 the six-input program family into three bounded networks. Only frozen
 evidence informs query order. Candidate growth uses temporary graphs.
-Neither experiment writes the production mixer or mind store.
+The [hidden-layout trial](P9_ROBUST.md) reuses the query kernel.
+Its private library combines the original table with a permutation of
+the input rows. The judge alone sees the requested layout. No experiment
+writes the production mixer or mind store.
 
 Baseline ba24313ddf46cd1c0bd04e352d65a30c62d646d1. Monade alone. One release, incremental implementation. Preserve existing compression, CLI, GUI, deterministic decoding and persistence or provide tested migration.
 Six logical layers: kernel (bit/integer operations, storage), geometry (physical Morton octree, logical 8D, associative 512-bit), memory (five logical kinds), Logos (verified functions), neural controller (selection and learning), cognition/interface (goals, evaluation, output). These are interfaces, not mandatory crates. Start with internal modules; split only when dependency boundaries justify it.
