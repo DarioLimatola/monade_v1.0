@@ -131,6 +131,8 @@ pub(crate) fn run(cost: bool) -> Checked<()> {
     Ok(())
 }
 
+#[path = "switching/marginal.rs"]
+pub(crate) mod marginal;
 #[cfg(test)]
 #[path = "switching/tests.rs"]
 mod tests;

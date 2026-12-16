@@ -371,3 +371,11 @@ Visit A (full), B (b/c exchange), A, C (prefixes 0 and 8), A, D (no syntax shari
 ### PI exact controls
 
 Passed scalar census and row-filter proof. The external writer is held fixed during b/c exchange. Swapping the reader changes survivor 45 to 27 on row 27. Unsharing changes 120 units to 126 without changing any column. Each visit constructs a fresh index, including repeated A at a replay boundary. Private experiment only. Cost and recovery gates pending.
+
+### PI marginal control after 424d391
+
+Coordinator only, private switching module. Follow PI-NEURAL's proposed 2×2 comparison. Freeze all 36 evidence pairs and A→B→A with real Trial cycles. Compare archive and transient syntax at the same two-prefix support with and without a row index. Rebuild every visit. Validate every selected column against the current Full panel and check the excluded IDs under all four arms. The b/c remap is an intervention, not new evidence. Report how many original prefix tables survive. Freeze the cost veto before looking at outcomes. If even the archive graph alone costs as many Tensor8 calls as syntax and needs extra image bytes, reject regardless of timing. Include discovery and lifecycle in the cost account, no admission claim for cases outside this grammar.
+
+### PI marginal verdict
+
+Only three of 36 pairs preserve both original prefix tables through b/c exchange. All A returns match. On all 108 visits archive graph work ties or exceeds syntax and carries extra image bytes. Indexing provides no separate evidence of archive utility. Keep the 63-ID complement. Next timing command is target/release/examples/active_eval --index-cost.
