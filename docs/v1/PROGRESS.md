@@ -673,3 +673,18 @@ test and scaling protocols, progress, board, context and changelog.
 The next proposed study R-P9-ROBUST stays in D. First run
 `cargo test --locked -p monade-core --example wire_eval --example active_eval`
 and consult the last board entry.
+
+## R-P9-ROBUST baseline
+
+Clean db5c202 on recovery/pr9-active. Verified e25e6e7 ancestry and
+fetched the three remote branches after retrying outside the local
+proxy. No new upstream changes. Baseline wire_eval and active_eval passed
+23 and 57 cases. See RB assignments before source and search integration.
+
+### RB search preparation
+
+Workspace check passed. The private query kernel now accepts a finite
+column slice and an independent membership predicate. All three original
+composition tests passed, including exhaustive ID and probe counts.
+Added a no-split lemma in Order.lean. Next check the two layouts against
+the separate scalar oracle and run the complete replay audit.

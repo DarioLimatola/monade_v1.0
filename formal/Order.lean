@@ -1,7 +1,7 @@
 import Std
 
 /-! R-P9-ORDER. Pure search over arbitrary observations. Order is unrestricted.
-    No assumption about the existence of a teacher is made. -/
+    Only the final no-split result requires a fitting teacher. -/
 namespace Monade.Order
 
 variable {H R : Type}
@@ -136,5 +136,24 @@ theorem sparse (rows : List R) (index : R → H → Bool) (label : R → Bool)
 /-- info: 'Monade.Order.sparse' does not depend on any axioms -/
 #guard_msgs in
 #print axioms sparse
+
+/-- A clean teacher fits all eligible rows. Once no remaining hypotheses
+    differ there, even a misleading query preference leaves exactly Full. -/
+theorem noSplit {seen allowed : R → Prop} {p : H → R → Bool} {y : R → Bool}
+    (sub : ∀ r, seen r → allowed r) (t : H) (teacher : Fits allowed p y t)
+    (agree : ∀ i j, Fits seen p y i → Fits seen p y j →
+      ∀ r, allowed r → p i r = p j r) :
+    ∀ i, Fits seen p y i ↔ Fits allowed p y i := by
+  have restrict : ∀ i, Fits allowed p y i → Fits seen p y i :=
+    fun _ h r hr => h r (sub r hr)
+  intro i
+  constructor
+  · intro h r hr
+    exact (agree i t h (restrict t teacher) r hr).trans (teacher r hr)
+  · exact restrict i
+
+/-- info: 'Monade.Order.noSplit' does not depend on any axioms -/
+#guard_msgs in
+#print axioms noSplit
 
 end Monade.Order

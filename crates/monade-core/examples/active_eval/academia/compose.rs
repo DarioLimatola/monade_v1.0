@@ -30,7 +30,7 @@ struct Search {
     scans: usize,
 }
 
-fn select(t: &Programs, s: &mut Search, prior: Prior) -> Option<u8> {
+fn select(columns: &[u64], s: &mut Search, preferred: &impl Fn(usize) -> bool) -> Option<u8> {
     let mut rows = TRAIN & !s.seen;
     let mut best = None;
     while rows != 0 {
@@ -38,9 +38,9 @@ fn select(t: &Programs, s: &mut Search, prior: Prior) -> Option<u8> {
         rows &= rows - 1;
         let (mut yes, mut py, mut pn) = (0, 0, 0);
         for &id in &s.ids {
-            let on = (t.columns[id] >> row & 1) as usize;
+            let on = (columns[id] >> row & 1) as usize;
             yes += on;
-            if prior.has(id) {
+            if preferred(id) {
                 py += on;
                 pn += 1 - on;
             }
@@ -56,35 +56,43 @@ fn select(t: &Programs, s: &mut Search, prior: Prior) -> Option<u8> {
 }
 
 fn search(t: &Programs, prior: Prior, answer: impl Fn(u8) -> bool) -> Search {
+    query(&t.columns, |id| prior.has(id), answer)
+}
+
+fn query(
+    columns: &[u64],
+    preferred: impl Fn(usize) -> bool,
+    answer: impl Fn(u8) -> bool,
+) -> Search {
     let mut s = Search {
-        ids: (0..243).collect(),
+        ids: (0..columns.len()).collect(),
         seen: 0,
         yes: 0,
         probes: 0,
         scans: 0,
     };
     while s.ids.len() > 1 {
-        let Some(row) = select(t, &mut s, prior) else {
+        let Some(row) = select(columns, &mut s, &preferred) else {
             break;
         };
         let reply = answer(row);
         s.seen |= 1 << row;
         s.yes |= u64::from(reply) << row;
         s.probes += s.ids.len();
-        s.ids.retain(|&id| (t.columns[id] >> row & 1 != 0) == reply);
+        s.ids.retain(|&id| (columns[id] >> row & 1 != 0) == reply);
     }
     s
 }
 
-fn vote(t: &Programs, ids: &[usize]) -> (u64, u64) {
+fn vote(columns: &[u64], ids: &[usize]) -> (u64, u64) {
     if ids.is_empty() {
         return (0, 0);
     }
     let mut yes = u64::MAX;
     let mut no = u64::MAX;
     for &id in ids {
-        yes &= t.columns[id];
-        no &= !t.columns[id];
+        yes &= columns[id];
+        no &= !columns[id];
     }
     (yes | no, yes)
 }
@@ -127,7 +135,7 @@ impl Evidence {
             if s.seen & !TRAIN != 0 || !oracle.eq(s.ids.iter().copied()) {
                 return Err("unverified composition");
             }
-            let (known, yes) = vote(t, &s.ids);
+            let (known, yes) = vote(&t.columns, &s.ids);
             if (yes ^ expected) & known != 0 {
                 return Err("wrong held vote");
             }
@@ -222,7 +230,7 @@ mod tests {
                 assert!(oracle.eq(s.ids.iter().copied()));
                 if i == 0 {
                     unique += usize::from(s.ids.len() == 1);
-                    unknown += (!TRAIN & !vote(&t, &s.ids).0).count_ones();
+                    unknown += (!TRAIN & !vote(&t.columns, &s.ids).0).count_ones();
                 }
             }
         }
@@ -239,8 +247,8 @@ mod tests {
         assert_eq!((a.seen, &a.ids), (b.seen, &b.ids));
         assert_eq!(a.ids.len(), 18);
         assert_ne!(truth(13, 4), truth(40, 4));
-        assert_eq!(vote(&t, &a.ids).0 & (1 << 4), 0);
-        assert_eq!(vote(&t, &[]), (0, 0));
+        assert_eq!(vote(&t.columns, &a.ids).0 & (1 << 4), 0);
+        assert_eq!(vote(&t.columns, &[]), (0, 0));
     }
     #[test]
     fn twelve_source_labels_reach_the_same_queries() {

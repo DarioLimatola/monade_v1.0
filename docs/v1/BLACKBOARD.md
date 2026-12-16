@@ -484,3 +484,44 @@ reviews. Hide the supplied slot pairing, hold out new structures, vary
 source noise and missing rows, and keep clean query labels for Full
 parity. Separate transient errors from abstentions and latent identity.
 Checkpoint D remains open. E through H still require their own gates.
+
+## RB assignments at db5c202, R-P9-ROBUST in WP5/D
+
+Nine independent reviews in waves before measurements. Each gets three
+minutes. Coordinator alone edits the repository and integrates. RB-ARCH
+reviews isolation, RB-RUST reviews integer search changes, RB-NEURAL
+reviews corruption and missing rows, RB-SEM reviews leakage, RB-MATH
+checks the topology split, RB-SKEPTIC reviews claims, RB-PERF specifies
+cost accounting, RB-LOGIC reviews exactness, RB-QA writes an independent
+Python oracle only in ../scratch/rob-oracle.py. Others read only.
+
+Freeze before testing. Seeds 101,127,149,173,197,223,251,277. Same source
+assignment as Academia. For each of clean, missing, noisy, both, repeat
+the odd rows in order for seven rounds per slot. Missing drops row
+1+2*((seed+slot)%4). Noise flips when mix64((seed<<16)+(round<<8)
++(slot<<4)+row)%8 == 0, zero based. Assess first round, seven cumulative,
+seven recent and cumulative shuffled (training cue XOR 6). Include fresh
+cold and the 12 clean label calibration. Each preference is a union of
+all six ordered pairs of distinct slot masks. No pairing or routing bit
+reaches search. Same score as PA. Search 486 IDs, ordinary and crossed
+(swap input bits 1 and 4). Targets BA, CA, CB with all three outer gates
+in both layouts. Clean target answers only on the same 16 odd by odd rows.
+Use the complete survivor set and verify held votes. Require zero false
+assertions, exact Full parity, unchanged PA hashes. Report identities,
+abstentions, source and target labels, scans and probes. Compare query
+counts by layout and seed and charge acquisition before any efficiency
+claim. No production change. Next run the selected Rust examples.
+
+### RB reviews before the Rust run
+
+All nine reviews returned. RB-ARCH and RB-RUST require layout-independent
+preference lookup and preservation of old reports. RB-MATH predicts 483
+full tables, 382 eligible signatures and 336 singletons. RB-LOGIC supplied
+the no-split argument with explicit teacher membership. RB-SEM found
+overlap with earlier ordinary tasks. RB-NEURAL identified a slot imbalance
+in omitted rows. Keep the frozen schedule and disclose it. RB-QA produced
+independent scalar counts including 608 and 603 cold queries. RB-PERF and
+RB-SKEPTIC require charging sources once across both panels and also
+reporting the cost of the crossed panel alone. Only the crossed panel
+tests functions absent from the previous grammar. Both layouts are known
+to the new search. No new learned architecture is implied.
