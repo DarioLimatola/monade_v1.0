@@ -16,6 +16,7 @@ mod programs;
 #[path = "academia/stimuli.rs"]
 mod stimuli;
 use adaptive::Model;
+pub(crate) use compose::robust;
 use programs::{primitive, Programs};
 
 const SEEDS: [u64; 4] = [11, 29, 47, 83];

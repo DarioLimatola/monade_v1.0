@@ -525,3 +525,13 @@ RB-SKEPTIC require charging sources once across both panels and also
 reporting the cost of the crossed panel alone. Only the crossed panel
 tests functions absent from the previous grammar. Both layouts are known
 to the new search. No new learned architecture is implied.
+
+### RB implementation after a09fa47
+
+Checked the program table against a scalar wire permutation. The first
+clean pass saves 31 labels across both layouts after charging the source
+once. The crossed layout by itself costs 636 versus 603 cold. Every
+seven-round arm loses on total labels in each seed. Exact search returns
+90 singleton IDs across 144 tasks. It abstains on 1,176 of 6,912 held
+bits and gives no incorrect composed answer. Preserve Full. The proposed
+next question is whether bounded evidence acquisition can earn its cost.

@@ -107,3 +107,6 @@ if "$bin/active_eval" --academia-resume "$scratch/pilot/0.pa" "$digest" > "$scra
     exit 1
 fi
 grep -Fq 'invalid Academia image' "$scratch/negative"
+
+# Hidden pairings, alternate layout and unreliable source observations.
+check_report ee8e416413c3935597392d33d224d6e55f157bd56a606fd9c5e1b5e216160062 "$bin/active_eval" --robust

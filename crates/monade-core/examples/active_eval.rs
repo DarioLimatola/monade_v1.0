@@ -11,6 +11,7 @@
 //! Use --index or --index-cost for changing Tensor8 panels.
 //! Use --index-marginal for paired archive and transient syntax controls.
 //! Use --order for exact witness counts and --order-cost for warm timings.
+//! Use --robust for hidden layouts and unreliable source observations.
 //! Use --academia for the integrated finite transfer and adaptation study.
 #[path = "active_eval/academia.rs"]
 mod academia;
@@ -233,6 +234,7 @@ mod census;
 fn main() -> Checked<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [flag] if flag == "--robust" => return academia::robust::run(),
         [flag] if flag == "--academia" => return academia::run(None, None),
         [flag, dir] if flag == "--academia-save" => return academia::run(Some(dir.as_ref()), None),
         [flag, file, digest] if flag == "--academia-resume" => {
@@ -305,6 +307,6 @@ fn main() -> Checked<()> {
         [flag] if flag == "--audit" => census::census(&table, false, true),
         [flag] if flag == "--shift" => census::census(&table, true, false),
         [flag, name] if flag == "--cost" => census::cost(&table, name),
-        _ => Err("usage: active_eval [--academia | --academia-save NEW_DIR | --academia-resume FILE DIGEST | --curve | --curve-save NEW_DIR | --curve-resume IMAGE DIGEST | --reuse | --index | --index-cost | --index-marginal | --order | --order-cost | --credit | --relevance | --relevance-active | --archive | --archive-shadow | --archive-health | --archive-demo NEW_DIR | --archive-resume DIR DIGEST | --context-cost Full|One|Two | --context | --context-resume | --context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
+        _ => Err("usage: active_eval [--robust | --academia | --academia-save NEW_DIR | --academia-resume FILE DIGEST | --curve | --curve-save NEW_DIR | --curve-resume IMAGE DIGEST | --reuse | --index | --index-cost | --index-marginal | --order | --order-cost | --credit | --relevance | --relevance-active | --archive | --archive-shadow | --archive-health | --archive-demo NEW_DIR | --archive-resume DIR DIGEST | --context-cost Full|One|Two | --context | --context-resume | --context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
     }
 }

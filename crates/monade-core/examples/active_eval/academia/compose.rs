@@ -3,6 +3,9 @@
 use super::{primitive, programs::truth, teachers, Checked, Model, Programs, World, ODD};
 use std::cmp::Reverse;
 
+#[path = "robust.rs"]
+pub(crate) mod robust;
+
 pub(super) const TRAIN: u64 = 0xaa00_aa00_aa00_aa00;
 const PAIRS: [(usize, usize); 3] = [(0, 1), (0, 2), (1, 2)];
 const NAMES: [&str; 6] = [

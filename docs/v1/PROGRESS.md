@@ -688,3 +688,14 @@ column slice and an independent membership predicate. All three original
 composition tests passed, including exhaustive ID and probe counts.
 Added a no-split lemma in Order.lean. Next check the two layouts against
 the separate scalar oracle and run the complete replay audit.
+
+### R-P9-ROBUST results after a09fa47
+
+The release driver matched the independent Python oracle on all 384
+seeded panels and 24 source aggregates. Five new Rust tests passed,
+including an adverse prior over all 486 targets. Workspace Clippy passed
+with warnings denied. Lean 4.19.0 verified Order.noSplit without axioms
+and formal/check.sh passed. The paired clean comparison used 96 source
+labels and 1,084 target queries versus 1,211 cold. Under source noise,
+seven rounds improved exact IDs from 16 to 23 of 24 at higher total cost.
+Next verify cargo all --locked and bash scripts/check-recovery.sh.
