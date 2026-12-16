@@ -1,5 +1,7 @@
 # R-P9-ORDER
 
+See the [study sequence](README.md) and [subsequent matched reuse control](P9_REUSE.md). The original measurements below retain their own protocol.
+
 Context credit can change which programs are checked first without
 discarding any fitting program. It increases work in this experiment.
 The fastest warm baseline uses the row index directly and needs no

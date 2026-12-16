@@ -94,7 +94,18 @@ membership, context relevance, Rust refinement or archive efficacy.
 
 `Order.lean` checks the initial state, retention of a verified fit,
 elimination by an observed contradiction, exact survivors at exhaustion
-and equivalence of unanimous answers. All five statements are axiom-free.
+and equivalence of unanimous answers. The sixth statement, `Order.sparse`,
+covers filtering on a subset given an exact transpose for that support.
+All six statements are axiom-free.
 The model permits arbitrary pivot order. It assumes accurate observations
 of the supplied labels and does not prove that the labels are true.
 Rust separately checks mask construction, progress and finite replay.
+
+## Matched panel reuse
+
+`Archive.matched` bounds graph work for equal miss schedules. A syntax
+miss costs either 27 or 28 units and an archive miss costs 28. Both
+execute 243 ternary inputs. Nonnegative replay work cannot overturn the
+ordering. Lean checks the inequality without axioms. The [Rust experiment](../docs/v1/P9_REUSE.md)
+must establish the actual counts and matching cache traces. The theorem
+does not cover runtime, memory consumption or efficacy of learning.

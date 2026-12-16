@@ -596,3 +596,25 @@ bash scripts/check-recovery.sh passed including separate-process replay
 from every stage and a substituted image. Existing-directory refusal
 preserved all six file hashes. An invalid digest was also rejected.
 See [P9_REUSE.md](P9_REUSE.md) for reproduction and limits.
+
+### R-P9-REUSE integrated handoff through 92364c0
+
+On Linux x86-64, cargo all --locked passed 512 ordinary and 107 example
+tests in each profile, including the new debug and release curve tests.
+Formatting and workspace all-target all-feature Clippy with warnings
+denied were also rerun after wiring the curve. bash formal/check.sh
+passed under Lean 4.19.0 with the matched cost theorem, 1,807 D34
+vectors and both negative controls. The 43 Python tool tests passed
+offline after retrying the read-only uv cache lock outside the sandbox.
+
+Updated README, CONTEXT, CHANGELOG, the handoff, plan, test and architecture
+notes, formal documentation, scaling protocol and P9 report links.
+The guide indexes every file in docs/v1. Checked all relative Markdown
+links across 34 documents and ran cargo run --locked -p monade-run -- --help.
+Historical results, approved contracts, constitution, Cargo versions,
+production code and mind formats remain intact. No sealed data used.
+The Windows command examples were reviewed on Linux.
+
+Next proposed step is R-P9-TRANSFER under WP5/D. Run
+`cargo test --locked -p monade-core --example wire_eval --example active_eval`
+and read the last BLACKBOARD entry before freezing a new experiment.

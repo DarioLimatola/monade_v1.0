@@ -1,4 +1,15 @@
 # Monade Scaling Experiment
+
+## Current pilot and remaining corpus work
+
+The [P9 learning curve](P9_REUSE.md) measures 0 to 1,000,000 synthetic
+episodes with six saved stages. The unit is a verified four-role training
+table. There are only 18 distinct training tables and 256 contexts.
+This pilot does not measure text compression, independent natural-language
+tasks or the multi-gigabyte corpus schedule below.
+
+## Proposed text scaling protocol
+
 Research proposal, not an approved change to WP0–WP9.
 Reported latest runs (author report, logs not independently verified): Monade 1.600 BPC, PPMd 1.650 BPC, assuming milli-BPC; relative advantage 3.03%. Corpus, configuration, training size and commit must be recovered before comparison with historical runs.
 Train incrementally at cumulative 10, 50, 100, 250, 500 MB, 1, 2, 5, 10 GB. Fixed independent deduplicated validation, frozen and prequential modes separately, cold-pure and cold-structural controls. Record corpus hashes, seed, commit, configuration, actual bytes, wall/CPU time, peak RSS, checkpoint size, BPC, exact codec roundtrip, concepts, functions, semantic and compositional tests. Compare equal memory/compute budgets and ablate mixer, Logos, concepts and consolidation. Distinguish bulk statistical training from full adaptive learning. Fit curves only after measurement; saturation and improvement are both possible. Historical 0.7 MB/s is not a scaling guarantee. Sub-1 BPC is an aspirational matched-corpus prediction target, not proof of LLM capabilities.

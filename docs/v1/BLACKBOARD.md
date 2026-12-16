@@ -421,6 +421,12 @@ context modes. At 1M its decisions have not improved. Under a one-prefix
 target rotation only 32/1,024 are correct. Keep this table as a negative
 control for future claims of transfer. No evidence of neural growth.
 
+### RU integration
+
+Verified a71b279 and 92364c0. Rust checks passed in both profiles. Lean,
+independent image checks and all six new-process restarts passed. The
+archive remains experimental. Checkpoint D stays open.
+
 ## Resume at R-P9-TRANSFER
 
 Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`.

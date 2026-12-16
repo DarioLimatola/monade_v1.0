@@ -1,5 +1,7 @@
 # R-P9-RELEVANCE
 
+See the [study sequence](README.md) and [subsequent matched reuse control](P9_REUSE.md). The original measurements below retain their own protocol.
+
 The private experiment tests two different questions. Can the available
 labels identify a reusable prefix? Does persisting it save work over a
 transient graph with the same support? The first answer depends on the

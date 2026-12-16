@@ -1,5 +1,7 @@
 # R-P9-CREDIT
 
+See the [study sequence](README.md) and [subsequent matched reuse control](P9_REUSE.md). The original measurements below retain their own protocol.
+
 The experiment asks whether past utility identifies a useful stored prefix
 when the next task arrives. It rejects automatic admission. In the primary
 holdout, routing by credit adds 106,883 correct answers and 90,923 errors

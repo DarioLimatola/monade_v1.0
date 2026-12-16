@@ -1,4 +1,11 @@
 # Architecture contract
+
+The baseline below describes the design. For the current implementation
+boundary see the [checkpoint map](README.md). In particular, the
+[context predictor](P9_REUSE.md) and its versioned images belong solely
+to the evaluation example. It has no connection to the production mixer,
+mind store or application CLI.
+
 Baseline ba24313ddf46cd1c0bd04e352d65a30c62d646d1. Monade alone. One release, incremental implementation. Preserve existing compression, CLI, GUI, deterministic decoding and persistence or provide tested migration.
 Six logical layers: kernel (bit/integer operations, storage), geometry (physical Morton octree, logical 8D, associative 512-bit), memory (five logical kinds), Logos (verified functions), neural controller (selection and learning), cognition/interface (goals, evaluation, output). These are interfaces, not mandatory crates. Start with internal modules; split only when dependency boundaries justify it.
 Logical coordinate: 3 recursion bits + 5 function family bits + 8 independent 3-bit axes. Physical 1:8 topology is not a metric on logical axes. Use distinct types and explicit conversion. Prefix match, categorical Hamming, Manhattan and squared Euclidean are distinct; choose by task, not by assumption. Define overflow, boundary and recursion semantics explicitly; modular arithmetic is an experimental option, not universal. 512-bit VSA identities are distinct from semantic coordinates. XOR binding/unbinding, permutation and majority bundle need noise and cleanup tests.

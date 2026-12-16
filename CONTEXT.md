@@ -3,6 +3,11 @@
 Read this first. Update it at the end of every session (section "Sessions").
 Helpers change; this file stays.
 
+For 1.0 work start with the [resume handoff](docs/v1/RESUME_HANDOFF.md).
+The [documentation guide](docs/v1/README.md) distinguishes historical
+baselines, approved directions and current evidence. The package version
+in Cargo.toml is 0.9.11. The 1.0 project remains experimental.
+
 ## Guiding principle (the author's)
 
 **Simplicity, elegance and recursion.** Little code, clear, repeating the same at
@@ -18,15 +23,14 @@ by the same `record` module.
 - **The author** (the owner) designs and decides. Only he writes point 0 and the
   specifications, through `monade-run`.
 - The mind may propose, never write foundations.
-- The design lives in the claude.ai project "Tesseract": **structure v8** is the single
-  source of truth; its technical part is copied in `docs/design/structure-v8.md`
+- The historical design started with **structure v8**. Read its technical part in `docs/design/structure-v8.md`
   (with the parliament in `docs/design/parliament.md`), extended by council 24 in
   `docs/design/constitution.md` (three layers, scores, protection, self-test) and
   `docs/design/grammar.md` (8 recursive rules, planes, Logos rules), and by
   `docs/design/addresses-and-planes.md` (plane `n` at recursion `n − 1`, addresses from learned
-  features, the mixer as the gate; Decided 2026-11-23, not yet implemented). The start document
+  features and mixer gating, with partial implementation). The start document
   of this repository, historical, is `docs/history/monade_v0.8.md`.
-  Anything not confirmed there is labelled **Proposed**.
+  For later approvals consult `docs/v1/DECISIONS.md` and the council resolutions.
 - Wording: where a conventional technical term exists, use it (e.g. **seed**).
 
 ## Language
@@ -94,6 +98,7 @@ crates/
                       coder of a text, the arenas (`Mind::ARENAS`, 8 names)
     src/mixer.rs      the octal mixer (0.9.8, T4): every order predicts each bit of the unit's
                       tag; logistic mixing, adaptive maps, integers; arena `mixer`
+    examples/active_eval.rs  WP5 synthetic experiments and private restart files
     src/oracle.rs     slow references + state_hash() (tests / feature `oracle`)
   monade-run/         CLI, the only writer of point 0 and specs
     src/main.rs       the commands; self-test ring 1 (the checks before `learn`, `bench`)
@@ -118,6 +123,8 @@ tools/                Python tools with uv (outside the mind): doctor, dataset c
 fuzz/                 cargo-fuzz target for the log readers (Linux, nightly)
 docs/design           structure v8, constitution, grammar, addresses and planes, parliament
 docs/spec             bit formats (bits-v1.md)
+docs/v1               decision records, recovery status and measured P9 reports
+formal/               optional Lean proofs and D34 conformance
 docs/history          documents kept as written (monade_v0.8.md)
 prereg/               pre-registered experiments (v0.8-cycle.md, v0.9.7.md)
 .github/workflows/ci.yml   Windows + Linux; nightly fuzzing
@@ -180,7 +187,7 @@ prereg/               pre-registered experiments (v0.8-cycle.md, v0.9.7.md)
   `dk` = bits `21-3k..23-3k`), function 1 byte, value u32 LE. Polymorphism by
   address; reserved zone `d1 = d2 = 0`; input at `d3 = 0`, Logos at `d3 = 1`. Replaced 2026-12-06
   by format D34 in `vector.rs`: r 3 bits | F 5 | D0..D7 | V; no reserved zone in the space.
-- **The mind of 0.9.7 (Built):** a counting, PPM-like model. Units are tokens of at most
+- **Historical 0.9.7 baseline** a counting, PPM-like model. Units are tokens of at most
   8 characters; the context is the last 8 units (words and separators), not yet 8 words;
   abstraction planes above the unit (word, concept …) are not built yet. Contexts in a
   fixed table, 8 partitions (one thread each in bulk learning); large contexts branch 1:8.
@@ -199,8 +206,10 @@ prereg/               pre-registered experiments (v0.8-cycle.md, v0.9.7.md)
 1. 0.8.0: formats of structure v8, the reading cycle, the measure.
 2. 0.9.x: the corpus, the engine (fixed table, 1:8 trees, partitions), the compression track
    (0.9.7: exclusion, SEE, inheritance, self-test ring 1).
-3. Next (`prereg/v0.9.7.md`): the mixer (T4), sleep that does not cost bits (T10), `bench
-   --mind` (T11), a faster held-out measure; then 0.10, executable concepts and Logos.
+3. Later 0.9.x work added predictive mixing, `bench --mind`, word and concept
+   features, and Logos programs. See the changelog for experimental controls.
+4. Monade 1.0 follows WP0–WP9 with checkpoints A–H. For WP5/D, see
+   [P9 reuse](docs/v1/P9_REUSE.md) and the latest [board](docs/v1/BLACKBOARD.md) entry.
 
 ## Commands (Windows PowerShell)
 
@@ -222,6 +231,11 @@ cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --m
 Where 1.97.0 cannot be downloaded: `$env:RUSTUP_TOOLCHAIN = "stable"`.
 
 ## Sessions
+
+- R-P9-REUSE on `recovery/pr9-active` adds matched cache controls and a
+  restartable frequency-learning pilot in an isolated example. Verified
+  changes since the original handoff are in [PROGRESS.md](docs/v1/PROGRESS.md).
+  The earlier entries below describe their own revisions.
 
 - 2026-11-23 — 0.9.8 (v0.098): external review and council 26. Frozen-global measure and
   conditional baselines (F-01, F-07, F-09); lost checkpoints are hard errors (F-03); eviction

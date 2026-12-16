@@ -1,5 +1,7 @@
 # R-P9-INDEX and marginal archive cost
 
+See the [study sequence](README.md) and [subsequent matched reuse control](P9_REUSE.md). The original measurements below retain their own protocol.
+
 Private WP5 / D controls on the recovery branch. No learned selector is in
 use. The existing credit, majority and binding-shift failures still apply.
 

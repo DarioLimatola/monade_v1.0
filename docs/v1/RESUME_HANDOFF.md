@@ -1,4 +1,19 @@
 # Resume handoff — Monade 1.0
+
+## Recovery branch entry point
+
+Check `recovery/pr9-active` for the latest verified work after `e25e6e7`.
+The original development baseline is in main. A later historical sequence
+was unavailable and the recovery work is documented separately. Verify
+ancestry and preserve any new edits before switching branches.
+
+Start with [the guide](README.md), then follow the protocol below and the
+latest [progress](PROGRESS.md) and [board](BLACKBOARD.md) entries.
+Current experimental scope is WP5/D. The private [P9 reuse and learning
+curve](P9_REUSE.md) study retains Full search and has no production effect.
+
+## Original protocol
+
 Updated 2026-12-10 after owner-approved O1–O10, N1–N8, X1–X8 (ADG), B1–B9 (Critica), P1–P12 (recursive neural contracts). This is an execution handoff, not evidence that any Rust work is complete. Monade only. One integrated release, incremental verified checkpoints. No main merge or release without owner approval.
 ## Recover before modifying
 Inspect git status, current branch, local commits, prior task/PR patches, remote develop and worktree changes. Fetch if available, reconcile latest docs safely, preserve all previous work, avoid destructive reset/force-push/duplicate changes. If remote access or prior session data is unavailable, state the precise blocker, preserve accessible work, and proceed on independent tasks using available specifications; do not pretend synchronization happened. Do not assume PROGRESS historical entries reflect actual current status. Use actual commit and test evidence. Run missing cargo test --workspace --locked and cargo check --workspace --locked; record environment, command, status and any blocker. Inspect recent fixes before implementing old review recommendations.

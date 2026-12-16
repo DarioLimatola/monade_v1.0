@@ -1,5 +1,7 @@
 # P9 experimental archive and shadow checks
 
+See the [study sequence](README.md) and [subsequent matched reuse control](P9_REUSE.md). The original measurements below retain their own protocol.
+
 This private reconstruction lives in the monade-core example active_eval.
 It makes no changes to the learner, mixer, codec, production persistence,
 Tensor8 or constitution. It does not import historical macro_eval images.
