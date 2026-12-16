@@ -497,3 +497,9 @@ From a933812. Added the private active_eval --credit trial, deterministic develo
 ### PC recovery after e95b5c8
 
 After reconnect confirmed 9bbe3de still on GitHub and all local commits preserved. Rechecked e25e6e7 ancestry. The completed logs show 512 workspace tests including docs in debug and 93 additional example tests in each profile. cargo fmt --all -- --check, cargo check --workspace --locked and cargo clippy --locked --workspace --all-targets --all-features -- -D warnings passed. bash formal/check.sh passed with the three new Credit.lean statements, 1,807 D34 vectors, invalid inputs and both negative controls. bash scripts/check-recovery.sh verified all reports through --credit. Five credit regressions include the world 22 failure, signed ties, duplicate and rechecksummed evidence, rejected dormancy and crossed-context replay.
+
+## R-P9-CREDIT handoff through e7b4552
+
+After reconnect the targeted command passed 30 active and 23 wire tests. The release --credit report reproduced SHA-256 5df4605c53d9a35af9b14df59fced5208eff1573ce2426683987d7f49f8d0336 byte for byte. Rechecked 40 rows and both crossed controls against independent enumerations. See P9_CREDIT.md. Keep the two admission failures explicit. Extra errors and the absence of net savings over matched syntax independently block activation. Neither reweighting nor recurring synthetic development episodes establish independent transfer.
+
+Next command on recovery/pr9-active is cargo test --locked -p monade-core --example wire_eval --example active_eval. Continue WP5 checkpoint D with the order-only control on BLACKBOARD. The unavailable historical commits remain separate. No main merge or release.

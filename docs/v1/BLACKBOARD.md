@@ -335,3 +335,7 @@ Nine specialist returns integrated. ARCH requested distinct live and credit stat
 ### PC verified outcome
 
 Retain the negative admission result at e95b5c8 with additional replay and Lean tests. The 140-byte journal is a private in-memory development fixture bound to a known schedule. Loading recomputes credit from zero. It does not authenticate a third party. Lean checks the pure voting and accounting implications. The Rust experiment checks fit masks, decisions and byte replay separately. Same-cut context swapping provides no aggregate advantage in either protocol.
+
+## Resume at R-P9-ORDER
+
+R-P9-CREDIT through e7b4552 is verified and remains experimental. Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`. The next proposed control uses frozen context credit only to order checks. Never discard a fit on the basis of credit. Compare observed contradiction witnesses with fixed and frequency orders and require identical survivor IDs, votes and abstentions including the majority source. Charge all setup, verification and replay work. Keep the earlier negative controls, A→B→A, WP and production gates. Abstention utility remains a trial parameter.
