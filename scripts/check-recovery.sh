@@ -63,3 +63,6 @@ check_report 5df4605c53d9a35af9b14df59fced5208eff1573ce2426683987d7f49f8d0336 "$
 
 # Exact witness traces, held work counts and crossed context checks.
 check_report 25e88d7acfc230784e3bf3b3aff33d63873686720c615f88e626265a1fc3efbd "$bin/active_eval" --order
+
+# Rebinding, topology changes, sparse supports and A returns.
+check_report b0e925fb1b8404e043a228ee38e9a3a5f611203984830ee0a0fae03c8b2694fa "$bin/active_eval" --index

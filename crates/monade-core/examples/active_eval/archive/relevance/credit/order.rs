@@ -22,11 +22,20 @@ impl<'a> Index<'a> {
         if full.ids != FULL {
             return Err("sparse order table");
         }
+        Self::for_panel(full)
+    }
+
+    fn for_panel(full: &'a Panel) -> Checked<Self> {
+        if full.ids == 0 || full.ids & !FULL != 0 {
+            return Err("invalid index panel");
+        }
         let positive = std::array::from_fn(|r| {
-            full.columns
-                .iter()
-                .enumerate()
-                .fold(0, |mask, (i, col)| mask | (u128::from(col >> r & 1) << i))
+            full.ids
+                & full
+                    .columns
+                    .iter()
+                    .enumerate()
+                    .fold(0, |mask, (i, col)| mask | (u128::from(col >> r & 1) << i))
         });
         Ok(Self { full, positive })
     }
@@ -36,13 +45,16 @@ impl<'a> Index<'a> {
         if obs.yes >> r & 1 != 0 {
             yes
         } else {
-            FULL & !yes
+            self.full.ids & !yes
         }
     }
 
     fn intersect(&self, obs: Observations) -> Scan {
+        self.within(obs, self.full.ids)
+    }
+
+    fn within(&self, obs: Observations, mut ids: u128) -> Scan {
         let mut rows = obs.seen;
-        let mut ids = FULL;
         let mut intersections = 0;
         while rows != 0 && ids != 0 {
             ids &= self.agreeing(obs, rows.trailing_zeros());
@@ -66,7 +78,7 @@ impl<'a> Index<'a> {
             return Err("invalid order input");
         }
         let first = priority.map_or(0, group);
-        let mut pending = FULL;
+        let mut pending = self.full.ids;
         let mut ids = 0;
         let mut used = 0u32;
         let mut probes = 0;
@@ -121,6 +133,8 @@ struct Trace {
     pivots: [u8; 81],
 }
 
+#[path = "order/switching.rs"]
+pub(crate) mod switching;
 #[path = "order/timing.rs"]
 mod timing;
 

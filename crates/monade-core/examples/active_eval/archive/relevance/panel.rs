@@ -13,16 +13,23 @@ pub(super) struct Panel {
 }
 
 pub(super) fn build(mask: u16, syntax: bool) -> Checked<Panel> {
+    bound(mask, syntax, false)
+}
+
+// The writer always encodes the original roles. Only the graph's readers
+// change, so the same external row may now produce a different label.
+pub(super) fn bound(mask: u16, syntax: bool, swap_bc: bool) -> Checked<Panel> {
     use Source::{Current, Input};
     if mask == 0 || mask & !ALL != 0 {
         return Err("invalid support");
     }
     let mut ids = 0;
-    let mut nodes = Vec::with_capacity(120);
+    let mut nodes = Vec::with_capacity(126);
     let mut outputs = Vec::with_capacity(81);
     let mut first = [None; 3];
     let layout = [7u8, 5, 4, 6, 2];
     let [a, b, c, d, e] = layout.map(Input);
+    let (b, c, bit_b, bit_c) = if swap_bc { (c, b, 4, 2) } else { (b, c, 2, 4) };
     for p in 0..9 {
         if mask >> p & 1 == 0 {
             continue;
@@ -65,7 +72,8 @@ pub(super) fn build(mask: u16, syntax: bool) -> Checked<Panel> {
         for &(id, h, x, y) in &outputs {
             let vote = read(&net, y)?;
             let p = id / 9;
-            let prefix = OPS[p % 3].apply(OPS[p / 3].apply(r & 1 != 0, r & 2 != 0), r & 4 != 0);
+            let prefix =
+                OPS[p % 3].apply(OPS[p / 3].apply(r & 1 != 0, r & bit_b != 0), r & bit_c != 0);
             let inner = OPS[id / 3 % 3].apply(prefix, r & 8 != 0);
             let outer = OPS[id % 3].apply(inner, r & 16 != 0);
             let exit = read(&net, h)?;

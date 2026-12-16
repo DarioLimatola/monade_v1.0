@@ -361,3 +361,13 @@ R-P9-ORDER through 4eed915 and the paired rebuild experiment preserve every surv
 ## PI assignments at 28e2181 (R-P9-INDEX)
 
 Dependency PO. Coordinator owns integration, private active_eval, scripts and docs. Nine independent reviews in waves, read-only, two minutes each. PI-ARCH identity/lifetime, PI-RUST mask safety, PI-NEURAL admission controls, PI-SEM unknowns and evidence, PI-MATH invariant, PI-LOGIC refinement boundary, PI-PERF paired costs, PI-SKEPTIC falsification, PI-QA independent oracle. Require concrete checks or counterexamples. One transient index over exact verified panels. Test genuine binding and topology changes, A→B→A, sparse IDs and observations, arbitrary unknowns, cold reconstruction. Require exact per-query Full parity and charge all index work before judging any benefit. No production changes.
+
+### PI review and frozen protocol
+
+Nine real independent reviews. PI-ARCH and PI-RUST require one borrowed index per visit and fixed external lanes, swapping only readers b/c. PI-MATH proposes support {27,45} at row 27 with a count-preserving ID change. PI-SEM contrasts unknown with explicit false for {0,80}. PI-LOGIC notes that ID 9 changes votes without changing the singleton ID when no labels are known. PI-SKEPTIC expects churn losses on singleton queries and reconciles the earlier PO discrepancy (no-local-fit utility handling). PI-PERF requires sparse Full and a separate cold timer. PI-NEURAL rejects any archive inference from index savings. PI-QA independently enumerated the A/B/C counts in Python before Rust measurement.
+
+Visit A (full), B (b/c exchange), A, C (prefixes 0 and 8), A, D (no syntax sharing), A. Reject malformed observations after the raw-label boundary. Compare 128 held masks × 256 replies per visit. Also check empty, singleton, sparse and panel-wide support, 0/1/8/32 observed rows, paired switch costs at 1/8/32/256 uses and cold graph reconstruction. One index per visit even on return. No adaptive threshold.
+
+### PI exact controls
+
+Passed scalar census and row-filter proof. The external writer is held fixed during b/c exchange. Swapping the reader changes survivor 45 to 27 on row 27. Unsharing changes 120 units to 126 without changing any column. Each visit constructs a fresh index, including repeated A at a replay boundary. Private experiment only. Cost and recovery gates pending.

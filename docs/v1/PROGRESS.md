@@ -527,3 +527,7 @@ Next command on recovery/pr9-active is cargo test --locked -p monade-core --exam
 ## R-P9-INDEX baseline
 
 Rust 1.97.0. Clean recovery/pr9-active at 28e2181 with e25e6e7 in history. Remote heads confirmed via git fetch and ls-remote after a sandbox proxy connection failure. No remote changes. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 33 tests. Next run the panel change and cold replay controls on the private example.
+
+### PI exact switching after 497eba9
+
+The private example now exposes --index and --index-cost. All five switching tests passed in debug including 78,732 ternary support cases, malformed inputs, cold graph reconstruction and two independent stale-binding witnesses. The release --index report matched the independent A/B/C counts across 229,376 comparisons including repeated visits. Its SHA-256 is b0e925fb1b8404e043a228ee38e9a3a5f611203984830ee0a0fae03c8b2694fa. Lean 4.19.0 accepted Order.sparse without axioms after replacing list lemmas that introduced propext with direct constructors. Clippy initially flagged the large variant. The fixed inline slot is intentional to charge bounded storage without adding a heap allocation per rebuild. An explicit lint expectation documents that choice. Workspace all-target all-feature Clippy with warnings denied passed. Next run bash scripts/check-recovery.sh and measure target/release/examples/active_eval --index-cost after other jobs finish.

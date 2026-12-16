@@ -98,4 +98,43 @@ theorem parity {a b : H → Prop} (same : ∀ i, a i ↔ b i)
 #guard_msgs in
 #print axioms parity
 
+/-- A row filter starts at support and reads only the observed rows.
+    The transpose need only be exact on the current support. -/
+def filterRows (rows : List R) (index : R → H → Bool) (label : R → Bool)
+    (support : H → Prop) : H → Prop :=
+  match rows with
+  | [] => support
+  | r :: rs => filterRows rs index label (fun i => support i ∧ index r i = label r)
+
+theorem sparse (rows : List R) (index : R → H → Bool) (label : R → Bool)
+    (predict : H → R → Bool) (support : H → Prop)
+    (fresh : ∀ i, support i → ∀ r, index r i = predict i r) :
+    ∀ i, filterRows rows index label support i ↔
+      support i ∧ Fits (fun r => r ∈ rows) predict label i := by
+  induction rows generalizing support with
+  | nil =>
+    intro i
+    exact ⟨fun h => ⟨h, fun r hr => by cases hr⟩, And.left⟩
+  | cons r rs ih =>
+    intro i
+    have step := ih (fun j => support j ∧ index r j = label r)
+      (fun j h => fresh j h.1) i
+    constructor
+    · intro h
+      obtain ⟨⟨hs, eq⟩, rest⟩ := step.mp h
+      refine ⟨hs, ?_⟩
+      intro t ht
+      cases ht with
+      | head =>
+        exact (fresh i hs r).symm.trans eq
+      | tail _ tail => exact rest t tail
+    · rintro ⟨hs, fits⟩
+      apply step.mpr
+      exact ⟨⟨hs, (fresh i hs r).trans (fits r (List.Mem.head _))⟩,
+        fun t ht => fits t (List.Mem.tail _ ht)⟩
+
+/-- info: 'Monade.Order.sparse' does not depend on any axioms -/
+#guard_msgs in
+#print axioms sparse
+
 end Monade.Order
