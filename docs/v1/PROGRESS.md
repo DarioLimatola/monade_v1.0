@@ -573,3 +573,7 @@ scalar Python enumeration reproduced all four panel counts and 1,074,799
 incomplete local sets. No changes to the production kernel, codec, mixer,
 ABI or persisted state. D remains open. Next proposed control R-P9-REUSE
 is on BLACKBOARD. Begin with `cargo test --locked -p monade-core --example wire_eval --example active_eval`.
+
+## R-P9-REUSE baseline
+
+Rust 1.97.0. Clean d49dfb9 with e25e6e7 in history. Remote recovery/pr9-active matched, develop unchanged after retrying the sandbox proxy failure. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 39 tests. The previous ordinary workspace and formal checks are recorded above. Next compare matched cache work before measuring the separate longitudinal pilot.

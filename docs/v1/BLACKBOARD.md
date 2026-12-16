@@ -396,3 +396,9 @@ before any new search. Keep the candidate and fallback sets identical.
 Precompute the best possible saving after evidence, image, digest, replay
 and verification costs. Reject structurally dominated proposals before
 training. Require independent transfer and retention before any promotion.
+
+## RU assignments after d49dfb9
+
+WP5 D. Coordinator owns active_eval, scripts, records and documentation. Nine independent read-only reviews in waves, two minutes each. RU-ARCH scope and docs, RU-RUST restart safety, RU-MATH cost bound, RU-LOGIC refinement, RU-PERF accounting, RU-SEM meaning, RU-NEURAL learning, RU-QA independent counts, RU-SKEPTIC negative controls. Report concrete counterexamples or checks.
+
+Freeze two separate controls. Reuse all 36 two-prefix banks over A→B→A, 32 requests per visit. A known two-prefix workload, syntax rebuilding every time, one matched syntax cache and one archive cache of identical logical capacity. Cold flush at every visit. Validate local and complement against Full. Reject dominated candidates before training. Separately test a cumulative context predictor in shadow only, at 0/100/1k/10k/100k/1M verified synthetic episodes. Teach two four-role wrappers, test five-role outer XOR, include global and wrong-context controls, ties abstain, no candidate exclusion. Require deterministic restart and unchanged held evaluation.
