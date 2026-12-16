@@ -3,6 +3,8 @@
 use super::{audit, mix64, sources, store::Trial, Checked, Mode, ALL, ORIGINAL};
 #[path = "relevance/active.rs"]
 pub(crate) mod active;
+#[path = "relevance/credit.rs"]
+pub(crate) mod credit;
 #[path = "relevance/panel.rs"]
 mod panel;
 use panel::{build, Panel};

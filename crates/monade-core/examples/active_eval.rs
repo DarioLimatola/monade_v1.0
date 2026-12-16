@@ -224,6 +224,9 @@ mod census;
 
 fn main() -> Checked<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if matches!(args.as_slice(), [flag] if flag=="--credit") {
+        return archive::relevance::credit::run();
+    }
     if matches!(args.as_slice(), [flag] if flag=="--relevance-active") {
         return archive::relevance::active::run();
     }
@@ -260,6 +263,6 @@ fn main() -> Checked<()> {
         [flag] if flag == "--audit" => census::census(&table, false, true),
         [flag] if flag == "--shift" => census::census(&table, true, false),
         [flag, name] if flag == "--cost" => census::cost(&table, name),
-        _ => Err("usage: active_eval [--relevance | --relevance-active | --archive | --archive-shadow | --archive-health | --archive-demo NEW_DIR | --archive-resume DIR DIGEST | --context-cost Full|One|Two | --context | --context-resume | --context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
+        _ => Err("usage: active_eval [--credit | --relevance | --relevance-active | --archive | --archive-shadow | --archive-health | --archive-demo NEW_DIR | --archive-resume DIR DIGEST | --context-cost Full|One|Two | --context | --context-resume | --context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
     }
 }

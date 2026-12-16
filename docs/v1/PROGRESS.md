@@ -489,3 +489,7 @@ See P9_RELEVANCE.md. Next run cargo test --locked -p monade-core --example wire_
 ## R-P9-CREDIT baseline
 
 Verified clean 9bbe3de locally and on recovery/pr9-active with e25e6e7 in history. Remote main e18b104 and develop e25e6e7 unchanged. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 25 tests. Freeze development and withheld controls before implementing credit.
+
+### PC paired credit and retention
+
+From a933812. Added the private active_eval --credit trial, deterministic development journal, canonical positive selection and full fallback, matched transient syntax, majority and frequency controls. Release census passed 40 paired Python comparisons including independent totals by target group. Primary selection preferred 3,889, rival 257, nonpositive 442, tied positive 20. Aggregate development gain 87,344 at the chosen error cost of four, held loss 256,809 relative to Full. Novel gain 60,680 on development, held loss 49,513. Uniform crossed context swaps cancel exactly per world. Restored 82,944 and 41,472 A decisions respectively. Reject activation and keep production unchanged. Next add adversarial replay and selection regressions and formal checks.

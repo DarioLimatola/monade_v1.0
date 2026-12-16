@@ -351,6 +351,32 @@ impl Trial {
     pub(super) fn bytes(&self) -> usize {
         self.0.encode().len()
     }
+    // A real two-step suspension and reactivation, one change per image.
+    // The generation advances even though entries and evidence must return.
+    pub(super) fn cycle(
+        &mut self,
+        table: &Columns,
+        dormant: impl FnOnce(u16) -> Checked<()>,
+    ) -> Checked<()> {
+        let before = &self.0.live;
+        let mut staged = Self(self.0.clone());
+        for entry in &before.0 {
+            if entry.active {
+                staged.sleep(table, entry.p)?;
+            }
+        }
+        dormant(staged.mask())?;
+        for entry in &before.0 {
+            if entry.active {
+                staged = Self::reload(staged.0.next(table, Some(Change::Wake(entry.p)))?, table)?;
+            }
+        }
+        if staged.0.live != *before {
+            return Err("trial retention failure");
+        }
+        *self = staged;
+        Ok(())
+    }
     pub(super) fn sleep(&mut self, table: &Columns, p: usize) -> Checked<()> {
         *self = Self::reload(self.0.next(table, Some(Change::Sleep(p)))?, table)?;
         Ok(())
