@@ -523,3 +523,7 @@ The extended --order-cost benchmark ran three times in release. Including fresh 
 bash scripts/check-recovery.sh passed including --order SHA-256 25e88d7acfc230784e3bf3b3aff33d63873686720c615f88e626265a1fc3efbd. After the timing extension the deterministic report matched byte for byte. Formatting and workspace Clippy passed. Final cargo test --locked --workspace --all-features --examples passed 96 tests in each profile. The 512 ordinary workspace tests were last run at PC. The changed Rust files are isolated to the active_eval example. No change to production, constitution or compatibility.
 
 Next command on recovery/pr9-active is cargo test --locked -p monade-core --example wire_eval --example active_eval. WP5 checkpoint D remains experimental. Keep the missing historical work separate, no main merge or release.
+
+## R-P9-INDEX baseline
+
+Rust 1.97.0. Clean recovery/pr9-active at 28e2181 with e25e6e7 in history. Remote heads confirmed via git fetch and ls-remote after a sandbox proxy connection failure. No remote changes. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 33 tests. Next run the panel change and cold replay controls on the private example.

@@ -357,3 +357,7 @@ The direct intersection comparator is faster in the first warm measurements. Its
 ## Resume at R-P9-INDEX
 
 R-P9-ORDER through 4eed915 and the paired rebuild experiment preserve every survivor and vote. Credit adds work. No admission. Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`. The next proposed control tests whether a bounded row index remains worthwhile under changing panel identity, unknown labels, sparse supports and cold replay. Invalidate or rebuild on a real binding or topology change, compare per-query IDs and votes against the original Full scan, and charge construction, storage and invalidation. Retain all earlier negative controls. Do not select a production threshold from the local medians.
+
+## PI assignments at 28e2181 (R-P9-INDEX)
+
+Dependency PO. Coordinator owns integration, private active_eval, scripts and docs. Nine independent reviews in waves, read-only, two minutes each. PI-ARCH identity/lifetime, PI-RUST mask safety, PI-NEURAL admission controls, PI-SEM unknowns and evidence, PI-MATH invariant, PI-LOGIC refinement boundary, PI-PERF paired costs, PI-SKEPTIC falsification, PI-QA independent oracle. Require concrete checks or counterexamples. One transient index over exact verified panels. Test genuine binding and topology changes, A→B→A, sparse IDs and observations, arbitrary unknowns, cold reconstruction. Require exact per-query Full parity and charge all index work before judging any benefit. No production changes.
