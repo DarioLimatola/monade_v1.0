@@ -439,3 +439,9 @@ needed for a new task. Check retained A performance after learning B.
 Charge verification, replay and memory, preserve Full fallback and do not
 promote a learned route on the basis of the synthetic curve. See
 [P9_REUSE.md](P9_REUSE.md) and [the documentation map](README.md).
+
+## PA assignments at bd9ca14, WP5/D
+
+Integrated private active_eval Academia pilot. Coordinator owns driver, controls, persistence, docs and scripts. Nine independent roles in waves. Exclusive new paths under crates/monade-core/examples/active_eval/academia. PA-ARCH owns stimuli.rs for deterministic world, raster, sequence, intervention and relation observations. PA-RUST owns programs.rs for Tensor8 composition table. PA-NEURAL owns adaptive.rs for the cumulative and recent evidence models. PA-LOGIC owns formal/Academia.lean only. PA-MATH, PA-QA, PA-PERF, PA-SEM and PA-SKEPTIC independent read-only checks. Eight minutes per implementation, three per review. No commits by specialists. Require bounded integer code, independent evidence and explicit negative controls. Follow the previous handoff and preserve the codec.
+
+Freeze before measurement. Four teacher seeds, each with a million single-label episodes. A 100, then B 900, C 9,000, then mixed up to 100k, change A through 550k, restore A to 1M. Train on rows 1/3/5/7, hold 0/2/4/6, separate context IDs. No held update. Compare fresh, identity, global frequency, shuffled features, cumulative and recent evidence. Mark supplies and cue extraction as designed. Compose learned primitives on six bits across AB/AC/BC with train and unseen rows, compare to cold search including all 243 programs. Keep Full fallback, no answer from unsupported guesses. Require parity against a scalar judge. Mine repeated verified subgraphs with a matched syntax cost veto. No release or production change.

@@ -618,3 +618,7 @@ The Windows command examples were reviewed on Linux.
 Next proposed step is R-P9-TRANSFER under WP5/D. Run
 `cargo test --locked -p monade-core --example wire_eval --example active_eval`
 and read the last BLACKBOARD entry before freezing a new experiment.
+
+## Integrated P9 and Academia baseline
+
+Rust 1.97.0. Clean bd9ca14, e25e6e7 in history. Remote recovery/pr9-active matched after sandbox proxy retry. develop and main unchanged. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 44 tests. Next run the bounded transfer, retention, adaptation and composition controls before allowing any growth proposal.
