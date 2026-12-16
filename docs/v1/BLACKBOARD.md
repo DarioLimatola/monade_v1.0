@@ -412,3 +412,24 @@ Freeze h=mix64(i), c=h&255, preferred=mix64(0x10000000+c)%9. If bits 8 and 9 of 
 ### RU matched cost verdict
 
 The measured build schedule and graph counts match the independent bound. No archive admission. Full-only remains a cheaper control in this finite workload. The curve tests a separate statistical prediction of prefix preference. It cannot change the active candidates or grant admission.
+
+### RU longitudinal evidence
+
+All six 9,228-byte stages and all 30 score rows agree with a separate
+Python enumeration. At 10k episodes the learner has recovered all 256
+context modes. At 1M its decisions have not improved. Under a one-prefix
+target rotation only 32/1,024 are correct. Keep this table as a negative
+control for future claims of transfer. No evidence of neural growth.
+
+## Resume at R-P9-TRANSFER
+
+Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`.
+Proposed next experiment for WP5/D is transfer to unseen contexts. Freeze
+independent teacher seeds, context splits and label budgets before fitting.
+Use observable shared structure and a matched shuffled-feature control.
+A context-ID table should abstain on keys never trained. Compare fresh,
+frequency-only and experience-based candidates on the number of examples
+needed for a new task. Check retained A performance after learning B.
+Charge verification, replay and memory, preserve Full fallback and do not
+promote a learned route on the basis of the synthetic curve. See
+[P9_REUSE.md](P9_REUSE.md) and [the documentation map](README.md).

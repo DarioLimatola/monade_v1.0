@@ -70,3 +70,22 @@ check_report d574442391b02cbea50339a5f83934ee92aeae24f49addc7085bbad530037d4a "$
 
 # Matched two-prefix reuse and Full-only comparison.
 check_report d6af927d8f72cb3d93d79531ca593f847a141a141cf834570deed85f174c7f20 "$bin/active_eval" --reuse
+
+# Save the six private stages. Only use digests from the pinned report.
+curve_hash=4e8946e08f7cd541c2081196f4c887da0f75ed87198538615b477c28701980d4
+check_report "$curve_hash" "$bin/active_eval" --curve
+"$bin/active_eval" --curve-save "$scratch/curve" > "$scratch/curve.csv"
+check_report "$curve_hash" cat "$scratch/curve.csv"
+for step in 0 100 1000 10000 100000 1000000; do
+    digest=$(awk -F, -v step="$step" '$1 == step && $2 == "context" {print $6}' "$scratch/curve.csv")
+    awk -F, -v step="$step" 'NR == 1 || $1 >= step' "$scratch/curve.csv" > "$scratch/expected"
+    "$bin/active_eval" --curve-resume "$scratch/curve/$step.ru" "$digest" > "$scratch/resumed"
+    cmp "$scratch/expected" "$scratch/resumed"
+    echo "Verified curve resume at $step"
+done
+# A different valid stage cannot be substituted for the terminal image.
+if "$bin/active_eval" --curve-resume "$scratch/curve/0.ru" "$digest" > "$scratch/negative" 2>&1; then
+    echo "Accepted a substituted curve image" >&2
+    exit 1
+fi
+grep -Fq 'invalid curve image' "$scratch/negative"

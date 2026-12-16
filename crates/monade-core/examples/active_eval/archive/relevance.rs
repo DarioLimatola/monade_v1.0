@@ -9,6 +9,8 @@ pub(crate) mod credit;
 mod panel;
 use panel::{build, Panel};
 
+#[path = "relevance/curve.rs"]
+pub(crate) mod curve;
 #[path = "relevance/reuse.rs"]
 pub(crate) mod reuse;
 

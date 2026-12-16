@@ -15,6 +15,7 @@ are chronological. The original baseline is retained for provenance.
 | [Credit](P9_CREDIT.md) | Restricting search by learned credit lost valid candidates. |
 | [Order](P9_ORDER.md) | Exact fits preserved. Credit increased search work. |
 | [Index and marginal cost](P9_INDEX.md) | Binding changes and replay verified. Speed depends on reuse. Archive admission rejected in this trial. |
+| [Reuse and learning curve](P9_REUSE.md) | Matched cache veto. Synthetic context preference saturates by 10,000 episodes on this schedule. |
 
 ## Original handoff baseline
 
@@ -581,3 +582,17 @@ Rust 1.97.0. Clean d49dfb9 with e25e6e7 in history. Remote recovery/pr9-active m
 ### RU matched cache after 7bb252c
 
 cargo check --locked --workspace and cargo test --locked --workspace --release passed (512 tests). Fixed initial integer inference in the modeled health count. Both debug reuse tests and Lean 4.19.0 Archive.matched passed. cargo run --locked --release -p monade-core --example active_eval -- --reuse completed 3,456 requests with identical hit traces, survivors and votes. Each cache had 108 misses and 3,348 hits. Archive graph calls plus modeled setup exceeded matched syntax by 5,471,874. Full-only needed no extra panels. Next verify the shadow curve independently of archive admission.
+
+### RU longitudinal pilot after a71b279
+
+The isolated active_eval --curve driver learns prefix frequencies from
+0 to 1,000,000 verified synthetic episodes. At 100, 1,000 and 10,000
+episodes it chooses 185, 624 and 772 correct prefixes out of 1,024.
+The last two stages tie the 10k result. Label shift yields 32/1,024.
+No routing or learned-composition claim. The independent Python check
+matches all six private images and 30 score rows. The --curve report
+SHA-256 is 4e8946e08f7cd541c2081196f4c887da0f75ed87198538615b477c28701980d4.
+bash scripts/check-recovery.sh passed including separate-process replay
+from every stage and a substituted image. Existing-directory refusal
+preserved all six file hashes. An invalid digest was also rejected.
+See [P9_REUSE.md](P9_REUSE.md) for reproduction and limits.
