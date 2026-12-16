@@ -353,3 +353,7 @@ Nine real independent returns. ARCH requires order-sensitive retention in additi
 ### PO cost boundary
 
 The direct intersection comparator is faster in the first warm measurements. Its 512-byte row index has a setup cost. Add a paired rebuilding benchmark on identical queries using the same verified columns. Report sampled batch sizes without adopting a universal threshold. No production changes.
+
+## Resume at R-P9-INDEX
+
+R-P9-ORDER through 4eed915 and the paired rebuild experiment preserve every survivor and vote. Credit adds work. No admission. Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`. The next proposed control tests whether a bounded row index remains worthwhile under changing panel identity, unknown labels, sparse supports and cold replay. Invalidate or rebuild on a real binding or topology change, compare per-query IDs and votes against the original Full scan, and charge construction, storage and invalidation. Retain all earlier negative controls. Do not select a production threshold from the local medians.

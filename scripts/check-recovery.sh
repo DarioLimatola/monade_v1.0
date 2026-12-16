@@ -60,3 +60,6 @@ check_report a21b9098e09ec2a10fff5c34e85a710869f3fbb071df02fc33ced92222279585 "$
 
 # Contextual utility, both holdout protocols, and the crossed null.
 check_report 5df4605c53d9a35af9b14df59fced5208eff1573ce2426683987d7f49f8d0336 "$bin/active_eval" --credit
+
+# Exact witness traces, held work counts and crossed context checks.
+check_report 25e88d7acfc230784e3bf3b3aff33d63873686720c615f88e626265a1fc3efbd "$bin/active_eval" --order

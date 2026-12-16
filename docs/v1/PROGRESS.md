@@ -515,3 +515,11 @@ Remote recovery/pr9-active verified at 7318aca before integration. Three targete
 ### PO warm timing and formal checks at c75ad3d
 
 Release --order-cost reuses the 124,416 primary observations. All six paths returned identical ID and vote buffers across one warmup and 12 rotated samples. The initial local medians in milliseconds were 37.61 Full, 12.67 fixed witnesses, 13.74 credit and 4.73 row intersections. These totals exclude construction. Measure rebuilding the row index per batch separately before interpreting speed. cargo check --locked --workspace, formatting and warnings-denied Clippy passed. All 96 example tests passed per profile. bash formal/check.sh passed including five axiom-free Order.lean proofs, 1,807 D34 vectors, invalid inputs and both negative controls.
+
+## R-P9-ORDER handoff through 4eed915
+
+The extended --order-cost benchmark ran three times in release. Including fresh row-index construction, Full won at every tested batch size through eight, results varied at 16, and the index won from 32 through 4,096 on this machine. See P9_ORDER.md for matched scopes and medians. Warm measurements do not charge graph and credit setup. No production threshold chosen.
+
+bash scripts/check-recovery.sh passed including --order SHA-256 25e88d7acfc230784e3bf3b3aff33d63873686720c615f88e626265a1fc3efbd. After the timing extension the deterministic report matched byte for byte. Formatting and workspace Clippy passed. Final cargo test --locked --workspace --all-features --examples passed 96 tests in each profile. The 512 ordinary workspace tests were last run at PC. The changed Rust files are isolated to the active_eval example. No change to production, constitution or compatibility.
+
+Next command on recovery/pr9-active is cargo test --locked -p monade-core --example wire_eval --example active_eval. WP5 checkpoint D remains experimental. Keep the missing historical work separate, no main merge or release.
