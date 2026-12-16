@@ -485,3 +485,7 @@ Over all 2,223 external continuation identities, the challenge detects 1,712 con
 Added a paired regression scoring the same 52,011 hidden bits. Challenge prevents 3,388 errors but loses 7,736 correct responses. The paired counts match independent Python. Final cargo fmt --all -- --check, cargo clippy --locked --workspace --all-targets --all-features -- -D warnings and cargo test --locked --workspace --all-features --examples in debug and release passed with 88 example tests per profile. bash scripts/check-recovery.sh passed with all earlier and both new report digests. The additional paired regression changes test code only. No production changes. The 512 ordinary workspace tests per profile are from the preceding checkpoint and were not repeated here.
 
 See P9_RELEVANCE.md. Next run cargo test --locked -p monade-core --example wire_eval --example active_eval on recovery/pr9-active. Continue R-P9-CREDIT only in the experimental scope. The historical 65 commits are still unavailable. No claim of production admission or release.
+
+## R-P9-CREDIT baseline
+
+Verified clean 9bbe3de locally and on recovery/pr9-active with e25e6e7 in history. Remote main e18b104 and develop e25e6e7 unchanged. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 25 tests. Freeze development and withheld controls before implementing credit.
