@@ -5,6 +5,10 @@ use monade_core::mix::mix64;
 use std::path::Path;
 #[path = "academia/adaptive.rs"]
 mod adaptive;
+#[path = "academia/compose.rs"]
+mod compose;
+#[path = "academia/growth.rs"]
+mod growth;
 #[path = "academia/image.rs"]
 mod image;
 #[path = "academia/programs.rs"]
@@ -211,6 +215,11 @@ pub(crate) fn run(save: Option<&Path>, resume: Option<(&Path, &str)>) -> Checked
         println!("stage,{step},{hash}");
         for (w, seed) in worlds.iter().zip(SEEDS) {
             w.audit(seed, step, &table)?;
+            if matches!(step, 10_000 | 100_030 | 550_000 | 550_030 | 1_000_000) {
+                let evidence = compose::run(&table, w, seed, step)?;
+                evidence.print(seed, step);
+                growth::run(&table, &evidence, seed, step)?;
+            }
         }
     }
     Ok(())

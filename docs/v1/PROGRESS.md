@@ -626,3 +626,15 @@ Rust 1.97.0. Clean bd9ca14, e25e6e7 in history. Remote recovery/pr9-active match
 ### PA skills and replay after 62cf46e
 
 cargo check --locked --workspace passed. The ordinary debug suite completed all 512 tests. A workspace interruption left three private Rust modules and two formal statements intact. cargo test --locked -p monade-core --example active_eval academia passed nine tests, warnings-denied Clippy passed on the example and the first release --academia pilot ran all four schedules. Next integrate the composition query policy and independent scalar census.
+
+### PA composition and candidate growth after b8d404a
+
+Release tests for active_eval academia passed all 13 cases. The final
+report also records the packed evidence size and compares actual unit
+counts. Warnings-denied workspace Clippy passed. The driver produced all
+12 images. Recent evidence cost 212 target queries compared with 279 cold
+at 10,000 and one million episodes per seed. The 12-label control tied it.
+The proposed graph used 63 units across four worlds compared with 62 using
+syntax sharing. No promotion. Lean 4.19.0 passed formal/check.sh including
+Academia and the existing 1,807-vector audit. Next verify all fresh-process
+restarts with bash scripts/check-recovery.sh and finish cargo all --locked.

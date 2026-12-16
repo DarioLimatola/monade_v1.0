@@ -455,3 +455,14 @@ Seeds 11, 29, 47, 83. Sort 0..8 by mix64(16*seed+id) for A B C and replacement A
 ### PA stage 1 verification
 
 All nine roles supplied concrete work or review. Some original sessions were interrupted by quota. The coordinator tested the recovered architecture and Rust modules and resumed QA, mathematics and performance independently. The independent Python census predicts 279 cold, 212 correct-prior and 277 reversed-role queries for the 36 seeded tasks. Only 31 have unique IDs. Full must abstain on 98 of 1,728 held bits.
+
+### PA composition and growth verification after b8d404a
+
+Rust reproduced PA-QA's scalar census on all 243 targets and the seeded
+36 tasks. The 13 release cases include the dissent witness and duplicate,
+ambiguous and out-of-split growth evidence. PA-PERF's calibration matched
+the long run. At 100,030 episodes two worlds with perfect held outputs
+had the wrong singleton A. Keep PA-MATH's separate identity score.
+The graph cost veto applies before any discovery or persistence costs.
+No mutation of the production mind. Next compare saved and uninterrupted
+reports for every stage and check all existing experiment hashes.
