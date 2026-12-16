@@ -622,3 +622,7 @@ and read the last BLACKBOARD entry before freezing a new experiment.
 ## Integrated P9 and Academia baseline
 
 Rust 1.97.0. Clean bd9ca14, e25e6e7 in history. Remote recovery/pr9-active matched after sandbox proxy retry. develop and main unchanged. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 44 tests. Next run the bounded transfer, retention, adaptation and composition controls before allowing any growth proposal.
+
+### PA skills and replay after 62cf46e
+
+cargo check --locked --workspace passed. The ordinary debug suite completed all 512 tests. A workspace interruption left three private Rust modules and two formal statements intact. cargo test --locked -p monade-core --example active_eval academia passed nine tests, warnings-denied Clippy passed on the example and the first release --academia pilot ran all four schedules. Next integrate the composition query policy and independent scalar census.
