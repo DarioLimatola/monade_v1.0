@@ -503,3 +503,7 @@ After reconnect confirmed 9bbe3de still on GitHub and all local commits preserve
 After reconnect the targeted command passed 30 active and 23 wire tests. The release --credit report reproduced SHA-256 5df4605c53d9a35af9b14df59fced5208eff1573ce2426683987d7f49f8d0336 byte for byte. Rechecked 40 rows and both crossed controls against independent enumerations. See P9_CREDIT.md. Keep the two admission failures explicit. Extra errors and the absence of net savings over matched syntax independently block activation. Neither reweighting nor recurring synthetic development episodes establish independent transfer.
 
 Next command on recovery/pr9-active is cargo test --locked -p monade-core --example wire_eval --example active_eval. Continue WP5 checkpoint D with the order-only control on BLACKBOARD. The unavailable historical commits remain separate. No main merge or release.
+
+## R-P9-ORDER baseline
+
+Clean 7318aca with e25e6e7 in history. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 30 tests. Freeze order-only comparisons before integration.
