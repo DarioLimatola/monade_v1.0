@@ -1,4 +1,23 @@
 # Progress
+
+## Recovery overview
+
+**WP5 · checkpoint D · experimental P9** on `recovery/pr9-active`.
+Start with the [resume protocol](RESUME_HANDOFF.md), the last entry in
+this log and the last assignment on the [blackboard](BLACKBOARD.md).
+The [roadmap](PLAN.md) tracks dependencies across WP0–WP9. Entries below
+are chronological. The original baseline is retained for provenance.
+
+| Experiment | Evidence and remaining limit |
+| --- | --- |
+| [Archive](P9_ARCHIVE.md) | Verified two-slot lifecycle. No advantage over syntax sharing. |
+| [Relevance](P9_RELEVANCE.md) | Active queries identify the finite family. Shifted sources still cause errors. |
+| [Credit](P9_CREDIT.md) | Restricting search by learned credit lost valid candidates. |
+| [Order](P9_ORDER.md) | Exact fits preserved. Credit increased search work. |
+| [Index and marginal cost](P9_INDEX.md) | Binding changes and replay verified. Speed depends on reuse. Archive admission rejected in this trial. |
+
+## Original handoff baseline
+
 - Source baseline pinned: ba24313ddf46cd1c0bd04e352d65a30c62d646d1 (logos_fix).
 - Original main and new main verified identical before handoff.
 - WP0–WP9: not started; no builds or tests executed by handoff author.
@@ -535,3 +554,22 @@ The private example now exposes --index and --index-cost. All five switching tes
 ### PI marginal after 424d391
 
 cargo check --workspace --locked and cargo test --workspace --locked passed on the resumed baseline (512 tests including doctests). bash formal/check.sh passed including both negative controls and 1,807 D34 vectors. The new marginal regression passed in debug. cargo clippy --locked --workspace --all-targets --all-features -- -D warnings passed. The release --index-marginal run matched all four local arms and exact fallback across 1,244,160 comparisons. Local selection alone omitted at least one survivor in 1,074,799 cases. Graph work was 734,832 Tensor8 calls for archive and 728,271 for syntax before archive replay. No admission. Next check the deterministic reports and measure the paired timing sweep.
+
+### R-P9-INDEX results through 0c6704a
+
+Pushed 497eba9, 424d391 and 0c6704a to recovery/pr9-active. Added a
+recovery overview above the historical baseline. The [index report](P9_INDEX.md)
+records the comparison, resource boundaries and the marginal veto.
+cargo fmt --all -- --check passed. cargo test --locked --workspace --all-features --examples
+passed all 102 tests in debug and again with --release. Three separate
+release --index-cost runs passed all 49 paired settings each. On the full
+panel schedule with 8 labels, 32 and 256 uses per verified panel favored
+rows, 1 and 8 favored Full. Across all tested singleton and pair supports
+Full had the lower median. Including cold graph builds, rows won only 20
+of 36 individual pairs. The private control does not set a policy.
+
+Final bash scripts/check-recovery.sh passed with both new hashes. A separate
+scalar Python enumeration reproduced all four panel counts and 1,074,799
+incomplete local sets. No changes to the production kernel, codec, mixer,
+ABI or persisted state. D remains open. Next proposed control R-P9-REUSE
+is on BLACKBOARD. Begin with `cargo test --locked -p monade-core --example wire_eval --example active_eval`.

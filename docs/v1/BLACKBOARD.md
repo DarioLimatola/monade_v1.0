@@ -379,3 +379,20 @@ Coordinator only, private switching module. Follow PI-NEURAL's proposed 2×2 com
 ### PI marginal verdict
 
 Only three of 36 pairs preserve both original prefix tables through b/c exchange. All A returns match. On all 108 visits archive graph work ties or exceeds syntax and carries extra image bytes. Indexing provides no separate evidence of archive utility. Keep the 63-ID complement. Next timing command is target/release/examples/active_eval --index-cost.
+
+## Resume at R-P9-REUSE
+
+R-P9-INDEX verified in 424d391 and the marginal veto in 0c6704a. See
+[P9_INDEX.md](P9_INDEX.md) for the controls and measurements. Three release
+runs favor a transpose only in some conditions. Do not select a threshold
+from these fixtures. No archive admission and no change to the protected core.
+
+Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`.
+Next proposed P9 question is whether any repeated verified computation
+can pay for itself across episodes under a matched cache budget. Use a
+syntax cache with the same capacity and eviction/rebuild schedule. Include
+a no-cache control, binding changes and cold A→B→A, and count actual reuse
+before any new search. Keep the candidate and fallback sets identical.
+Precompute the best possible saving after evidence, image, digest, replay
+and verification costs. Reject structurally dominated proposals before
+training. Require independent transfer and retention before any promotion.
