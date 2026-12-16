@@ -84,3 +84,10 @@ no excluded program fits. A truthful additional observation preserves a
 fitting teacher for any queried row. Both results are axiom-free. The
 finite 16-row fixed lower bound and adaptive depths are separate Rust
 checks. The proofs do not assume that a fitting teacher always exists.
+
+`Credit.lean` checks that restriction with empty fallback preserves
+unanimous answers, the positive gain threshold for the chosen utility
+and cancellation under a crossed context swap. The first two proofs use
+`propext`, `Classical.choice` and `Quot.sound`. The last uses `propext`
+and `Quot.sound`. The pure statements give no guarantee of teacher
+membership, context relevance, Rust refinement or archive efficacy.

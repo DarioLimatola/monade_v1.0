@@ -18,9 +18,10 @@ struct Decision {
 }
 
 fn predict(full: &Panel, bank: &Panel, active: u16, choice: Choice, obs: Observations) -> Decision {
-    let local = choice
+    let checked = choice
         .filter(|&p| p < 9 && active >> p & 1 != 0)
-        .map_or(0, |p| obs.fit(&bank.columns, bank.ids & group(p)));
+        .map_or(0, |p| bank.ids & group(p));
+    let local = obs.fit(&bank.columns, checked);
     if local != 0 {
         Decision {
             ids: local,
@@ -28,9 +29,6 @@ fn predict(full: &Panel, bank: &Panel, active: u16, choice: Choice, obs: Observa
             local: true,
         }
     } else {
-        let checked = choice
-            .filter(|&p| p < 9 && active >> p & 1 != 0)
-            .map_or(0, |p| bank.ids & group(p));
         let ids = obs.fit(&full.columns, FULL & !checked);
         Decision {
             ids,
@@ -108,3 +106,7 @@ impl Credit {
 #[path = "credit/census.rs"]
 mod census;
 pub(crate) use census::run;
+
+#[cfg(test)]
+#[path = "credit/tests.rs"]
+mod tests;

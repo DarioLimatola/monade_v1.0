@@ -331,3 +331,7 @@ Restrict the selector to the two restored entries. Retain all 81 IDs as Full. Cr
 ### PC independent reviews
 
 Nine specialist returns integrated. ARCH requested distinct live and credit state, exact decisions across replay and explicit dormancy. RUST required a fixed validated schedule with duplicate and substitution rejection. NEURAL and MATH identified cut imbalance and the exact crossed null. SEM flagged intermediate leakage, prompting the second k=2 holdout. SKEPTIC provided a 20-error singleton in world 22 and challenged frequency confounding. PERF estimated 7,991,424 candidate comparisons before development and replay. LOGIC specified unanimous preservation and the utility threshold. QA initially tested nine possible winners, then repeated the independent Python oracle with only the two admissible entries. Rust and the restricted oracle agree on 90,923 additional primary errors. One conflicting specialist summary said 91,923. Independent enumeration, raw subgroup counts and the Rust census settle the discrepancy.
+
+### PC verified outcome
+
+Retain the negative admission result at e95b5c8 with additional replay and Lean tests. The 140-byte journal is a private in-memory development fixture bound to a known schedule. Loading recomputes credit from zero. It does not authenticate a third party. Lean checks the pure voting and accounting implications. The Rust experiment checks fit masks, decisions and byte replay separately. Same-cut context swapping provides no aggregate advantage in either protocol.

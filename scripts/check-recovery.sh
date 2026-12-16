@@ -57,3 +57,6 @@ check_report 8b918acf7938788e2a4170f79ced3c1c0ed1aa21d646a660b0e5c8833a47b34d "$
 # P9 relevance and adaptive falsification use frozen synthetic sources.
 check_report 592b3ecb013c97e8a8b0c81f29999573c196f7937601865b84134f1653baf317 "$bin/active_eval" --relevance
 check_report a21b9098e09ec2a10fff5c34e85a710869f3fbb071df02fc33ced92222279585 "$bin/active_eval" --relevance-active
+
+# Contextual utility, both holdout protocols, and the crossed null.
+check_report 5df4605c53d9a35af9b14df59fced5208eff1573ce2426683987d7f49f8d0336 "$bin/active_eval" --credit

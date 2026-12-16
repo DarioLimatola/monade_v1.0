@@ -293,3 +293,36 @@ pub(crate) fn run() -> Checked<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn held_controls_and_replay_on_one_bank() {
+        let full = build(ALL, true).unwrap();
+        let table = audit(ALL, Mode::Expanded, ORIGINAL).unwrap().columns;
+        let mut trial = Trial::pair(&table, sources(0, 2), sources(1, 2)).unwrap();
+        let exp = Experiment {
+            keys: [0, 1],
+            full: &full,
+            bank: build(3, false).unwrap(),
+            syntax: build(3, true).unwrap(),
+        };
+        for (protocol, n) in [(Protocol::Primary, 27), (Protocol::Novel, 9)] {
+            let mut r = Report::default();
+            run_bank(&exp, &table, &mut trial, protocol, &mut r).unwrap();
+            assert_eq!(r.selections.iter().sum::<u32>(), 128);
+            assert_eq!(r.replayed, 64 * (n + 9));
+            assert_eq!(r.results[5][1], r.results[5][2]);
+            assert_eq!(r.results[3][0].score.wrong, 0);
+            assert!(r.results[3][1].extra > 0);
+            assert_eq!(r.results[3][0].comparisons, 128 * 81 * n as u64);
+            for row in r.results[3] {
+                assert_eq!(
+                    row.score.correct + row.score.wrong + row.score.abstain,
+                    128 * 24 * n as u64
+                );
+            }
+        }
+    }
+}
