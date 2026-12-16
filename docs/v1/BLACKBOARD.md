@@ -402,3 +402,13 @@ training. Require independent transfer and retention before any promotion.
 WP5 D. Coordinator owns active_eval, scripts, records and documentation. Nine independent read-only reviews in waves, two minutes each. RU-ARCH scope and docs, RU-RUST restart safety, RU-MATH cost bound, RU-LOGIC refinement, RU-PERF accounting, RU-SEM meaning, RU-NEURAL learning, RU-QA independent counts, RU-SKEPTIC negative controls. Report concrete counterexamples or checks.
 
 Freeze two separate controls. Reuse all 36 two-prefix banks over A→B→A, 32 requests per visit. A known two-prefix workload, syntax rebuilding every time, one matched syntax cache and one archive cache of identical logical capacity. Cold flush at every visit. Validate local and complement against Full. Reject dominated candidates before training. Separately test a cumulative context predictor in shadow only, at 0/100/1k/10k/100k/1M verified synthetic episodes. Teach two four-role wrappers, test five-role outer XOR, include global and wrong-context controls, ties abstain, no candidate exclusion. Require deterministic restart and unchanged held evaluation.
+
+### RU independent reviews and frozen fixtures
+
+Nine real reviews. ARCH found stale README version and cold baseline descriptions. RUST requires trusted restart digests, exact cursor/cell checks and continuation parity. MATH and PERF predict 108 misses, 3,348 hits and 5,471,874 extra archive calls vs cached syntax. PERF includes Full-only. LOGIC proposes an axiom-free matched-miss bound. SEM notes XOR is derivable from AND and OR. Score the context guess before any observation and add a balanced null. NEURAL and SKEPTIC expect stationary saturation and loss on shifted labels. QA independently enumerated the counters in Python before the Rust run.
+
+Freeze h=mix64(i), c=h&255, preferred=mix64(0x10000000+c)%9. If bits 8 and 9 of h are zero offset by 1+((h>>10)%8) modulo 9. Two training wrappers selected by bit 13. Held uses 1,024 i, c=i%256 and h=mix64(0x30000000+i). Add c XOR 128, global, rotated-label and balanced controls. Count episodes rather than independent tasks. No held targets enter updates.
+
+### RU matched cost verdict
+
+The measured build schedule and graph counts match the independent bound. No archive admission. Full-only remains a cheaper control in this finite workload. The curve tests a separate statistical prediction of prefix preference. It cannot change the active candidates or grant admission.

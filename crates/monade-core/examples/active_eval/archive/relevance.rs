@@ -9,6 +9,9 @@ pub(crate) mod credit;
 mod panel;
 use panel::{build, Panel};
 
+#[path = "relevance/reuse.rs"]
+pub(crate) mod reuse;
+
 type Columns = [u32; 81];
 const FULL: u128 = (1 << 81) - 1;
 fn group(p: usize) -> u128 {

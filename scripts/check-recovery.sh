@@ -67,3 +67,6 @@ check_report 25e88d7acfc230784e3bf3b3aff33d63873686720c615f88e626265a1fc3efbd "$
 # Rebinding, topology changes, sparse supports and A returns.
 check_report b0e925fb1b8404e043a228ee38e9a3a5f611203984830ee0a0fae03c8b2694fa "$bin/active_eval" --index
 check_report d574442391b02cbea50339a5f83934ee92aeae24f49addc7085bbad530037d4a "$bin/active_eval" --index-marginal
+
+# Matched two-prefix reuse and Full-only comparison.
+check_report d6af927d8f72cb3d93d79531ca593f847a141a141cf834570deed85f174c7f20 "$bin/active_eval" --reuse

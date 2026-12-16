@@ -95,4 +95,17 @@ theorem retain {H R : Type} (fits : H → Prop) (predict : H → R → Bool)
 /-- info: 'Monade.Archive.retain' does not depend on any axioms -/
 #guard_msgs in
 #print axioms retain
+/-- Reusing the same panels on the same misses cannot recover extra
+    graph work or replay cost. Counts concern Tensor8 calls only. -/
+theorem matched (shared distinct replay common : Nat) :
+    common + (shared * 27 + distinct * 28) * 243 ≤
+    common + (shared * 28 + distinct * 28) * 243 + replay :=
+  Nat.le_trans (Nat.add_le_add_left (Nat.mul_le_mul_right _
+    (Nat.add_le_add_right (Nat.mul_le_mul_left shared (by decide : 27 ≤ 28)) _)) common)
+    (Nat.le_add_right _ _)
+
+/-- info: 'Monade.Archive.matched' does not depend on any axioms -/
+#guard_msgs in
+#print axioms matched
+
 end Monade.Archive

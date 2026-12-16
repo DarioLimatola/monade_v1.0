@@ -577,3 +577,7 @@ is on BLACKBOARD. Begin with `cargo test --locked -p monade-core --example wire_
 ## R-P9-REUSE baseline
 
 Rust 1.97.0. Clean d49dfb9 with e25e6e7 in history. Remote recovery/pr9-active matched, develop unchanged after retrying the sandbox proxy failure. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 39 tests. The previous ordinary workspace and formal checks are recorded above. Next compare matched cache work before measuring the separate longitudinal pilot.
+
+### RU matched cache after 7bb252c
+
+cargo check --locked --workspace and cargo test --locked --workspace --release passed (512 tests). Fixed initial integer inference in the modeled health count. Both debug reuse tests and Lean 4.19.0 Archive.matched passed. cargo run --locked --release -p monade-core --example active_eval -- --reuse completed 3,456 requests with identical hit traces, survivors and votes. Each cache had 108 misses and 3,348 hits. Archive graph calls plus modeled setup exceeded matched syntax by 5,471,874. Full-only needed no extra panels. Next verify the shadow curve independently of archive admission.

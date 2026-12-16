@@ -6,6 +6,7 @@
 //! Use --audit for all replay cuts, --shift for a wrong context assignment,
 //! or --cost Fixed|Low|Challenge|Blocked for one timed policy digest.
 //! Use --archive-health for the four-role P9 graph audit.
+//! Use --reuse for the matched two-prefix cache comparison.
 //! Use --index or --index-cost for changing Tensor8 panels.
 //! Use --index-marginal for paired archive and transient syntax controls.
 //! Use --order for exact witness counts and --order-cost for warm timings.
@@ -228,6 +229,9 @@ mod census;
 fn main() -> Checked<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if let [flag] = args.as_slice() {
+        if flag == "--reuse" {
+            return archive::relevance::reuse::run();
+        }
         if flag == "--index-marginal" {
             return archive::relevance::credit::order::switching::marginal::run();
         }
@@ -280,6 +284,6 @@ fn main() -> Checked<()> {
         [flag] if flag == "--audit" => census::census(&table, false, true),
         [flag] if flag == "--shift" => census::census(&table, true, false),
         [flag, name] if flag == "--cost" => census::cost(&table, name),
-        _ => Err("usage: active_eval [--index | --index-cost | --index-marginal | --order | --order-cost | --credit | --relevance | --relevance-active | --archive | --archive-shadow | --archive-health | --archive-demo NEW_DIR | --archive-resume DIR DIGEST | --context-cost Full|One|Two | --context | --context-resume | --context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
+        _ => Err("usage: active_eval [--reuse | --index | --index-cost | --index-marginal | --order | --order-cost | --credit | --relevance | --relevance-active | --archive | --archive-shadow | --archive-health | --archive-demo NEW_DIR | --archive-resume DIR DIGEST | --context-cost Full|One|Two | --context | --context-resume | --context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
     }
 }
