@@ -4,7 +4,11 @@
 
 Run `cargo test --locked -p monade-core --example wire_eval --example active_eval`
 and `bash scripts/check-recovery.sh`. The latter pins deterministic reports
-and restarts each saved curve stage in a fresh process. See
+and restarts six curve and twelve [Academia](P9_ACADEMIA.md) stages in
+fresh processes. Each resumed report must match the uninterrupted suffix.
+The wrong image for a trusted terminal digest must fail. Academia checks
+all 243 targets, an explicit dissent witness, rejected growth evidence,
+shift and return, and a 12-label source control. See
 [P9_REUSE.md](P9_REUSE.md) for the controls on exact lookup, balanced
 labels, distribution shift and unchanged frozen state. Passing these
 checks does not close the generalization or independent transfer gates.

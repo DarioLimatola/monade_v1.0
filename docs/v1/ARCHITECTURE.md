@@ -2,9 +2,11 @@
 
 The baseline below describes the design. For the current implementation
 boundary see the [checkpoint map](README.md). In particular, the
-[context predictor](P9_REUSE.md) and its versioned images belong solely
-to the evaluation example. It has no connection to the production mixer,
-mind store or application CLI.
+[context predictor](P9_REUSE.md) and [Academia](P9_ACADEMIA.md) use
+separate private images in the evaluation example. Academia partitions
+the six-input program family into three bounded networks. Only frozen
+evidence informs query order. Candidate growth uses temporary graphs.
+Neither experiment writes the production mixer or mind store.
 
 Baseline ba24313ddf46cd1c0bd04e352d65a30c62d646d1. Monade alone. One release, incremental implementation. Preserve existing compression, CLI, GUI, deterministic decoding and persistence or provide tested migration.
 Six logical layers: kernel (bit/integer operations, storage), geometry (physical Morton octree, logical 8D, associative 512-bit), memory (five logical kinds), Logos (verified functions), neural controller (selection and learning), cognition/interface (goals, evaluation, output). These are interfaces, not mandatory crates. Start with internal modules; split only when dependency boundaries justify it.

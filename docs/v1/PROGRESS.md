@@ -16,6 +16,7 @@ are chronological. The original baseline is retained for provenance.
 | [Order](P9_ORDER.md) | Exact fits preserved. Credit increased search work. |
 | [Index and marginal cost](P9_INDEX.md) | Binding changes and replay verified. Speed depends on reuse. Archive admission rejected in this trial. |
 | [Reuse and learning curve](P9_REUSE.md) | Matched cache veto. Synthetic context preference saturates by 10,000 episodes on this schedule. |
+| [Academia](P9_ACADEMIA.md) | 212 versus 279 target labels. The small control tied the long run. Syntax sharing still wins on cost. |
 
 ## Original handoff baseline
 
@@ -638,3 +639,37 @@ The proposed graph used 63 units across four worlds compared with 62 using
 syntax sharing. No promotion. Lean 4.19.0 passed formal/check.sh including
 Academia and the existing 1,807-vector audit. Next verify all fresh-process
 restarts with bash scripts/check-recovery.sh and finish cargo all --locked.
+
+### R-P9-ACADEMIA verification and handoff after 7e41bfc
+
+Read the [full experiment](P9_ACADEMIA.md) for reproduction, CSV fields,
+schedules, counts and limitations. The private driver connects TRANSFER,
+RETENTION, ADAPT, COMPOSE, GROWTH and INTEGRATION under WP5/D. The first
+two commits were 62cf46e for the trial plan and b8d404a for the source
+models, encoders, Tensor8 tables, replay and Lean statements. Commit
+7e41bfc added the composition and growth trials.
+
+- Linux, Rust 1.97.0. `cargo all --locked` ended with all checks passed.
+  Debug and release each passed 512 ordinary and 120 example tests.
+  Both profiles included all 57 active_eval and 23 wire_eval tests.
+  Formatting and workspace Clippy with warnings denied were repeated
+  after the final graph reporting change.
+- `bash scripts/check-recovery.sh` passed the old report checks, six
+  curve restarts and twelve Academia restarts in separate processes.
+  Both substituted images were rejected. Twelve private images measure
+  2,892 bytes each. The complete Linux report SHA-256 is
+  `c36980f4fc82287c1a3da3fb43c63739cf32d4a0a9763a503f0f4688fe484a4c`.
+- `bash formal/check.sh` passed on Lean 4.19.0. The Python tools suite
+  passed 43 tests. An independent Python reconstruction checked all
+  four million source observations and matched all 864 skill rows.
+  The diagnostics include the scalar census and reconstruction scripts.
+- Recent evidence recovered all A identities at both checks 300 mixed
+  episodes after a change. The 12-label control tied the terminal
+  target count. All 20 growth comparisons failed the strict unit saving
+  test. No production changes, sealed inputs or release decision.
+
+Updated README, the guide, plan, handoff, engineering and formal notes,
+test and scaling protocols, progress, board, context and changelog.
+The next proposed study R-P9-ROBUST stays in D. First run
+`cargo test --locked -p monade-core --example wire_eval --example active_eval`
+and consult the last board entry.

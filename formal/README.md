@@ -101,6 +101,16 @@ The model permits arbitrary pivot order. It assumes accurate observations
 of the supplied labels and does not prove that the labels are true.
 Rust separately checks mask construction, progress and finite replay.
 
+## Academia
+
+Run `bash formal/check.sh` from the repository root. In
+[Academia.lean](Academia.lean), `Monade.Academia.veto` assumes that
+a nonempty preferred subset of fits is unanimous. Full unanimity then
+holds exactly when all remaining fits agree. `Monade.Academia.dissent`
+exhibits two votes for which a preference hides disagreement. Both
+statements are axiom-free. The [experiment](../docs/v1/P9_ACADEMIA.md)
+separately tests the Rust survivor sets and held answers.
+
 ## Matched panel reuse
 
 `Archive.matched` bounds graph work for equal miss schedules. A syntax

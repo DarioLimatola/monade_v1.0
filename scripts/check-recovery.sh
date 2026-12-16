@@ -89,3 +89,21 @@ if "$bin/active_eval" --curve-resume "$scratch/curve/0.ru" "$digest" > "$scratch
     exit 1
 fi
 grep -Fq 'invalid curve image' "$scratch/negative"
+
+# Academia. Replay the header and the full suffix from each training boundary.
+pa_hash=c36980f4fc82287c1a3da3fb43c63739cf32d4a0a9763a503f0f4688fe484a4c
+check_report "$pa_hash" "$bin/active_eval" --academia
+"$bin/active_eval" --academia-save "$scratch/pilot" > "$scratch/pa.csv"
+check_report "$pa_hash" cat "$scratch/pa.csv"
+for step in 0 100 1000 10000 100000 100030 100300 550000 550030 550300 900000 1000000; do
+    digest=$(awk -F, -v step="$step" '$1=="stage" && $2==step {print $3}' "$scratch/pa.csv")
+    awk -F, -v step="$step" '$1=="stage" && $2==step {emit=1} NR==1 || emit' "$scratch/pa.csv" > "$scratch/expected"
+    "$bin/active_eval" --academia-resume "$scratch/pilot/$step.pa" "$digest" > "$scratch/resumed"
+    cmp "$scratch/expected" "$scratch/resumed"
+    echo "Verified Academia resume at $step"
+done
+if "$bin/active_eval" --academia-resume "$scratch/pilot/0.pa" "$digest" > "$scratch/negative" 2>&1; then
+    echo "Accepted a substituted Academia image" >&2
+    exit 1
+fi
+grep -Fq 'invalid Academia image' "$scratch/negative"

@@ -9,8 +9,19 @@ ancestry and preserve any new edits before switching branches.
 
 Start with [the guide](README.md), then follow the protocol below and the
 latest [progress](PROGRESS.md) and [board](BLACKBOARD.md) entries.
-Current experimental scope is WP5/D. The private [P9 reuse and learning
-curve](P9_REUSE.md) study retains Full search and has no production effect.
+Current scope is WP5/D. Read [P9 reuse](P9_REUSE.md) and the
+[Academia pilot](P9_ACADEMIA.md). The six linked experiments retain
+Full search and reject graph promotion on cost. The next proposed
+study is R-P9-ROBUST. Freeze new seeds, hidden pairings, noisy or
+incomplete source evidence and the small calibration control first.
+
+```sh
+cargo test --locked -p monade-core --example wire_eval --example active_eval
+```
+
+Use `bash scripts/check-recovery.sh` for the deterministic Linux audit.
+Continue from the recovery branch. Do not replay old handoff instructions
+over later commits.
 
 ## Original protocol
 

@@ -466,3 +466,21 @@ had the wrong singleton A. Keep PA-MATH's separate identity score.
 The graph cost veto applies before any discovery or persistence costs.
 No mutation of the production mind. Next compare saved and uninterrupted
 reports for every stage and check all existing experiment hashes.
+
+### PA integration decision after 7e41bfc
+
+Coordinator verified all six linked pilot steps. Full debug and release
+checks passed with 632 tests each. The 12 Academia replay suffixes match
+and a substituted file fails. A separate reconstruction matched 864 skill
+rows. See [the report](P9_ACADEMIA.md) for evidence and control costs.
+Preserve the disagreement veto. Keep the 12-label comparator and separate
+source labels, queries and actual verification work. No route or graph
+enters the mind. No change to WP0–2, Tensor8, the codec or shared storage.
+
+Next proposed assignment R-P9-ROBUST depends on the frozen PA report.
+Start with `cargo test --locked -p monade-core --example wire_eval --example active_eval`.
+Before any measurement assign independent design, oracle and cost
+reviews. Hide the supplied slot pairing, hold out new structures, vary
+source noise and missing rows, and keep clean query labels for Full
+parity. Separate transient errors from abstentions and latent identity.
+Checkpoint D remains open. E through H still require their own gates.

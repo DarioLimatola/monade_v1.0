@@ -14,6 +14,10 @@ The numbered entries below retain their original release status.
   distribution and limits of the result.
 - Added an optional Lean bound on matched misses and extended the recovery
   checks. The new pilot uses standalone images outside production storage.
+- Added `active_eval --academia`, `--academia-save` and `--academia-resume`.
+  [Academia](docs/v1/P9_ACADEMIA.md) tests reuse across changed rules,
+  active composition and graph cost. The audit covers twelve restarts
+  and two optional Lean statements on unanimity.
 - Updated the [user guide](README.md) and [documentation map](docs/v1/README.md).
 
 ## 0.9.13 — unreleased (levels and Logos; experimental)

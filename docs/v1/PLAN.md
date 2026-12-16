@@ -4,6 +4,9 @@ For current execution evidence see the [checkpoint map](README.md) and
 [progress log](PROGRESS.md). WP5/D includes a [matched reuse study and a
 longitudinal context pilot](P9_REUSE.md). The archive remains ineligible
 for automatic routing. The learner is isolated from prediction and coding.
+The [Academia pilot](P9_ACADEMIA.md) connects transfer, retention,
+adaptation, composition, graph trials and replay inside the example.
+Next test unseen pairings and unreliable evidence under WP5/D.
 The remaining work packages and release gates still apply.
 
 Single integrated release, incremental development. All experiments inside Monade. Six logical layers: kernel, geometry, memory, Logos, controller, interface. Five logical memories: working, statistical, semantic, episodic, epistemic. Keep current mixer separate from cognitive controller and function discovery. 32-bit logical address: 3 recursion bits, 5 function-family bits, eight independent 3-bit axes; distinguish physical Morton tree and 512-bit associative signatures. Function family allocation is provisional, not a fixed opcode ABI.

@@ -19,7 +19,13 @@ WP5, functional neurogenesis P9. This branch has no 1.0 release approval.
 | `bench` | Frozen, prequential and lossless comparisons, including configurable word, concept, Logos and Exchange experiments |
 | `specchio` | Local browser interface |
 | `ask`, `reason` | Bounded evidence queries over a supplied document |
-| `active_eval` | Isolated Tensor8 experiments on finite programs, including cache reuse and a longitudinal context predictor |
+| `active_eval` | Isolated Tensor8 experiments on finite programs, including a restartable synthetic curriculum |
+
+The latest [Academia experiment](docs/v1/P9_ACADEMIA.md) studies how
+Monade reuses learned rules. Across 36 synthetic tasks it asked 212
+questions compared with 279 for a cold search. A control trained with
+12 clean labels per seed matched the long run. No proposed graph beat
+ordinary sharing of common operations.
 
 The predictive mixer and experimental controller have separate roles.
 P9 experiments leave the production mind, codec and saved generations
@@ -38,14 +44,13 @@ From the repository root with Rust 1.97.0, use PowerShell or a POSIX shell.
 ```sh
 cargo run --locked -p monade-run -- --help
 cargo test --locked -p monade-core --example wire_eval --example active_eval
-cargo run --locked --release -p monade-core --example active_eval -- --reuse
-cargo run --locked --release -p monade-core --example active_eval -- --curve
+cargo run --locked --release -p monade-core --example active_eval -- --academia
 ```
 
-The [P9 report](docs/v1/P9_REUSE.md) explains how to save and restart
-the experiment and interpret the results. Both caches reused the same
-work. The context predictor improved on a fixed synthetic distribution
-then plateaued. Neither result qualifies a learned route for production.
+Use the [Academia report](docs/v1/P9_ACADEMIA.md) to interpret the rows
+and resume any of the twelve saved stages. The earlier [P9 reuse
+study](docs/v1/P9_REUSE.md) covers the separate `--reuse` and `--curve`
+experiments.
 
 ## Text engine
 

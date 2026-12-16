@@ -1,6 +1,13 @@
 # Monade Scaling Experiment
 
-## Current pilot and remaining corpus work
+## Current pilots and remaining corpus work
+
+[Academia](P9_ACADEMIA.md) runs four independent schedules of one million
+single-label episodes with twelve saved stages. It revisits four input
+rows per skill in six encodings. Its per-seed result at 10,000 episodes
+matches its terminal target query count. Report source and target labels
+separately. The curriculum supplies the feature mapping and slot pairs.
+Repeated presentations do not increase the number of independent tasks.
 
 The [P9 learning curve](P9_REUSE.md) measures 0 to 1,000,000 synthetic
 episodes with six saved stages. The unit is a verified four-role training

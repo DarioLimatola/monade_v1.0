@@ -7,6 +7,9 @@ at predicting recurring preferences in a fixed synthetic environment.
 It reaches the same score at 10,000, 100,000 and 1,000,000 episodes.
 Neither experiment changes the production mind or enables routing.
 
+The [next study](P9_ACADEMIA.md) changes the unit of training to one
+label per episode and measures how learned rules guide new questions.
+
 ## Reproduce
 
 From the repository root with Rust 1.97.0, use PowerShell or a POSIX shell.

@@ -2,6 +2,14 @@
 
 ## WP5 evidence
 
+The [Academia pilot](P9_ACADEMIA.md) learns a set of candidate rules
+per supplied skill. Each observed row contributes at most one majority
+vote to the fit. Recent evidence adapts faster than cumulative counts
+after an abrupt reversal here. A wrong singleton can still predict every
+held output correctly. Separate slots limit interference by design.
+Composition uses the resulting masks to order questions. Growth proposals
+remain ineligible because syntax sharing costs as little or less.
+
 The [cache control and longitudinal pilot](P9_REUSE.md) measure distinct
 effects. The former tests repeated graph construction. The latter updates
 integer frequency counts for observed contexts and tests a frozen guess.
