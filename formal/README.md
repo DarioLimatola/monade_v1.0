@@ -91,3 +91,10 @@ and cancellation under a crossed context swap. The first two proofs use
 `propext`, `Classical.choice` and `Quot.sound`. The last uses `propext`
 and `Quot.sound`. The pure statements give no guarantee of teacher
 membership, context relevance, Rust refinement or archive efficacy.
+
+`Order.lean` checks the initial state, retention of a verified fit,
+elimination by an observed contradiction, exact survivors at exhaustion
+and equivalence of unanimous answers. All five statements are axiom-free.
+The model permits arbitrary pivot order. It assumes accurate observations
+of the supplied labels and does not prove that the labels are true.
+Rust separately checks mask construction, progress and finite replay.

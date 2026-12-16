@@ -121,9 +121,8 @@ struct Trace {
     pivots: [u8; 81],
 }
 
-#[cfg(test)]
-#[path = "order/tests.rs"]
-mod tests;
+#[path = "order/timing.rs"]
+mod timing;
 
 const ARMS: [&str; 4] = ["fixed", "credit", "swapped", "frequency"];
 
@@ -240,6 +239,7 @@ fn run_bank(
     protocol: Protocol,
     reports: &mut [[Report; 2]; 2],
     index: &Index,
+    mut batch: Option<&mut timing::Batch>,
 ) -> Checked<()> {
     let targets = if protocol == Protocol::Primary { 27 } else { 9 };
     let mut worlds = Vec::with_capacity(64);
@@ -289,6 +289,11 @@ fn run_bank(
                         outer_xor(i / 3, i % 3)
                     };
                     let obs = observe(seen, y);
+                    if phase < 2 && opposite == 0 && !outside {
+                        if let Some(inputs) = batch.as_mut() {
+                            inputs.push((obs, priorities))
+                        }
+                    }
                     let learned = index.trace(obs, priorities[1])?;
                     if phase == 2 {
                         if world.trace_a.get(i) != Some(&learned) {
@@ -321,13 +326,17 @@ fn run_bank(
     Ok(())
 }
 
-pub(crate) fn run() -> Checked<()> {
+pub(crate) fn run(benchmark: bool) -> Checked<()> {
+    let setup = std::time::Instant::now();
     let full = build(ALL, true)?;
     let index = Index::new(&full)?;
     let table = audit(ALL, Mode::Expanded, ORIGINAL)?.columns;
-    println!("protocol,source,opposite_cut,arm,cases,empty,survivors,probes,witnesses,direct_rows,wins,ties,losses,correct,wrong,abstain");
+    if !benchmark {
+        println!("protocol,source,opposite_cut,arm,cases,empty,survivors,probes,witnesses,direct_rows,wins,ties,losses,correct,wrong,abstain");
+    }
     for (name, protocol) in [("primary", Protocol::Primary), ("novel", Protocol::Novel)] {
         let mut reports = Default::default();
+        let mut batch = benchmark.then(|| Vec::with_capacity(36 * 64 * 2 * 27));
         for a in 0..9 {
             for b in a + 1..9 {
                 let mut trial = Trial::pair(&table, sources(a, 2), sources(b, 2))?;
@@ -337,8 +346,23 @@ pub(crate) fn run() -> Checked<()> {
                     bank: build(trial.mask(), false)?,
                     syntax: build((1 << a) | (1 << b), true)?,
                 };
-                run_bank(&exp, &table, &mut trial, protocol, &mut reports, &index)?;
+                run_bank(
+                    &exp,
+                    &table,
+                    &mut trial,
+                    protocol,
+                    &mut reports,
+                    &index,
+                    batch.as_mut(),
+                )?;
             }
+        }
+        if let Some(inputs) = batch {
+            eprintln!(
+                "primary audit and setup including replay {} us",
+                setup.elapsed().as_micros()
+            );
+            return timing::measure(&index, &inputs);
         }
         for (opposite, [held, stress]) in reports.iter().enumerate() {
             held.print(name, "held", opposite == 1);
@@ -347,3 +371,7 @@ pub(crate) fn run() -> Checked<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "order/tests.rs"]
+mod tests;

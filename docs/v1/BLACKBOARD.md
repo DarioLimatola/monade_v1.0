@@ -349,3 +349,7 @@ Freeze both PC-CREDIT schedules, logs and masks. Full is exact agreement on all 
 ### PO reviews and integration
 
 Nine real independent returns. ARCH requires order-sensitive retention in addition to parity. RUST pinned ID 80, row 31 and a same-count changed trace. NEURAL showed even perfect relevance is not the witness objective. SEM matched indistinguishable observations from different sources with 18 held disagreements. MATH bounded distinct witnesses by ascending intersections and derived checks as survivors plus witnesses. SKEPTIC recommended exhaustive arbitrary replies and predicted 905,164 primary credit checks. QA independently predicted 908,687 using the canonical two-key credit rule. Rust and the separately executable QA enumeration agree across all 32 rows at 908,687. The lower prediction is unconfirmed. Both reject an order benefit. PERF requires warm measurements and separate setup charges. LOGIC proposed preservation of retained or pending fits under each move. No admission.
+
+### PO cost boundary
+
+The direct intersection comparator is faster in the first warm measurements. Its 512-byte row index has a setup cost. Add a paired rebuilding benchmark on identical queries using the same verified columns. Report sampled batch sizes without adopting a universal threshold. No production changes.

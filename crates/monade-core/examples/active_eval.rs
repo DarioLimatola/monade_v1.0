@@ -6,6 +6,7 @@
 //! Use --audit for all replay cuts, --shift for a wrong context assignment,
 //! or --cost Fixed|Low|Challenge|Blocked for one timed policy digest.
 //! Use --archive-health for the four-role P9 graph audit.
+//! Use --order for exact witness counts and --order-cost for warm timings.
 #[path = "active_eval/archive.rs"]
 mod archive;
 #[path = "active_eval/context.rs"]
@@ -224,8 +225,11 @@ mod census;
 
 fn main() -> Checked<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if matches!(args.as_slice(), [flag] if flag=="--order-cost") {
+        return archive::relevance::credit::order::run(true);
+    }
     if matches!(args.as_slice(), [flag] if flag=="--order") {
-        return archive::relevance::credit::order::run();
+        return archive::relevance::credit::order::run(false);
     }
     if matches!(args.as_slice(), [flag] if flag=="--credit") {
         return archive::relevance::credit::run();
@@ -266,6 +270,6 @@ fn main() -> Checked<()> {
         [flag] if flag == "--audit" => census::census(&table, false, true),
         [flag] if flag == "--shift" => census::census(&table, true, false),
         [flag, name] if flag == "--cost" => census::cost(&table, name),
-        _ => Err("usage: active_eval [--order | --credit | --relevance | --relevance-active | --archive | --archive-shadow | --archive-health | --archive-demo NEW_DIR | --archive-resume DIR DIGEST | --context-cost Full|One|Two | --context | --context-resume | --context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
+        _ => Err("usage: active_eval [--order | --order-cost | --credit | --relevance | --relevance-active | --archive | --archive-shadow | --archive-health | --archive-demo NEW_DIR | --archive-resume DIR DIGEST | --context-cost Full|One|Two | --context | --context-resume | --context-design | --audit | --shift | --cost Fixed|Low|Challenge|Blocked]"),
     }
 }

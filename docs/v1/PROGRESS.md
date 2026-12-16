@@ -511,3 +511,7 @@ Clean 7318aca with e25e6e7 in history. No stash. cargo test --locked -p monade-c
 ### PO exact witness fitter from 970d84b
 
 Remote recovery/pr9-active verified at 7318aca before integration. Three targeted order tests passed including all 128 held masks × 256 possible replies × 10 priorities. Of 32,768 observations, 28,704 have no fit, 1,816 have one and 2,248 have multiple fits. The release --order report passed 32 independent comparisons. Full survivor, vote, abstention and replay parity held. Primary credit 908,687 column checks vs fixed 902,196. Stricter credit 254,336 vs fixed 252,396. Same-cut context swapping cancels. Next compare measured costs with the direct row and full scan baselines, audit the Lean invariants and run recovery gates.
+
+### PO warm timing and formal checks at c75ad3d
+
+Release --order-cost reuses the 124,416 primary observations. All six paths returned identical ID and vote buffers across one warmup and 12 rotated samples. The initial local medians in milliseconds were 37.61 Full, 12.67 fixed witnesses, 13.74 credit and 4.73 row intersections. These totals exclude construction. Measure rebuilding the row index per batch separately before interpreting speed. cargo check --locked --workspace, formatting and warnings-denied Clippy passed. All 96 example tests passed per profile. bash formal/check.sh passed including five axiom-free Order.lean proofs, 1,807 D34 vectors, invalid inputs and both negative controls.
