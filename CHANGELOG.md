@@ -1,5 +1,28 @@
 # Changelog
 
+## Monade 1.0 development, unreleased
+
+The [recovery branch log](docs/v1/PROGRESS.md) records work after the
+`e25e6e7` develop baseline. Cargo package metadata remains at 0.9.11.
+The numbered entries below retain their original release status.
+
+- Restored the joint wiring guard, active queries and context replay.
+- Added private Tensor8 archive, relevance, credit, ordering and index
+  controls. The matched comparison rejects automatic archive admission.
+- Added `active_eval --reuse`, `--curve`, `--curve-save` and `--curve-resume`.
+  [P9 reuse](docs/v1/P9_REUSE.md) records the costs, synthetic training
+  distribution and limits of the result.
+- Added an optional Lean bound on matched misses and extended the recovery
+  checks. The new pilot uses standalone images outside production storage.
+- Added `active_eval --academia`, `--academia-save` and `--academia-resume`.
+  [Academia](docs/v1/P9_ACADEMIA.md) tests reuse across changed rules,
+  active composition and graph cost. The audit covers twelve restarts
+  and two optional Lean statements on unanimity.
+- Added `active_eval --robust`, exhaustive hidden-layout regression
+  checks and an optional Lean no-split lemma. The [report](docs/v1/P9_ROBUST.md)
+  separates target queries from the cost of acquiring noisy source labels.
+- Updated the [user guide](README.md) and [documentation map](docs/v1/README.md).
+
 ## 0.9.13 — unreleased (levels and Logos; experimental)
 
 - **Two levels of the neural part (`mixer::Levels`, bench `--levels 1|2`, default 1):** two

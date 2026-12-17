@@ -1,4 +1,16 @@
 # Architecture contract
+
+The baseline below describes the design. For the current implementation
+boundary see the [checkpoint map](README.md). In particular, the
+[context predictor](P9_REUSE.md) and [Academia](P9_ACADEMIA.md) use
+separate private images in the evaluation example. Academia partitions
+the six-input program family into three bounded networks. Only frozen
+evidence informs query order. Candidate growth uses temporary graphs.
+The [hidden-layout trial](P9_ROBUST.md) reuses the query kernel.
+Its private library combines the original table with a permutation of
+the input rows. The judge alone sees the requested layout. No experiment
+writes the production mixer or mind store.
+
 Baseline ba24313ddf46cd1c0bd04e352d65a30c62d646d1. Monade alone. One release, incremental implementation. Preserve existing compression, CLI, GUI, deterministic decoding and persistence or provide tested migration.
 Six logical layers: kernel (bit/integer operations, storage), geometry (physical Morton octree, logical 8D, associative 512-bit), memory (five logical kinds), Logos (verified functions), neural controller (selection and learning), cognition/interface (goals, evaluation, output). These are interfaces, not mandatory crates. Start with internal modules; split only when dependency boundaries justify it.
 Logical coordinate: 3 recursion bits + 5 function family bits + 8 independent 3-bit axes. Physical 1:8 topology is not a metric on logical axes. Use distinct types and explicit conversion. Prefix match, categorical Hamming, Manhattan and squared Euclidean are distinct; choose by task, not by assumption. Define overflow, boundary and recursion semantics explicitly; modular arithmetic is an experimental option, not universal. 512-bit VSA identities are distinct from semantic coordinates. XOR binding/unbinding, permutation and majority bundle need noise and cleanup tests.

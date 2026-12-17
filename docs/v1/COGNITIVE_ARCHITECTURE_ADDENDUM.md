@@ -21,7 +21,7 @@ Versioned episode schema: world/seed/rule digest, observation and modality, obje
 Owner requires optional Lean 4 verification. See FORMAL_VERIFICATION.md. Trusted translator from typed Logos AST, pinned independent worker, explicit assumptions, allowed axioms, reject sorry, statement/hash checking, proof artifacts, bounded resources. Distinguish bounded exhaustive tests, formal theorem, Rust refinement and empirical validity. Timeout/unsupported not refutation. No automatic observed-fact promotion. Lean may provide feedback but separate proof search assistance from autonomous discovery.
 ## Experiments and dependencies
 Genesis: function discovery/composition/transfer. Logos Dialogue: semantic parsing, reasoning, realization and communication. Scaling: learning curves and resources. Perception: images, spatial relations, cross-modal retrieval and temporal QA. Ludus is a cognitive mode and experimental environment, not merely a benchmark. WP0–2 baseline first; WP3 exact geometry/context/time -> WP4 typed Logos and verifier -> WP5 controller and WP6 memory -> WP7 bounded cognitive modes/worlds -> WP8 bidirectional language/vision integration -> WP9 evaluation. Parallel independent harness/renderer work allowed with board coordination. Proposed extensions must be approved before changing scope/ABI. Audio deferred.
-## Open decisions (not yet approved)
+## Implementation questions under the approved O1–O10 directions
 O1 historical decision reconciliation, constitutional F semantics and migration.
 O2 exact relation/event/world record layout, IDs, context scope and time precision.
 O3 sparse voxel vs object-centric hybrid, spatial resolution, occlusion and uncertainty.

@@ -1,4 +1,36 @@
 # Resume handoff — Monade 1.0
+
+## Recovery branch entry point
+
+Check `recovery/pr9-active` for the latest verified work after `e25e6e7`.
+The original development baseline is in main. A later historical sequence
+was unavailable and the recovery work is documented separately. Verify
+ancestry and preserve any new edits before switching branches.
+
+Start with [the guide](README.md), then follow the protocol below and the
+latest [progress](PROGRESS.md) and [board](BLACKBOARD.md) entries.
+Current scope is WP5/D. Read [P9 reuse](P9_REUSE.md) and the
+[Academia pilot](P9_ACADEMIA.md). The six linked experiments retain
+Full search and reject graph promotion on cost. The subsequent
+[R-P9-ROBUST report](P9_ROBUST.md) covers hidden pairings and two
+layouts with incomplete or noisy source observations. The clean saving
+depends on reuse across layouts. Leave Full in place.
+
+Next proposed study **R-P9-BUDGET**. Freeze independent structures,
+balanced omissions, label budgets and separate per-layout comparisons
+before measuring selective source acquisition. Keep the target judge
+independent. WP5/D and subsequent checkpoints remain open.
+
+```sh
+cargo test --locked -p monade-core --example wire_eval --example active_eval
+```
+
+Use `bash scripts/check-recovery.sh` for the deterministic Linux audit.
+Continue from the recovery branch. Do not replay old handoff instructions
+over later commits.
+
+## Original protocol
+
 Updated 2026-12-10 after owner-approved O1–O10, N1–N8, X1–X8 (ADG), B1–B9 (Critica), P1–P12 (recursive neural contracts). This is an execution handoff, not evidence that any Rust work is complete. Monade only. One integrated release, incremental verified checkpoints. No main merge or release without owner approval.
 ## Recover before modifying
 Inspect git status, current branch, local commits, prior task/PR patches, remote develop and worktree changes. Fetch if available, reconcile latest docs safely, preserve all previous work, avoid destructive reset/force-push/duplicate changes. If remote access or prior session data is unavailable, state the precise blocker, preserve accessible work, and proceed on independent tasks using available specifications; do not pretend synchronization happened. Do not assume PROGRESS historical entries reflect actual current status. Use actual commit and test evidence. Run missing cargo test --workspace --locked and cargo check --workspace --locked; record environment, command, status and any blocker. Inspect recent fixes before implementing old review recommendations.

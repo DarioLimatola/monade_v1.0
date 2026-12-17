@@ -1,4 +1,27 @@
 # Scientific validation and acceptance
+
+## P9 regression checks
+
+The [R-P9-ROBUST report](P9_ROBUST.md) is pinned by the recovery script.
+The five targeted tests (`cargo test --locked -p monade-core --example active_eval robust`)
+check slot permutations, layout novelty and symmetry, exhaustive adverse
+preference parity, corrupted observations and paired acquisition costs.
+A hidden layout must remain ambiguous when clean eligible rows cannot
+distinguish it.
+
+Run `cargo test --locked -p monade-core --example wire_eval --example active_eval`
+and `bash scripts/check-recovery.sh`. The latter pins deterministic reports
+and restarts six curve and twelve [Academia](P9_ACADEMIA.md) stages in
+fresh processes. Each resumed report must match the uninterrupted suffix.
+The wrong image for a trusted terminal digest must fail. Academia checks
+all 243 targets, an explicit dissent witness, rejected growth evidence,
+shift and return, and a 12-label source control. See
+[P9_REUSE.md](P9_REUSE.md) for the controls on exact lookup, balanced
+labels, distribution shift and unchanged frozen state. Passing these
+checks does not close the generalization or independent transfer gates.
+
+## Acceptance protocol
+
 Run cargo check/test --workspace --locked, formatting and clippy; record pre-existing failures. Record commit, toolchain, hardware, OS, seeds, configs, corpus hashes, train/validation/test splits and checkpoint provenance. Near-duplicate detection across splits. No final-test tuning. Multiple seeds and independent blocks, confidence intervals, primary metrics declared before evaluation. Distinguish cold-pure (no learned state), cold-structural (explicit transferred structures), frozen (same state per work), prequential (causal updates). No zero-bit fallback on errors. Measure setup/training/evaluation/save separately and end-to-end. Report bpc, accuracy, CPU/wall time, peak RSS, allocations, operation count and calibration. Compare matched budgets.
 ## MCB: synthetic randomized symbols first, natural language later
 | ID | Task | Acceptance evidence |

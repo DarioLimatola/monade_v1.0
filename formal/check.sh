@@ -11,6 +11,12 @@ lake env lean Readout.lean
 lake env lean Temporal.lean
 lake env lean WireGuard.lean
 lake env lean Shortlist.lean
+lake env lean Active.lean
+lake env lean Context.lean
+lake env lean Archive.lean
+lake env lean Credit.lean
+lake env lean Order.lean
+lake env lean Academia.lean
 (cd .. && cargo run --locked --quiet -p monade-core --example d34_vectors) > "$work/rows"
 lake env lean --run Conformance.lean < "$work/rows"
 

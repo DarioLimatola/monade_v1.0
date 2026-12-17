@@ -1,4 +1,28 @@
 # Neural engine experimental specification
+
+## WP5 evidence
+
+In the [hidden-layout follow-up](P9_ROBUST.md) seven cumulative rounds
+under static noise recovered 23 of 24 source identities versus 16 in
+one round. Repeating incomplete rows left 13 of 24 identities resolved.
+Source observations are costly. No production learning law was selected.
+
+The [Academia pilot](P9_ACADEMIA.md) learns a set of candidate rules
+per supplied skill. Each observed row contributes at most one majority
+vote to the fit. Recent evidence adapts faster than cumulative counts
+after an abrupt reversal here. A wrong singleton can still predict every
+held output correctly. Separate slots limit interference by design.
+Composition uses the resulting masks to order questions. Growth proposals
+remain ineligible because syntax sharing costs as little or less.
+
+The [cache control and longitudinal pilot](P9_REUSE.md) measure distinct
+effects. The former tests repeated graph construction. The latter updates
+integer frequency counts for observed contexts and tests a frozen guess.
+It neither trains Tensor8 gates nor selects an RRL controller. See
+[the experiment index](README.md) for prior negative routing controls.
+
+## Design constraints
+
 Do not replace existing mixer: it learns local prediction weights (Q16/Q8); bulk learning currently bypasses mixer adaptation. Audit latest code. Controller learns which operation to execute, not next-token probability. Compare A deterministic selector, B integer local-learning network, C binary recurrent network, D plastic growth/pruning variant. Same state/action interface, seeds, training examples, operation and memory budgets. No mandated neuron count or claim that binary is faster.
 State: goal encoding, retrieved evidence/features, current working state, uncertainty, remaining budget, prior action/outcome. Action: function ID or retrieval/verification/stop, typed validity mask. Record episode with state, action, result, cost, evidence, verification and delayed outcome. No target information in inference features. Fixed-point arithmetic with explicit scales, saturation and overflow tests. Candidate local update: signed reward-modulated eligibility trace, e <- decay(e)+pre*post, w <- saturate(w+eta*delta*e), integer rescaling specified by implementation. This is a proposed baseline, not an approved learning law. Compare against random, frozen, greedy and replay controls. Delayed reward/credit assignment must be tested separately.
 Reward proposal R = wa*A + wi*I - wc*C - we*E; correctness from verifier, information gain from causal observations, cost measured, errors penalized. Generalization G measured on independent held-out tasks, not fed back from final test. Tune on validation only. Report accuracy/cost Pareto frontier, calibration, forgetting, transfer, learning curves.

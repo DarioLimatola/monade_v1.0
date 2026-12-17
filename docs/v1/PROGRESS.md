@@ -1,4 +1,26 @@
 # Progress
+
+## Recovery overview
+
+**WP5 · checkpoint D · experimental P9** on `recovery/pr9-active`.
+Start with the [resume protocol](RESUME_HANDOFF.md), the last entry in
+this log and the last assignment on the [blackboard](BLACKBOARD.md).
+The [roadmap](PLAN.md) tracks dependencies across WP0–WP9. Entries below
+are chronological. The original baseline is retained for provenance.
+
+| Experiment | Evidence and remaining limit |
+| --- | --- |
+| [Archive](P9_ARCHIVE.md) | Verified two-slot lifecycle. No advantage over syntax sharing. |
+| [Relevance](P9_RELEVANCE.md) | Active queries identify the finite family. Shifted sources still cause errors. |
+| [Credit](P9_CREDIT.md) | Restricting search by learned credit lost valid candidates. |
+| [Order](P9_ORDER.md) | Exact fits preserved. Credit increased search work. |
+| [Index and marginal cost](P9_INDEX.md) | Binding changes and replay verified. Speed depends on reuse. Archive admission rejected in this trial. |
+| [Reuse and learning curve](P9_REUSE.md) | Matched cache veto. Synthetic context preference saturates by 10,000 episodes on this schedule. |
+| [Academia](P9_ACADEMIA.md) | 212 versus 279 target labels. The small control tied the long run. Syntax sharing still wins on cost. |
+| [Robustness](P9_ROBUST.md) | Hidden pairing and layout. The clean first pass saves 31 labels across both layouts. Noise reverses the gain. |
+
+## Original handoff baseline
+
 - Source baseline pinned: ba24313ddf46cd1c0bd04e352d65a30c62d646d1 (logos_fix).
 - Original main and new main verified identical before handoff.
 - WP0–WP9: not started; no builds or tests executed by handoff author.
@@ -354,3 +376,357 @@ Local develop, Linux, pinned Rust 1.97.0. Latest fetch confirmed no remote-only 
 Release CLI check passed 18/18. Repeated the retained 143/24 shared-source development fixture with 64 MiB table, held 1, limit 1 and four frozen workers. Per-work CSV identical to the earlier checkpoint, fingerprint e13427fdba42e79e. Frozen 3.240, prequential 2.225, cold-pure 3.473, cold-structural 3.441 and PPM 3.682 bits per character. Peak RSS 153 MB, 2035 ms elapsed with concurrent tests. No compression improvement claimed. No main merge, publication, sealed access or production changes. The proof and experiments establish limited results for a fixed gate library, with explicit storage and no autonomous discovery of logic primitives.
 
 Next DJ-GUARD. Start with `cargo test --locked -p monade-core --example wire_eval` (19 tests). Keep all existing report modes byte-stable. For the 64 joint hypotheses, compare the exhaustive set with training loss at most two to the set from executing only candidates whose aligned pilot minority bound is at most two. Preserve all compatible alternatives, including non-winners, before unanimity. Verify that ambiguity yields abstention, measure lost coverage, include a teacher outside the library and more than two corruptions as falsifiers. This gate must be kept separate from DS-COMPLETE's guarantee about argmin sets. Before any P9 reuse, measure functional equivalence under unknown inputs and full metadata plus replay cost. Existing A–H dependencies and owner approval remain open.
+
+## PR9-ACTIVE independent continuation
+
+Replacement Cloud workspace. Clean work at ba24313, no stash or previous bundle. Explicit fetch after proxy retry restored develop e25e6e7. This is the last available common ancestor. GitHub has no 956c34b object. The evidence and review from PR9-CONTEXT remain in the conversation. The local-only commits up to 4f1dc82 still require their original backup. Keep changes separate for integration. The first wire test attempt lacked Cargo. Restore the pinned toolchain and rerun `cargo test --locked -p monade-core --example wire_eval` before testing active_eval.
+
+Restored Rust 1.97.0. Wire baseline 19/19 passed. Workspace check passed after retrying dependency downloads outside the sandbox proxy. First five active tests passed using rustc --test against the locally built workspace libraries while Cargo held the build lock. They cover all 2592 output bits, aliases, last rejection, malformed prefixes and local class depths. Next run the complete paired census and the wrong-axis control.
+
+## PR9-ACTIVE census, 76be159 and 7f2a8ae
+
+`cargo test --locked -p monade-core --example active_eval` passed 7 tests in debug and release on Rust 1.97.0. `cargo build --locked --release -p monade-core --example active_eval` then `target/release/examples/active_eval` produced 26244 rows, SHA256 7f0cd31db0c8f8ba6cc0682d44ef05fa2b0b6fbf5001bac84601cc8aaf2dd5a5. The 81 logical outputs of l(h(g(a,b),c),k(d,e)) share 15 upstream units. Ordered gates AND, OR and XOR. Each run builds one unrestricted graph and executes 96 Tensor8 units on each of 32 rows, 3072 calls. Checked against a separate direct Boolean specification. Input labels are obtained only after a row has been chosen. Selection uses the network predictions and two survivor masks. Cost per arm is 91854 observed labels and 118098 held positions across 6561 ordered pairs. Separate counts for stable sources and the 6480 off-diagonal pairs below.
+
+| Policy, different sources | empty joint | joint answers | wrong joint | local answers | wrong local | context switches | candidate scores |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Fixed | 5733 | 13446 | 2616 | 75600 | 0 | 6480 | 0 |
+| Low | 738 | 103356 | 40601 | 23329 | 0 | 16620 | 1216536 |
+| Challenge | 6384 | 1728 | 0 | 40762 | 0 | 22438 | 1457926 |
+| Blocked | 6384 | 1728 | 0 | 116640 | 0 | 6480 | 1754000 |
+
+Fixed constructs the previous minimum mask 0xa0aab0ba from pairwise XOR, including the 3240 comparisons outside per-step scores. Low and Challenge maximize the smaller joint partition until one survivor. Low spends the remainder in ascending order. Challenge first maximizes the number of compatible pairs in disagreement. After rejection both take the lowest unused row. Blocked splits one context at a time until no disagreement remains, then pads at b=true. Across 81 stable IDs, all joint policies answer 1458 correctly. Stable local answers 945, 297, 1458 and 1458 respectively, all correct. Challenge and Blocked leave 96 switches indistinguishable on all inputs. Nonempty joint means a compatible single program exists, never that the true speaker stayed the same.
+
+For Blocked, 147, 2350, 3040 and 1024 pairs finish with 10, 11, 12 and 13 informative labels respectively. One context switch. Under independent stable responders the 40 and 79 restricted functions give a worst-case lower bound of 6 + 7 binary questions to determine both complete functions. Each question probes one side alone. An adversary can independently keep the larger half on that side. The two measured maximum depths attain the bound. This is a finite decision procedure assuming supplied contexts and grammar. No evidence of learned routing.
+
+Shared unseen rows after schedules freeze, different sources. Of 79450 probes common to Fixed and Blocked, local votes answered 62860 and 79450 respectively. Of 78286 common to Fixed and Challenge, local votes answered 46375 and 29454. No errors. Fixed joint had 1731 errors on this latter intersection. Challenge joint answered only 1165. Gains depend on whether the objective is testing one identity or recovering both functions.
+
+`--audit` verified 393660 in-memory prefix cuts across four policies and 15 cuts per pair. Recompute the question before every replayed bit, compare the whole resulting episode with uninterrupted execution. The table occupies 512 bytes, state 48, plan 16, history 28 and episode 80 including history and state on this build. No serialized ABI or crash recovery. Archive retention against the absent PR9-CONTEXT checkout remains untested.
+
+`--shift` gave 13682 valid rows, SHA256 6a196ed3c8c3bb9a1396d6074e605cb59a5550ca48857008126039fe29e7aef7. With the source switching by e while the selector assumes b, Fixed, Low, Challenge and Blocked excluded 4574, 5406, 1820 and 762 inconsistent marginal transcripts before scoring. Blocked made 34901 wrong local predictions on 102924 held responses in 5718 completed off-diagonal cases. For Challenge, (0,3) leaves ID 0 and both votes fail on unseen row 27. The diagnostic Python oracle independently enumerated explicit ordered pairs, both scenarios, invalid cases, every selected row, mask, score count and vote.
+
+## PR9-ACTIVE integrated task branch after dcae069 and fe059a3
+
+Remote verification on resume. The existing GitHub PR #1 merge e18b104 has parents ba24313 and e25e6e7. Both origin/main and origin/develop have the same tree 785e547cc0a19c338c101413a5f0f69460703006. Neither includes the later local P9 checkpoints. No branch was pushed or merged during this work.
+
+The original antichain subset predicate triggered Clippy manual_contains. Rephrased as the equivalent empty bit difference and rechecked both CSVs byte for byte. `cargo check --workspace --locked`, `cargo test --workspace --locked` and `cargo all --locked` passed on the recovered base plus active_eval. Formatting, warnings-denied Clippy, integer rule and 578 tests in each profile (512 ordinary and doc, 66 examples with 19 wire and 7 active). Earlier macro_eval tests are absent on this branch. `uv run --frozen --project tools python -m unittest discover -s tools/tests` passed 43 tests. Release `monade-run check` passed 18/18. Reconstructed only the development fixture with `tools/.venv/bin/python -m monade_tools.diagnostic_fixture /tmp/act-corpus`. Release bench with held 1, limit 1, 64 MiB and four frozen workers reproduced fingerprint e13427fdba42e79e, frozen BLAKE3 fe9efca197d24b7face3f422be007528e9754f329b5b679da97566f5a8b012a9 and per-work CSV SHA256 54db0321380eaf03c85e306e66e9ab63fdf861c300e6748ec5a2e923f2bebd9c. Cold decode identical. Shared sources, no sealed data. No production mixer, codec, archive, persistence or ABI changes.
+
+Lean 4.19.0 `bash formal/check.sh` passed, 1807 Rust D34 vectors, invalid inputs, signature and axiom checks and both negative controls. Four axiom-free results in Active.lean for Cartesian filtering, marginal unanimity, correctness when the true pair survives, and restriction to a nonempty diagonal. No Rust refinement, speaker authentication or proof of the observed depths.
+
+Linux release `--cost POLICY` measurements across all 24 permutations of four separate processes. Median wall and CPU in microseconds, Fixed 9373 and 8849.5, Low 23147.5 and 22399, Challenge 26645 and 26309, Blocked 33267 and 32755. Median wait4 peak 11264 KiB for all including launcher. Includes network construction and validation, any policy setup, 6561 episodes with 14 questions, final votes and hashing. Excludes CSV, replay and held scoring. The independently checked CSV reproduced all 96 BLAKE3 digests. Blocked has higher coverage but costs about 3.55 times as much wall time as Fixed on this workload. No speedup claim. No Windows, PPMd or power-failure tests.
+
+Resume on the task branch with `cargo test --locked -p monade-core --example active_eval`. To integrate, first recover the missing local develop history from the original bundle, verify ancestry and inspect the actual tree. Preserve both histories and reconcile the logs additively. Rerun macro_eval, archive replay and retention checks on the combined tree. No approval of a release or production integration.
+
+## Alternate recovery from 660b2c0
+
+The owner has no old bundle. Complete checks for original Git objects failed. The remote reported “not our ref” for 956c34b4150e26adf81b6473604a282aa04d05d7. Only main, develop and pull/1/head are advertised. Neither the reflogs nor unreachable objects nor the available bundles or attachments contain those revisions. Verified e25e6e7 ancestor. `cargo test --locked -p monade-core --example wire_eval` 19 passed, active_eval 7 passed. Creating a separate reconstruction of the earliest missing guard from the last shared handoff. Preserve the active branch unchanged.
+
+With explicit owner authorization the previously verified 660b2c0 base was pushed to a new GitHub branch recovery/pr9-active. Verified SHA via ls-remote. No changes to main or develop. Earlier local-only hashes remain absent. R-DJ-LOGIC applies the proven pilot lower bound pointwise to every fixed gate and wire independently of teacher membership. `cd formal && lake env lean Shortlist.lean` passed including the equality boundary and pinned axioms.
+
+## Reconstructed DJ-GUARD after 5fda34e
+
+The new standalone `wire_eval --joint-guard` report has 26880 rows, SHA256 c58d870cf0863c101f7fd09cc88c59cfea3e63fed92e0578ecf264cc27c3b158. This is a reconstruction with its own CSV schema. The old diagnostic hash 53c8c66343c93cd50f07406186913c0be82a7297329b9565433f78843055d3eb is different. No claim of byte recovery. `cargo test --locked -p monade-core --example wire_eval` passed 23 tests. The first attempted rotation of a varied pilot failed to expose misalignment. Replaced that test fixture with eight distinct rows where a two-position shift gives lower bound four for a perfect fit. Targeted Clippy passed. Independent Python reproduced every field using raw byte tables and exhaustive free Boolean functions for the pilot.
+
+For seeds 32–47 and all 4480 D-JOINT tasks, Full and Exact agreed on every compatible set including 2240 sets with non-winners. Full used 27525120 training episodes versus Exact 23671680 (14.00% fewer before charging 573440 pilot bin updates and 286720 minima). 3084 exact masks kept all wires. Both used 3612672 replay episodes. Two ticks and four Tensor8 calls per episode. Both answered 802816 of 1146880 balanced queries and 229376 of 573440 reversed with zero errors. Compared to the original Full argmin baseline (903168 correct of 1003520 answered balanced), the guard trades coverage for conditional reliability. Ranked, Blind, WireOnly and GateOnly respectively had 319, 2656, 3360 and 3904 empty sets, with 17728, 67584, 0 and 24576 wrong balanced answers. Rejecting empty sets is essential. Coverage on the restricted family is not evidence of learned logic.
+
+Three misplaced flips can produce zero survivors or a wrong singleton on the same training inputs. An additional dependency invisible in aliased training makes all 64 unanimous reversed answers wrong. The guarantee requires a fixed in-family teacher within the assumed budget. No promotion or change to the deployed mixer.
+
+## R-DJ-RADIUS
+
+`target/release/examples/wire_eval --joint-guard-audit` covers 16 seeds, six contrast counts (zero to five complementary pairs), 56 teachers and all 4657 perturbations up to radius two. 5376 CSV rows, SHA256 558c48963c7ba083274159e3d5fd1c3cdadd977797b7c8c80307cbed1016e8b2. All 25036032 complete sets matched their filtered sets. Ambiguous by zero, one and two flips respectively 2240, 132160 and 4304384. The independent combinatorial count agreed for every row. The temporal twin differs on d = swaps rows for AND and OR or twice that many for XOR and NOT. With f flips, k of them on differences, include the twin exactly when d+f−2k ≤ 2. The audit used 589824 network episodes, reusing 64 signatures over each training set, keyed pilot observations and bitset distances. Do not equate reported perturbations to network calls.
+
+## R-DJ regression and R-CTX-DESIGN
+
+The default, --guard, --shortlist, --shortlist Exact and --joint CSVs matched the saved 660b2c0 binary byte for byte. --joint-fit Exact and --shortlist-fit Exact remained silent. Repeated --joint-guard identical. Lean conformance passed 1807 vectors, both negative controls and axiom checks. All 23 wire tests passed.
+
+`cargo run --locked --release -p monade-core --example active_eval -- --context-design` reproduced the 19683-row PR9-CONTEXT design CSV exactly. SHA256 0f876a1a4bc7d8dfe7256ddf9dd73bad9519eec761a962f2f78dcc93e854e36c as originally recorded. New implementation uses the two separate conversational marginals. Recovered behavioral evidence only. The 96 silent shifts still include six false identifications of a third function. Eight active tests passed.
+
+## R-CTX-TRACE and R-CTX-RESUME, 0a295fb and 31ccc0c
+
+The recovered graph compiler keeps one vote for each logical ID. It discovers left-exit classes on all nine masked inputs at b=false. The full graph uses 96 units and the folded graph uses 55. Verified 81 outputs on all 243 ternary input rows with strict unknowns, plus folded equivalence on all 81 rows with known b=false. A folded graph rejects other contexts. Replayed 972 schedules including all six permutations and two orders, 48 events each. All three joint plans answered 24168 of 31104 known events correctly before feedback. The 15552 unknown events per plan abstained without filtering. Frozen answered 972, Separate 18216. Full performed 944736 Tensor8 calls, One and Two 856227 each outside setup. These counts do not imply a speedup.
+
+`active_eval --context-cost Full`, `One` and `Two` reproduce the original BLAKE3 fb946d35a8c32530c1c2404195056b5d8305a00d6daa55d903b9f6dbb333823f over all pre-label decisions. The new `--context` report has SHA256 d10d05dd651f5b38d2f3132fbb54bc956ed68fe45f3b238f30aacc9a57715c6f. It differs from the original a818f37d0688c6fefa24f8a810d448c10ea4c588a2eaad98f5abb0875bfcd607. The cause cannot be established from the old digest alone. An independent Python truth-table and resident-graph calculation reproduced all 4860 new rows. No claim about identical historical CSV bytes for this mode.
+
+`active_eval --context-resume` now matches the complete original SHA256 b7668828031cdec476fd142fda9073836f721009bec5cd8055b070cc69263db8 after restoring the original column names. 47628 prefix cuts, 1143072 suffix events per policy. Reconstruct only from typed observations in a fresh session. Reject inconsistencies, duplicate or reordered positions and bad label availability. A coherent substitution can still replace task 27 by 54. Reconstructed Context.lean proves four obligations with pinned axioms. The Lean 4.19.0 audit matched all 1807 vectors and rejected both negative controls.
+
+Post-reconstruction verification on Linux, Rust 1.97.0. Formatting, warnings-denied workspace Clippy, and all 73 example tests in both debug and release passed. This includes 23 wire and 10 active tests. Production code did not change. The earlier full workspace suite remains recorded at 660b2c0. No claim of rerunning ordinary and doc tests for this reconstruction. The active census and role-mismatch CSVs matched 660b2c0 byte for byte and 393660 active prefix cuts passed again. No change to production code, constitution or persistence.
+
+Recovery gate `bash scripts/check-recovery.sh` passed. Keep the historical hashes and the reconstructed baselines separate. Next run `cargo test --locked -p monade-core --example wire_eval --example active_eval` on recovery/pr9-active. R-P9-ARCHIVE remains open, including bounded lifecycle, transfer, retention, recovery of corrupt evidence and the remaining historical macro_eval controls. Do not wait for a missing bundle to run independent work. Preserve the current branch if a historical copy becomes available.
+
+## R-P9-ARCHIVE baseline
+
+Clean recovery/pr9-active 5ce519b confirmed locally and on GitHub, with e25e6e7 in history. Remote develop e25e6e7, main e18b104. No stash. `cargo test --locked -p monade-core --example wire_eval --example active_eval` passed 23 and 10 tests. Proceed with a bounded new archive under active_eval. No assertion that this is the missing historical format.
+
+### R-P9-ARCHIVE graph and discovery
+
+Added active_eval --archive-health. Two archive tests passed in debug. Real Network outputs on both 0123 and 7546 role layouts agree over 81 strict ternary rows with internal exit checks. Each of the 27 source pairs identifies its shared prefix. Rejected duplicates, non-unique or failed fits, unrelated prefixes and malformed bindings. Measured expanded/syntax/one/two units 81/39/77/73, and 45 for an uncapped all-prefix ceiling. No incremental execution benefit over syntax sharing. Next bounded storage and transfer controls.
+
+### R-P9-ARCHIVE two-slot lifecycle
+
+Workspace baseline cargo check and cargo test --locked --workspace passed (512 tests including docs). Verified e25e6e7 ancestry again after reconnect and preserved graph checkpoint 267c83d on GitHub recovery/pr9-active. Five archive tests passed. Fixed source evidence yields 163 reachable banks, 4,401 attempted changes and 153 admissions, 153 sleeps and 153 wakes. Round-tripped and undid all 459 valid transitions. A→B→A demo retained both evidence pairs through a further sleep and rollback. Image size 50/73/95/117/139 bytes including prior bank when present, version, generation and checksum. Stale and oversized files blocked publication after staging. Recomputed checksums could not bypass structural and evidence tests. Private experimental format only.
+
+### R-P9-ARCHIVE transfer after lifecycle 96183a6
+
+The 27 remapped tasks × 12,870 overlapping eight-label cuts reproduce the independent predictions. Fixed AND and OR source wrappers per context, all three targets eligible. Full gives 2,287,468 correct and 492,452 abstentions. Correct context gives 2,732,976 correct and 46,944 abstentions. No wrong votes in either. The 445,508 extra votes depend on the supplied prior. All eight foreign contexts pooled give 606,877 wrong votes. Cyclic misassignment gives 81,847 wrong even with empty-only fallback. Rechecking all excluded candidates recovers full counts. Exchange of two logical roles in the six off-family XOR tasks gives 41,031 wrong even for Full. No evidence of safe autonomous transfer. The fixed source pair leaks the novel wrapper by XOR, checked for all 27 missing-wrapper choices.
+
+Corrected a fold return type during the role-swap control, a Clippy integer divisibility finding, and a Lean strictness proof that tried to decide over functions. cargo fmt --all -- --check and cargo clippy --locked -p monade-core --tests --examples -- -D warnings passed. cargo test --locked --workspace --all-features --examples passed 80 tests each in debug and release. bash formal/check.sh passed including Archive.lean, 1,807 D34 vectors, invalid inputs and both negative controls.
+
+Recovery script passed through a09108e with every historical and reconstructed digest, including all 393,660 active replay cuts, the new private archive, and a fresh process loading generation seven. Next PA-SHADOW follows the measured role-exchange failure. Independent integer truth-table enumeration predicts 523,816 correct and 93,944 abstentions on the six shifted tasks for verification over both specified bindings.
+
+### PA-SHADOW after d9d9441
+
+GitHub confirmed d9d9441 on recovery/pr9-active. Added active_eval --archive-shadow. Joint unanimity over 54 (program, binding) hypotheses for the original and b/c-swapped bindings gives 2,089,323 correct, 690,597 abstentions and zero wrong over either complete in-family census. This costs 198,145 additional abstentions on the original tasks. On the six shifted XOR tasks, 523,816 correct, 93,944 abstentions, zero wrong. A further archive veto reduces correct votes to 11,004. On all 27 teachers after the unmodeled c/d swap, 148,927 joint errors and 40,213 guarded errors remain. Separate Python enumeration confirmed joint counts. The two interpretations reuse the same data. They are not independent corroboration.
+
+After correcting the row-exchange fold, cargo fmt --all -- --check, cargo clippy --locked --workspace --all-targets --all-features -- -D warnings and 81 example tests in each profile passed. Reproduced the archive census bytes unchanged. Separate release CLI rejected a stale identity and an existing demo directory and retained the exact original bytes. See P9_ARCHIVE.md for costs, evidence and limits.
+
+## Recovery handoff after PA-SHADOW bef226a
+
+Linux x86_64, Rust/Cargo 1.97.0, Lean 4.19.0. cargo test --locked --workspace --all-features --release passed 512 ordinary and documentation tests. The debug workspace baseline passed 512. The 81 example tests in each profile are additional. Final bash scripts/check-recovery.sh passed, including every prior report, 25,036,032 joint perturbations and all five archive reports. Five independent process runs per archive, archive-health and archive-shadow reproduced each report byte for byte. Timings were collected under concurrent workspace load and are unsuitable for speed claims. Git diff against e25e6e7 shows changes confined to examples, documentation, formal checks and the recovery script. The main merge e18b104 and develop e25e6e7 still have identical trees.
+
+Next command on recovery/pr9-active is `cargo test --locked -p monade-core --example wire_eval --example active_eval`. Continue WP5 checkpoint D with the admission and relevance controls on BLACKBOARD. Keep the prior 65 local commits marked unavailable and the new experiments separate from that history. No main merge or release.
+
+## R-P9-RELEVANCE baseline
+
+Clean recovery/pr9-active 1c2bc20 with e25e6e7 ancestor. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 18 tests. Use the private P9 lifecycle to test selection without a supplied relevant prefix.
+
+### R-P9-RELEVANCE fixed-cut trial
+
+Latest remote checkpoint 1c2bc20 confirmed, develop and main unchanged. Added five-role remapped Tensor8 panels, 243 ternary inputs, 36 bounded archive trials and actual byte reload through the existing digest/health checks. cargo test --locked -p monade-core --example active_eval relevance passed three tests. Targeted Clippy passed. Full vs restricted on held outer OR/XOR gives 8,633,700 correct and zero wrong vs 9,248,866 correct and 430,412 wrong. 104,903 of 182,338 sole prefix choices were foreign. Verified per-case equality with matched syntax and after exact exclusion rechecking. All development pairs rejected. Two distinct sleep changes per bank retain evidence and restore unrestricted held results. A separate majority source outside the grammar still defeats Full. No archive-specific benefit established. Next active query control.
+
+### REL active control after e804f1b
+
+Six relevance tests passed. Balanced queries resolve all 81 in-family programs, 47 after six and 34 after seven queries. At the eight-query budget 1,944/1,944 held bits are correct, with exact replay from 729 transcript prefixes. Nine majority teachers outside the family yield 26 wrong with no abstention. The query policy uses the whole candidate table. It needs no bank. A fixed nonadaptive design for the entire family needs 16 observations by 16 disjoint disagreement supports, with 0xaaaaaaaa sufficient.
+
+### REL adaptive challenge from 2b51443
+
+Verified GitHub recovery/pr9-active at 2b51443. Implemented the unseen-cell challenge with internal exit bits read from the network. The first compilation exposed a fold returning unit, corrected before measurements. Pinned Rust 1.97.0 formatting, workspace Clippy with warnings denied and 87 example tests each in debug and release passed. bash formal/check.sh passed under Lean 4.19.0 with two additional axiom-free restriction/retention theorems, 1,807 D34 vectors and both negative controls.
+
+Over all 2,223 external continuation identities, the challenge detects 1,712 contradictions vs 1,228 for padding. Wrong held answers fall from 6,928 to 3,056, correct answers from 16,952 to 9,208 and abstentions increase from 29,472 to 41,088. Both policies still err on 26 of the 216 majority bits. Independent Python counts agree. Replay checks all nine transcript lengths with no duplicated measurement. No reliable shift detector or production improvement established.
+
+## R-P9-RELEVANCE recovery handoff after 86428f9
+
+Added a paired regression scoring the same 52,011 hidden bits. Challenge prevents 3,388 errors but loses 7,736 correct responses. The paired counts match independent Python. Final cargo fmt --all -- --check, cargo clippy --locked --workspace --all-targets --all-features -- -D warnings and cargo test --locked --workspace --all-features --examples in debug and release passed with 88 example tests per profile. bash scripts/check-recovery.sh passed with all earlier and both new report digests. The additional paired regression changes test code only. No production changes. The 512 ordinary workspace tests per profile are from the preceding checkpoint and were not repeated here.
+
+See P9_RELEVANCE.md. Next run cargo test --locked -p monade-core --example wire_eval --example active_eval on recovery/pr9-active. Continue R-P9-CREDIT only in the experimental scope. The historical 65 commits are still unavailable. No claim of production admission or release.
+
+## R-P9-CREDIT baseline
+
+Verified clean 9bbe3de locally and on recovery/pr9-active with e25e6e7 in history. Remote main e18b104 and develop e25e6e7 unchanged. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 25 tests. Freeze development and withheld controls before implementing credit.
+
+### PC paired credit and retention
+
+From a933812. Added the private active_eval --credit trial, deterministic development journal, canonical positive selection and full fallback, matched transient syntax, majority and frequency controls. Release census passed 40 paired Python comparisons including independent totals by target group. Primary selection preferred 3,889, rival 257, nonpositive 442, tied positive 20. Aggregate development gain 87,344 at the chosen error cost of four, held loss 256,809 relative to Full. Novel gain 60,680 on development, held loss 49,513. Uniform crossed context swaps cancel exactly per world. Restored 82,944 and 41,472 A decisions respectively. Reject activation and keep production unchanged. Next add adversarial replay and selection regressions and formal checks.
+
+### PC recovery after e95b5c8
+
+After reconnect confirmed 9bbe3de still on GitHub and all local commits preserved. Rechecked e25e6e7 ancestry. The completed logs show 512 workspace tests including docs in debug and 93 additional example tests in each profile. cargo fmt --all -- --check, cargo check --workspace --locked and cargo clippy --locked --workspace --all-targets --all-features -- -D warnings passed. bash formal/check.sh passed with the three new Credit.lean statements, 1,807 D34 vectors, invalid inputs and both negative controls. bash scripts/check-recovery.sh verified all reports through --credit. Five credit regressions include the world 22 failure, signed ties, duplicate and rechecksummed evidence, rejected dormancy and crossed-context replay.
+
+## R-P9-CREDIT handoff through e7b4552
+
+After reconnect the targeted command passed 30 active and 23 wire tests. The release --credit report reproduced SHA-256 5df4605c53d9a35af9b14df59fced5208eff1573ce2426683987d7f49f8d0336 byte for byte. Rechecked 40 rows and both crossed controls against independent enumerations. See P9_CREDIT.md. Keep the two admission failures explicit. Extra errors and the absence of net savings over matched syntax independently block activation. Neither reweighting nor recurring synthetic development episodes establish independent transfer.
+
+Next command on recovery/pr9-active is cargo test --locked -p monade-core --example wire_eval --example active_eval. Continue WP5 checkpoint D with the order-only control on BLACKBOARD. The unavailable historical commits remain separate. No main merge or release.
+
+## R-P9-ORDER baseline
+
+Clean 7318aca with e25e6e7 in history. No stash. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 30 tests. Freeze order-only comparisons before integration.
+
+### PO exact witness fitter from 970d84b
+
+Remote recovery/pr9-active verified at 7318aca before integration. Three targeted order tests passed including all 128 held masks × 256 possible replies × 10 priorities. Of 32,768 observations, 28,704 have no fit, 1,816 have one and 2,248 have multiple fits. The release --order report passed 32 independent comparisons. Full survivor, vote, abstention and replay parity held. Primary credit 908,687 column checks vs fixed 902,196. Stricter credit 254,336 vs fixed 252,396. Same-cut context swapping cancels. Next compare measured costs with the direct row and full scan baselines, audit the Lean invariants and run recovery gates.
+
+### PO warm timing and formal checks at c75ad3d
+
+Release --order-cost reuses the 124,416 primary observations. All six paths returned identical ID and vote buffers across one warmup and 12 rotated samples. The initial local medians in milliseconds were 37.61 Full, 12.67 fixed witnesses, 13.74 credit and 4.73 row intersections. These totals exclude construction. Measure rebuilding the row index per batch separately before interpreting speed. cargo check --locked --workspace, formatting and warnings-denied Clippy passed. All 96 example tests passed per profile. bash formal/check.sh passed including five axiom-free Order.lean proofs, 1,807 D34 vectors, invalid inputs and both negative controls.
+
+## R-P9-ORDER handoff through 4eed915
+
+The extended --order-cost benchmark ran three times in release. Including fresh row-index construction, Full won at every tested batch size through eight, results varied at 16, and the index won from 32 through 4,096 on this machine. See P9_ORDER.md for matched scopes and medians. Warm measurements do not charge graph and credit setup. No production threshold chosen.
+
+bash scripts/check-recovery.sh passed including --order SHA-256 25e88d7acfc230784e3bf3b3aff33d63873686720c615f88e626265a1fc3efbd. After the timing extension the deterministic report matched byte for byte. Formatting and workspace Clippy passed. Final cargo test --locked --workspace --all-features --examples passed 96 tests in each profile. The 512 ordinary workspace tests were last run at PC. The changed Rust files are isolated to the active_eval example. No change to production, constitution or compatibility.
+
+Next command on recovery/pr9-active is cargo test --locked -p monade-core --example wire_eval --example active_eval. WP5 checkpoint D remains experimental. Keep the missing historical work separate, no main merge or release.
+
+## R-P9-INDEX baseline
+
+Rust 1.97.0. Clean recovery/pr9-active at 28e2181 with e25e6e7 in history. Remote heads confirmed via git fetch and ls-remote after a sandbox proxy connection failure. No remote changes. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 33 tests. Next run the panel change and cold replay controls on the private example.
+
+### PI exact switching after 497eba9
+
+The private example now exposes --index and --index-cost. All five switching tests passed in debug including 78,732 ternary support cases, malformed inputs, cold graph reconstruction and two independent stale-binding witnesses. The release --index report matched the independent A/B/C counts across 229,376 comparisons including repeated visits. Its SHA-256 is b0e925fb1b8404e043a228ee38e9a3a5f611203984830ee0a0fae03c8b2694fa. Lean 4.19.0 accepted Order.sparse without axioms after replacing list lemmas that introduced propext with direct constructors. Clippy initially flagged the large variant. The fixed inline slot is intentional to charge bounded storage without adding a heap allocation per rebuild. An explicit lint expectation documents that choice. Workspace all-target all-feature Clippy with warnings denied passed. Next run bash scripts/check-recovery.sh and measure target/release/examples/active_eval --index-cost after other jobs finish.
+
+### PI marginal after 424d391
+
+cargo check --workspace --locked and cargo test --workspace --locked passed on the resumed baseline (512 tests including doctests). bash formal/check.sh passed including both negative controls and 1,807 D34 vectors. The new marginal regression passed in debug. cargo clippy --locked --workspace --all-targets --all-features -- -D warnings passed. The release --index-marginal run matched all four local arms and exact fallback across 1,244,160 comparisons. Local selection alone omitted at least one survivor in 1,074,799 cases. Graph work was 734,832 Tensor8 calls for archive and 728,271 for syntax before archive replay. No admission. Next check the deterministic reports and measure the paired timing sweep.
+
+### R-P9-INDEX results through 0c6704a
+
+Pushed 497eba9, 424d391 and 0c6704a to recovery/pr9-active. Added a
+recovery overview above the historical baseline. The [index report](P9_INDEX.md)
+records the comparison, resource boundaries and the marginal veto.
+cargo fmt --all -- --check passed. cargo test --locked --workspace --all-features --examples
+passed all 102 tests in debug and again with --release. Three separate
+release --index-cost runs passed all 49 paired settings each. On the full
+panel schedule with 8 labels, 32 and 256 uses per verified panel favored
+rows, 1 and 8 favored Full. Across all tested singleton and pair supports
+Full had the lower median. Including cold graph builds, rows won only 20
+of 36 individual pairs. The private control does not set a policy.
+
+Final bash scripts/check-recovery.sh passed with both new hashes. A separate
+scalar Python enumeration reproduced all four panel counts and 1,074,799
+incomplete local sets. No changes to the production kernel, codec, mixer,
+ABI or persisted state. D remains open. Next proposed control R-P9-REUSE
+is on BLACKBOARD. Begin with `cargo test --locked -p monade-core --example wire_eval --example active_eval`.
+
+## R-P9-REUSE baseline
+
+Rust 1.97.0. Clean d49dfb9 with e25e6e7 in history. Remote recovery/pr9-active matched, develop unchanged after retrying the sandbox proxy failure. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 39 tests. The previous ordinary workspace and formal checks are recorded above. Next compare matched cache work before measuring the separate longitudinal pilot.
+
+### RU matched cache after 7bb252c
+
+cargo check --locked --workspace and cargo test --locked --workspace --release passed (512 tests). Fixed initial integer inference in the modeled health count. Both debug reuse tests and Lean 4.19.0 Archive.matched passed. cargo run --locked --release -p monade-core --example active_eval -- --reuse completed 3,456 requests with identical hit traces, survivors and votes. Each cache had 108 misses and 3,348 hits. Archive graph calls plus modeled setup exceeded matched syntax by 5,471,874. Full-only needed no extra panels. Next verify the shadow curve independently of archive admission.
+
+### RU longitudinal pilot after a71b279
+
+The isolated active_eval --curve driver learns prefix frequencies from
+0 to 1,000,000 verified synthetic episodes. At 100, 1,000 and 10,000
+episodes it chooses 185, 624 and 772 correct prefixes out of 1,024.
+The last two stages tie the 10k result. Label shift yields 32/1,024.
+No routing or learned-composition claim. The independent Python check
+matches all six private images and 30 score rows. The --curve report
+SHA-256 is 4e8946e08f7cd541c2081196f4c887da0f75ed87198538615b477c28701980d4.
+bash scripts/check-recovery.sh passed including separate-process replay
+from every stage and a substituted image. Existing-directory refusal
+preserved all six file hashes. An invalid digest was also rejected.
+See [P9_REUSE.md](P9_REUSE.md) for reproduction and limits.
+
+### R-P9-REUSE integrated handoff through 92364c0
+
+On Linux x86-64, cargo all --locked passed 512 ordinary and 107 example
+tests in each profile, including the new debug and release curve tests.
+Formatting and workspace all-target all-feature Clippy with warnings
+denied were also rerun after wiring the curve. bash formal/check.sh
+passed under Lean 4.19.0 with the matched cost theorem, 1,807 D34
+vectors and both negative controls. The 43 Python tool tests passed
+offline after retrying the read-only uv cache lock outside the sandbox.
+
+Updated README, CONTEXT, CHANGELOG, the handoff, plan, test and architecture
+notes, formal documentation, scaling protocol and P9 report links.
+The guide indexes every file in docs/v1. Checked all relative Markdown
+links across 34 documents and ran cargo run --locked -p monade-run -- --help.
+Historical results, approved contracts, constitution, Cargo versions,
+production code and mind formats remain intact. No sealed data used.
+The Windows command examples were reviewed on Linux.
+
+Next proposed step is R-P9-TRANSFER under WP5/D. Run
+`cargo test --locked -p monade-core --example wire_eval --example active_eval`
+and read the last BLACKBOARD entry before freezing a new experiment.
+
+## Integrated P9 and Academia baseline
+
+Rust 1.97.0. Clean bd9ca14, e25e6e7 in history. Remote recovery/pr9-active matched after sandbox proxy retry. develop and main unchanged. cargo test --locked -p monade-core --example wire_eval --example active_eval passed 23 and 44 tests. Next run the bounded transfer, retention, adaptation and composition controls before allowing any growth proposal.
+
+### PA skills and replay after 62cf46e
+
+cargo check --locked --workspace passed. The ordinary debug suite completed all 512 tests. A workspace interruption left three private Rust modules and two formal statements intact. cargo test --locked -p monade-core --example active_eval academia passed nine tests, warnings-denied Clippy passed on the example and the first release --academia pilot ran all four schedules. Next integrate the composition query policy and independent scalar census.
+
+### PA composition and candidate growth after b8d404a
+
+Release tests for active_eval academia passed all 13 cases. The final
+report also records the packed evidence size and compares actual unit
+counts. Warnings-denied workspace Clippy passed. The driver produced all
+12 images. Recent evidence cost 212 target queries compared with 279 cold
+at 10,000 and one million episodes per seed. The 12-label control tied it.
+The proposed graph used 63 units across four worlds compared with 62 using
+syntax sharing. No promotion. Lean 4.19.0 passed formal/check.sh including
+Academia and the existing 1,807-vector audit. Next verify all fresh-process
+restarts with bash scripts/check-recovery.sh and finish cargo all --locked.
+
+### R-P9-ACADEMIA verification and handoff after 7e41bfc
+
+Read the [full experiment](P9_ACADEMIA.md) for reproduction, CSV fields,
+schedules, counts and limitations. The private driver connects TRANSFER,
+RETENTION, ADAPT, COMPOSE, GROWTH and INTEGRATION under WP5/D. The first
+two commits were 62cf46e for the trial plan and b8d404a for the source
+models, encoders, Tensor8 tables, replay and Lean statements. Commit
+7e41bfc added the composition and growth trials.
+
+- Linux, Rust 1.97.0. `cargo all --locked` ended with all checks passed.
+  Debug and release each passed 512 ordinary and 120 example tests.
+  Both profiles included all 57 active_eval and 23 wire_eval tests.
+  Formatting and workspace Clippy with warnings denied were repeated
+  after the final graph reporting change.
+- `bash scripts/check-recovery.sh` passed the old report checks, six
+  curve restarts and twelve Academia restarts in separate processes.
+  Both substituted images were rejected. Twelve private images measure
+  2,892 bytes each. The complete Linux report SHA-256 is
+  `c36980f4fc82287c1a3da3fb43c63739cf32d4a0a9763a503f0f4688fe484a4c`.
+- `bash formal/check.sh` passed on Lean 4.19.0. The Python tools suite
+  passed 43 tests. An independent Python reconstruction checked all
+  four million source observations and matched all 864 skill rows.
+  The diagnostics include the scalar census and reconstruction scripts.
+- Recent evidence recovered all A identities at both checks 300 mixed
+  episodes after a change. The 12-label control tied the terminal
+  target count. All 20 growth comparisons failed the strict unit saving
+  test. No production changes, sealed inputs or release decision.
+
+Updated README, the guide, plan, handoff, engineering and formal notes,
+test and scaling protocols, progress, board, context and changelog.
+The next proposed study R-P9-ROBUST stays in D. First run
+`cargo test --locked -p monade-core --example wire_eval --example active_eval`
+and consult the last board entry.
+
+## R-P9-ROBUST baseline
+
+Clean db5c202 on recovery/pr9-active. Verified e25e6e7 ancestry and
+fetched the three remote branches after retrying outside the local
+proxy. No new upstream changes. Baseline wire_eval and active_eval passed
+23 and 57 cases. See RB assignments before source and search integration.
+
+### RB search preparation
+
+Workspace check passed. The private query kernel now accepts a finite
+column slice and an independent membership predicate. All three original
+composition tests passed, including exhaustive ID and probe counts.
+Added a no-split lemma in Order.lean. Next check the two layouts against
+the separate scalar oracle and run the complete replay audit.
+
+### R-P9-ROBUST results after a09fa47
+
+The release driver matched the independent Python oracle on all 384
+seeded panels and 24 source aggregates. Five new Rust tests passed,
+including an adverse prior over all 486 targets. Workspace Clippy passed
+with warnings denied. Lean 4.19.0 verified Order.noSplit without axioms
+and formal/check.sh passed. The paired clean comparison used 96 source
+labels and 1,084 target queries versus 1,211 cold. Under source noise,
+seven rounds improved exact IDs from 16 to 23 of 24 at higher total cost.
+Next verify cargo all --locked and bash scripts/check-recovery.sh.
+
+### R-P9-ROBUST checkpoint after 6b633e0
+
+Closed the bounded study in [P9_ROBUST.md](P9_ROBUST.md). The query
+policy has no teacher ID, slot pairing or layout hint. Every survivor
+list matched Full. The clean first round saved 31 labels when reused
+across both panels and cost 33 extra for the crossed panel alone.
+Repetition under noise improves identity at a cost. Shared-storage
+retention and probabilistic calibration remain open.
+
+Verified on Linux x86-64, Rust 1.97.0. All listed commands returned zero.
+
+- `cargo check --workspace --locked` and `cargo all --locked` passed.
+  Both profiles ran 512 ordinary and 125 example tests, including
+  62 active_eval and 23 wire_eval. The full run began during baseline
+  preparation. Both example passes included all five new tests.
+  Repeated formatting and warnings-denied workspace Clippy on the final code.
+- `bash scripts/check-recovery.sh` verified the prior reports, six curve
+  and twelve Academia restarts, substitution controls and the new robust
+  digest. Three additional release runs produced the same bytes.
+- `bash formal/check.sh` passed on Lean 4.19.0, including the axiom
+  checks, 1,807 D34 vectors and both negative controls.
+- `tools/.venv/bin/python -m unittest discover -s tools/tests` passed
+  43 tests. Independent QA and cost scripts are included in the diagnostics.
+  No Windows execution, sealed corpus run, production training or release.
+
+Updated the user guide, context, changelog, documentation index, roadmap,
+handoff, architecture, scaling, neural, testing and formal notes. Next
+proposed R-P9-BUDGET starts from the last board entry and
+`cargo test --locked -p monade-core --example wire_eval --example active_eval`.

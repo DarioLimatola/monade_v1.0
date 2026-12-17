@@ -90,4 +90,21 @@ example :
 #guard_msgs in
 #print axioms sameLeaders
 
+/-- A fixed error budget preserves all compatible configurations, even
+when they are worse than the current best. The pilot is a subset of the
+same labelled training rows. No teacher membership premise is needed. -/
+theorem sameWithinBudget (bins : List Bin) (other budget : Nat) :
+    (pilotLoss bins ≤ budget ∧ (bins.map mistakes).sum + other ≤ budget) ↔
+    (bins.map mistakes).sum + other ≤ budget :=
+  ⟨fun h => h.2, fun h => ⟨Nat.le_trans (pilotBound bins other) h, h⟩⟩
+
+-- Excluding equality can discard a genuinely compatible candidate.
+example :
+    let bins := [Bin.mk 2 2 true]
+    ¬ (pilotLoss bins < 2) ∧ (bins.map mistakes).sum ≤ 2 := by decide
+
+/-- info: 'Monade.Shortlist.sameWithinBudget' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms sameWithinBudget
+
 end Monade.Shortlist
