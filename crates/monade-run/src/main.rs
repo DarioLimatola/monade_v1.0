@@ -15,6 +15,7 @@ mod learn;
 mod mindstore;
 mod parallel;
 mod ppm;
+mod quick;
 mod runs;
 mod specchio;
 mod stats;
@@ -22,6 +23,7 @@ mod store;
 mod talk;
 mod words;
 
+use monade_core::net::Reads;
 use monade_core::origin::{Draft, State};
 use monade_core::specs::Specs;
 use std::fmt::Write as _;
@@ -44,7 +46,8 @@ USAGE
   monade-run stats   [--mind M]
   monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE] [--mixer on|off] [--tune-mixer KB]
   monade-run specchio [--port P] [--open no] [--runs R] [--mind M] [--mixer on|off]
-  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8]
+  monade-run quick   [--corpus C] [--limit MB]
+  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8] [--net on|words|off]
   monade-run bench   [--corpus C] --mind M [--replay-window HASH] [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
   monade-run bench   [--corpus C] --write-held FILE
   monade-run compare A B
@@ -120,6 +123,9 @@ USAGE
            escapes (0.9.8, test T4; default on);
            --tune-mixer KB: before a training work is learned in bulk, the mixer learns
            on its first KB kilobytes (default 1; 0: never, as before);
+           --net on|words: adds to the mixer the opinion of a small network of whole
+           numbers (experimental, default off; not saved): it reads the last 8 words,
+           and with `on` also 8 thoughts (rare words kept in mind);
            --held MB: size of the held-out text measured (default 16), fixed order,
            with a fingerprint (same fingerprint = same bytes = comparable numbers);
            --mind M: no training: starts from the mind saved in M (made by `learn`)
@@ -128,6 +134,9 @@ USAGE
            --write-held FILE: writes the keys of the validation and test works of C
            (Wikidata id, else file stem; sorted, one per line) to FILE and stops,
            without training or measuring (the list for `learn --exclude`)
+  quick    the daily measure, in seconds: the mixer with and without the network and the
+           thoughts, on the same MB of training (default 1) and the same beginnings of 40
+           validation works; only the differences between rows mean something
   compare  two benches on the same works, from their --per-work files: B minus A in bits
            per character, its 95 % interval (bootstrap over the works), the verdict
   words    word signatures (plane 3, 512 bits each) learned by random indexing from the
@@ -408,10 +417,16 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
                     "concept-logos",
                     "consolidate",
                     "logos-until",
+                    "net",
                 ],
                 0,
             )?;
             bench_command(&a)
+        }
+        "quick" => {
+            a.only(&["corpus", "limit"], 0)?;
+            let limit = scaled_number(&a, "limit", 1 << 20, 1)?.unwrap_or(1 << 20);
+            quick::run(&corpus(&a), limit).map_err(|e| CliError::Tool(e.to_string()))
         }
         "compare" => {
             a.only(&[], 2)?;
@@ -976,6 +991,12 @@ fn bench_settings(
             _ => return Err(CliError::Usage("--frozen-workers must be in 1..=8".into())),
         },
         tune: scaled_number(a, "tune-mixer", 1 << 10, 0)?.unwrap_or(bench::TUNE_DEFAULT),
+        net: match a.flag("net") {
+            None | Some("off") => Reads::Off,
+            Some("words") => Reads::Words,
+            Some("on") => Reads::Thoughts,
+            Some(_) => return Err(CliError::Usage("--net is on, words or off".into())),
+        },
         logos: match a.flag("logos") {
             None if checkpoint => bench::Logos::Yes,
             Some("control") if checkpoint => {

@@ -122,6 +122,7 @@ Running it on current code measures this revision.
 
 ```powershell
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
+cargo run --release -p monade-run -- quick --corpus C:\monade-data\ref-0.9.6   # seconds: the mixer with and without the network
 cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --memory 1 --held 2 --limit 20 | Tee-Object runs\ref-0.9.7.txt
 ```
 

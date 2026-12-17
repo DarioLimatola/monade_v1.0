@@ -773,3 +773,44 @@ mixer when the mind was made for it (the setting is not saved with the mind toda
 `read`, `predict` and `specchio` take `--mixer on|off`, default off. On, they use the octal
 mixer and the contexts over words, which `learn --mixer on` puts in the mind; the setting is
 not saved with the mind. In Specchio, `learn` then teaches the mixer too.
+
+## A network of whole numbers and eight thoughts beside the contexts (2026-12-17)
+
+`monade_core::net`, off by default, turned on by `Mind::set_net` and `bench --net on`. 64
+numbers for each word and for each decision on the path of a tag; inputs: the last 8 words,
+the last sign, 8 thoughts (rare words kept in mind, with a force that fades). The error of every
+decision goes down to the vectors of the words read. The thoughts also give the mixer a direct
+input: how much of their force lies on each side of a decision. Integers only, rounding by
+chance from a counter. A last small mixer joins network and contexts, so that without the
+network nothing changes: per-work costs of the bench are the same bytes as before this change.
+
+New `quick` command: paired arms on the same text, 9 s for 1 MB, 34 s for 6 MB (2 cores).
+English technical documents, 2 levels, first 8,192 characters of 40 validation works, one run.
+Bits per character:
+
+| Arm | 1 MB frozen | 1 MB learning | 6 MB frozen | 6 MB learning |
+|---|---|---|---|---|
+| mixer | 2.777 | 1.918 | 2.089 | 1.653 |
+| control: network that reads nothing | 2.779 | 1.918 | 2.093 | 1.654 |
+| network, last words | 2.756 | 1.859 | 2.080 | 1.606 |
+| network, last words and thoughts | 2.700 | 1.833 | 2.033 | 1.580 |
+
+At 6 MB the thoughts give -0.046 frozen (95 % interval -0.059 to -0.036, 40 of 40 works) and
+-0.026 learning. With the full mind of the bench (3 levels, concepts, 3 MB): frozen 2.220 to
+2.176, prequential 1.660 to 1.608, cold 2.013 to 2.000 with a decoded round trip.
+
+What did not work, or cost something:
+
+- Thoughts only as inputs of the network: no gain (0.001 frozen, 0.000 learning). The gain
+  came when their force reached the mixer directly.
+- Letting the network learn while the mixer learned how to mix a frozen mind made it trusted
+  too much: 0.013 worse frozen at 6 MB. It now stands still there.
+- 128 numbers instead of 64: 0.008 better learning, 0.007 worse frozen (1 MB).
+- 32 thoughts instead of 8, at 1 MB: 0.022 better frozen, 0.019 learning; 64 no better than 32.
+- Bulk training takes about twice the time (6 MB: 7.5 to 15 s). 34 MB of memory.
+
+Not there yet: the network is not saved with the mind (a new arena, so a format decision), so
+only `bench` and `quick` use it, not `predict`. No hidden layers, attention or address tree.
+
+Checks: 521 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. No independent review.

@@ -36,6 +36,7 @@
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use monade_core::mind::{Mind, Reading};
+use monade_core::net::Reads;
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -341,6 +342,8 @@ pub struct Settings {
     /// learns on its first so many bytes, coded by the mind as it is (frozen, as a held-out
     /// work is measured); 0: off (bulk learning alone does not teach the mixer).
     pub tune: u64,
+    /// The network of whole numbers beside the contexts (experimental).
+    pub net: Reads,
     /// Save the trained mind in this folder, with the list of the works it learned, right after
     /// training and before any held-out work is read (0.9.11, P0: the mind saved is the mind
     /// measured frozen, never one that read validation or test text). Not with `mind`.
@@ -1111,6 +1114,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     };
     mind.set_near(s.near);
     mind.set_mixer(s.mixer);
+    mind.set_net(s.net);
     if s.mind.is_none() {
         mind.set_levels(s.levels);
     }
@@ -1213,6 +1217,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         read_bytes += text.len() as u64;
         tune_mixer(&mut mind, &text, s.tune);
         let r = mind.learn_bulk(&text);
+        mind.teach_net(&text);
         let logos_open = s.logos_until.is_none_or(|u| read_bytes < u);
         if !logos_open && s.logos_sleep {
             mind.set_logos_sleep(None);
@@ -1412,6 +1417,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         let mut m = Mind::with_memory(cold_bytes);
         m.set_near(s.near);
         m.set_mixer(s.mixer);
+        m.set_net(s.net);
         m.set_levels(levels);
         set_words(&mut m, words);
         m.set_skip_redundant(s.skip_redundant);
@@ -1587,6 +1593,16 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
                 reorganized.0, reorganized.1
             );
         }
+    }
+    if s.net != Reads::Off {
+        let _ = writeln!(
+            out,
+            "network     on, beside the contexts (experimental): it reads the last words{}",
+            match s.net {
+                Reads::Thoughts => " and the thoughts",
+                _ => "",
+            }
+        );
     }
     if s.tune > 0 {
         let _ = writeln!(
@@ -2065,6 +2081,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
+            net: Reads::Off,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2167,6 +2184,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
+            net: Reads::Off,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2259,6 +2277,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
+            net: Reads::Off,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2382,6 +2401,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
+            net: Reads::Off,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
