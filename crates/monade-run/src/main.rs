@@ -38,12 +38,12 @@ USAGE
   monade-run ask SUBJECT PREDICATE OBJECT --context NAME --at TICK --evidence FILE
   monade-run reason SUBJECT PREDICATE OBJECT --context NAME --at TICK --evidence FILE [--transitive PREDICATE] [--fuel N]
   monade-run check   [--runs R]
-  monade-run read    FILE [--mind M]
-  monade-run predict TEXT [--mind M] [--length N]
+  monade-run read    FILE [--mind M] [--mixer on|off]
+  monade-run predict TEXT [--mind M] [--length N] [--mixer on|off]
   monade-run sleep   [--mind M]
   monade-run stats   [--mind M]
   monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE] [--mixer on|off] [--tune-mixer KB]
-  monade-run specchio [--port P] [--open no] [--runs R] [--mind M]
+  monade-run specchio [--port P] [--open no] [--runs R] [--mind M] [--mixer on|off]
   monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8]
   monade-run bench   [--corpus C] --mind M [--replay-window HASH] [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
   monade-run bench   [--corpus C] --write-held FILE
@@ -62,7 +62,9 @@ USAGE
            8088), opened in the browser; Ctrl+C or closing the window stops it
   check    verifies the Monade, says what it verified, saves the run in R
   read     the mind reads a UTF-8 file: predicts every unit, measures the surprise,
-           learns; prints bits per character and saves the mind
+           learns; prints bits per character and saves the mind;
+           --mixer on: with the octal mixer, not the vote (also for `predict` and
+           `specchio`; for a mind made by `learn --mixer on`; default off)
   predict  the 8 best candidates for what follows TEXT; with --length N, the
            continuation of N units (the mind does not learn)
   sleep    tidies the mind: no score is lowered; unreliable contexts are removed; only
@@ -334,13 +336,13 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
             check_command(&a, now)
         }
         "read" => {
-            a.only(&["mind"], 1)?;
+            a.only(&["mind", "mixer"], 1)?;
             read_command(&a)
         }
         "ask" => ask::run(&a, false),
         "reason" => ask::run(&a, true),
         "predict" => {
-            a.only(&["mind", "length"], 1)?;
+            a.only(&["mind", "length", "mixer"], 1)?;
             predict_command(&a)
         }
         "sleep" => {
@@ -352,7 +354,7 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
             stats_command(&a)
         }
         "specchio" => {
-            a.only(&["port", "runs", "mind", "open"], 0)?;
+            a.only(&["port", "runs", "mind", "open", "mixer"], 0)?;
             specchio_command(&a)
         }
         "learn" => {
@@ -658,6 +660,23 @@ fn scaled_number(a: &Args, name: &str, unit: u64, minimum: u64) -> Result<Option
         .transpose()
 }
 
+/// `--mixer on` of `read`, `predict` and `specchio`: the mind codes and answers with the mixer
+/// and the contexts over words (a mind made by `learn --mixer on` has both), not the vote.
+fn mixer_on(a: &Args) -> Result<bool, CliError> {
+    match a.flag("mixer") {
+        None | Some("off") => Ok(false),
+        Some("on") => Ok(true),
+        Some(_) => Err(CliError::Usage("--mixer is on or off".into())),
+    }
+}
+
+fn use_mixer(a: &Args, mind: &mut monade_core::mind::Mind) -> Result<(), CliError> {
+    let on = mixer_on(a)?;
+    mind.set_mixer(on);
+    mind.set_words(on);
+    Ok(())
+}
+
 fn read_command(a: &Args) -> Result<String, CliError> {
     let dir = mind_dir(a);
     let mut checkpoint = mindstore::load_with_learned(&dir)?;
@@ -666,7 +685,10 @@ fn read_command(a: &Args) -> Result<String, CliError> {
         std::fs::read(&path).map_err(|e| CliError::Store(StoreError::Io(path.clone(), e)))?;
     let text = String::from_utf8_lossy(&bytes);
     let start = std::time::Instant::now();
-    let r = checkpoint.mind.read(&text);
+    let r = {
+        use_mixer(a, &mut checkpoint.mind)?;
+        checkpoint.mind.read(&text)
+    };
     let ms = start.elapsed().as_millis();
     mindstore::save_revision(
         &dir,
@@ -695,7 +717,8 @@ fn predict_command(a: &Args) -> Result<String, CliError> {
             dir.display()
         )));
     }
-    let mind = mindstore::load(&dir)?;
+    let mut mind = mindstore::load(&dir)?;
+    use_mixer(a, &mut mind)?;
     let prompt = &a.positional[0];
     let n = number(a, "length")?.unwrap_or(0).min(10_000) as usize;
     Ok(format!(
@@ -816,6 +839,7 @@ fn specchio_command(a: &Args) -> Result<String, CliError> {
     };
     let open = a.flag("open") != Some("no");
     let s = specchio::Specchio::new(a.dir(), a.runs(), mind_dir(a), data_dir().join("corpus"))?;
+    s.use_mixer(mixer_on(a)?);
     specchio::serve(&s, port, open).map_err(CliError::Tool)?;
     Ok(String::new())
 }
@@ -1308,6 +1332,10 @@ mod tests {
             out.contains("\"cane\"") && out.contains("copy indicator"),
             "{out}"
         );
+        let mixed = ["predict", "il gatto e il ", "--mixer", "on"];
+        let out = run(&with(&mixed), day).unwrap();
+        assert!(out.contains("\"cane\""), "{out}");
+        assert!(run(&with(&["predict", "il ", "--mixer", "maybe"]), day).is_err());
         let out = run(&with(&["sleep"]), day).unwrap();
         assert!(out.contains("deleted"));
         let out = run(&with(&["stats"]), day).unwrap();

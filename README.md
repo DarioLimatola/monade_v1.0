@@ -133,6 +133,7 @@ cargo run --release -p monade-run -- learn --mixer on            # the same, als
 cargo run --release -p monade-run -- read libro.txt                # reads one file
 cargo run --release -p monade-run -- predict "Nel mezzo del "      # the 8 best next units
 cargo run --release -p monade-run -- predict "Nel mezzo del " --length 20
+cargo run --release -p monade-run -- predict "Nel mezzo del " --mixer on   # for a mind made by learn --mixer on
 cargo run --release -p monade-run -- sleep                         # one sleep
 cargo run --release -p monade-run -- stats                         # what is in the mind
 ```

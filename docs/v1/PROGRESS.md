@@ -767,3 +767,9 @@ Checks: 515 tests in release on Linux, formatting, Clippy with warnings as error
 Windows, Lean, the Python tools, the reference corpus. Reviews for this change are the
 author's own, not independent. Open: repeat on `ref-0.9.6`; let `predict` and `talk` use the
 mixer when the mind was made for it (the setting is not saved with the mind today).
+
+## Answers with the mixer (2026-12-17, branch feature/mixer-training)
+
+`read`, `predict` and `specchio` take `--mixer on|off`, default off. On, they use the octal
+mixer and the contexts over words, which `learn --mixer on` puts in the mind; the setting is
+not saved with the mind. In Specchio, `learn` then teaches the mixer too.

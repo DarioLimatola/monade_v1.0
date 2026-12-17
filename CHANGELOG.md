@@ -16,6 +16,8 @@ The numbered entries below retain their original release status.
   table, two levels, the mixer taught as above and saved. Off by default: `learn` alone makes
   the same mind as before, and `predict` still answers with the vote.
 
+- `read`, `predict` and `specchio` take `--mixer on|off` (default off): they answer with the
+  octal mixer and the contexts over words of a mind made by `learn --mixer on`.
 - Restored the joint wiring guard, active queries and context replay.
 - Added private Tensor8 archive, relevance, credit, ordering and index
   controls. The matched comparison rejects automatic archive admission.

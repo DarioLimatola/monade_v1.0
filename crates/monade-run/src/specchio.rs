@@ -105,6 +105,13 @@ impl Specchio {
         })
     }
 
+    /// Reads and answers with the mixer instead of the vote; what is learned later teaches it.
+    pub fn use_mixer(&self, on: bool) {
+        let mut m = lock(&self.mind);
+        m.mind.set_mixer(on);
+        m.mind.set_words(on);
+    }
+
     fn save(&self) -> String {
         match lock(&self.mind).save(&self.mind_dir) {
             Ok(()) => format!("mind saved in {}", self.mind_dir.display()),
@@ -288,7 +295,7 @@ impl Specchio {
                 limit: None,
                 save_every: 2 << 30,
                 exclude: std::collections::BTreeSet::new(),
-                tune: None,
+                tune: lock(&mind).mind.mixer().then_some(bench::TUNE_DEFAULT),
             };
             let progress = |line: String| lock(&job).text = line;
             learn::learn(&corpus, &dir, &mind, &s, &progress, &stop).unwrap_or_else(|e| e)
