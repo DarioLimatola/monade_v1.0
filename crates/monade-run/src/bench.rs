@@ -1604,6 +1604,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             "network     on, beside the contexts (experimental): it reads the last words{}",
             match net {
                 Reads::Thoughts => " and the thoughts",
+                Reads::Attention => " with attention, and the thoughts",
                 _ => "",
             }
         );

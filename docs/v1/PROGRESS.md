@@ -841,3 +841,42 @@ Paired difference frozen -0.086, 95 % interval -0.097 to -0.076, better in 53 of
 Checks: 522 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
 Windows, Lean, the Python tools, the reference corpus. No independent review. Next: attention
 over the words before the network, one piece at a time; then the cost of teaching.
+
+## Attention among the words (2026-12-17)
+
+`--net attention`: the last word and the last unit ask with a vector of their own, each of the
+last 8 words answers with a key (its own plus that of its place), 8 heads of 8 numbers share
+out their voice (an exponential from a table, whole numbers) and bring 64 more numbers to the
+decisions. The error goes down exactly to values, keys and questions. On a made task, where
+the last sign says which of two words to read, the network without attention is wrong 991 times
+in 4,000 and with it never (test `the_attention_answers_the_question_asked`).
+
+`quick`, 6 MB of English technical documents, 40 works, bits per character:
+
+| Arm | Frozen | Learning | Teaching |
+|---|---|---|---|
+| network and thoughts | 2.009 | 1.564 | 13.2 s |
+| and attention | 2.004 | 1.547 | 20.8 s |
+
+Paired: frozen -0.005 (-0.007 to -0.004, 33 of 40 works), learning -0.017 (-0.019 to -0.015, 40
+of 40). On the small repository fixture (108 KB) nothing: 0.000.
+
+A mind saved by `learn` (4 MB, table 1 GB), `bench --mind M --mixer on --words yes --held 1`, 53
+works: frozen 2.099 to 2.092 (paired -0.007, -0.008 to -0.005, 51 of 53), prequential 1.600 to
+1.579, learning time 9 to 15 s.
+
+Tried in a throwaway copy, 2 MB unless said, one run each, so differences of 0.002 mean little:
+
+- Heads that do not learn whom to listen to (same size): frozen 2.283, learning 1.703, against
+  2.276 and 1.690 when they learn and 2.285 and 1.707 without heads. At 6 MB 2.006 and 1.560
+  against 2.004 and 1.550. So most of the gain while learning is choice.
+- A window of 16 or 32 words, or the 32 thoughts among the words to choose from: no better
+  (learning 1.689, 1.692, 1.691), up to 2.5 times the time.
+- Values added to the sum of the words instead of kept apart: worse than no attention.
+- Teaching the same text two or three times: worse (learning 1.710, 1.714 against 1.707).
+- Teaching from the error of the whole mixer alone: worse (1.736). Half and half: 0.002 to
+  0.004 better. Steps that slow down with experience: 0.004 better frozen at 2 MB, 0.002 at 6.
+  Neither is in the engine.
+
+Checks: 524 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. No independent review.

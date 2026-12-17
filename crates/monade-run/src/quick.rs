@@ -22,7 +22,7 @@ struct Arm {
     net: Reads,
 }
 
-const ARMS: [Arm; 4] = [
+const ARMS: [Arm; 5] = [
     Arm {
         name: "mixer",
         net: Reads::Off,
@@ -38,6 +38,10 @@ const ARMS: [Arm; 4] = [
     Arm {
         name: "+ network, last words and thoughts",
         net: Reads::Thoughts,
+    },
+    Arm {
+        name: "+ attention among the words",
+        net: Reads::Attention,
     },
 ];
 
@@ -149,7 +153,7 @@ pub fn run(dir: &Path, limit: u64) -> std::io::Result<String> {
         out,
         "differences, with their 95 % interval over the works (below 0: the second is better)"
     );
-    for (a, b) in [(0, 1), (0, 2), (1, 2), (2, 3)] {
+    for (a, b) in [(0, 1), (0, 2), (1, 2), (2, 3), (3, 4)] {
         let _ = writeln!(
             out,
             "  {:<36} untouched {}\n  {:<36} learning  {}",

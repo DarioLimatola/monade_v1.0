@@ -660,8 +660,10 @@ const FORCES: usize = 15;
 /// The version of the arena `net`.
 const NET_VERSION: u32 = 1;
 /// Its bytes.
-const NET_BYTES: usize =
-    12 + Net::BYTES + 4 * SETS1 * (NET_INPUTS + 1) + 4 * CLASSES * FORCES * FORCES;
+const fn net_bytes(reads: Reads) -> usize {
+    let net = Net::bytes(matches!(reads, Reads::Attention));
+    12 + net + 4 * SETS1 * (NET_INPUTS + 1) + 4 * CLASSES * FORCES * FORCES
+}
 /// What the last mixer joins: the contexts, the network, the thoughts (and a bias).
 const NET_INPUTS: usize = 3;
 
@@ -957,7 +959,7 @@ impl Mixer {
                 }
                 Box::new(Joined {
                     reads,
-                    net: Net::new(),
+                    net: Net::new(reads == Reads::Attention),
                     join,
                     echo: Map(vec![1 << 31; CLASSES * FORCES * FORCES]),
                 })
@@ -975,11 +977,12 @@ impl Mixer {
     /// Nothing without the network.
     pub(crate) fn write_net(&self, w: &mut dyn Write) -> io::Result<()> {
         let Some(b) = &self.beside else { return Ok(()) };
-        let mut out = Vec::with_capacity(NET_BYTES);
+        let mut out = Vec::with_capacity(net_bytes(b.reads));
         let reads = match b.reads {
             Reads::Off | Reads::Nothing => 0,
             Reads::Words => 1,
             Reads::Thoughts => 2,
+            Reads::Attention => 3,
         };
         for n in [NET_VERSION, reads, crate::net::DIM as u32] {
             out.extend_from_slice(&n.to_le_bytes());
@@ -1014,15 +1017,16 @@ impl Mixer {
             0 => Reads::Nothing,
             1 => Reads::Words,
             2 => Reads::Thoughts,
+            3 => Reads::Attention,
             _ => return None,
         };
-        if word(8) != crate::net::DIM as u32 || size != NET_BYTES as u64 {
+        if word(8) != crate::net::DIM as u32 || size != net_bytes(reads) as u64 {
             return None;
         }
-        let mut b = vec![0u8; NET_BYTES - 12];
+        let mut b = vec![0u8; net_bytes(reads) - 12];
         r.read_exact(&mut b).ok()?;
-        let (net, rest) = b.split_at(Net::BYTES);
-        let net = Net::read(net)?;
+        let (net, rest) = b.split_at(Net::bytes(reads == Reads::Attention));
+        let net = Net::read(net, reads == Reads::Attention)?;
         self.set_net(reads);
         let joined = self.beside.as_mut()?;
         joined.net = net;

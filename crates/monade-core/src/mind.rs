@@ -892,7 +892,7 @@ impl Mind {
             if window.ids.len() > WORDS_KEPT + window.lag {
                 window.ids.remove(0);
             }
-            if self.mixer.net() == Reads::Thoughts {
+            if matches!(self.mixer.net(), Reads::Thoughts | Reads::Attention) {
                 window.thoughts.push(id.unwrap_or(u32::MAX), self.info(id));
             }
         }
@@ -4050,7 +4050,12 @@ mod tests {
             m
         };
         let (plain, without) = mind(Reads::Off).encode(&text);
-        for net in [Reads::Nothing, Reads::Words, Reads::Thoughts] {
+        for net in [
+            Reads::Nothing,
+            Reads::Words,
+            Reads::Thoughts,
+            Reads::Attention,
+        ] {
             let mut first = mind(net);
             let (coded, with) = first.encode(&text);
             assert_eq!(mind(net).encode(&text).0, coded, "{net:?}");

@@ -25,6 +25,9 @@ The numbered entries below retain their original release status.
   `net` (34 MB). `read`, `predict`, `specchio` and `bench --mind` then use it with
   `--mixer on`. Minds without it are saved as before, byte for byte; an older Monade refuses
   a mind that has it and changes nothing.
+- `--net attention` (`learn`, `bench`): 8 heads choose among the last 8 words by key and
+  question, whole numbers only, learned from the same error. A small gain on real text, about
+  1.6 times the teaching time, 101 MB. `--net on` stays without it.
 - `quick`: a paired measure in seconds, with and without the network and the thoughts.
 - Restored the joint wiring guard, active queries and context replay.
 - Added private Tensor8 archive, relevance, credit, ordering and index

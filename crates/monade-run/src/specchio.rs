@@ -296,7 +296,7 @@ impl Specchio {
                 save_every: 2 << 30,
                 exclude: std::collections::BTreeSet::new(),
                 tune: lock(&mind).mind.mixer().then_some(bench::TUNE_DEFAULT),
-                net: false,
+                net: None,
             };
             let progress = |line: String| lock(&job).text = line;
             learn::learn(&corpus, &dir, &mind, &s, &progress, &stop).unwrap_or_else(|e| e)

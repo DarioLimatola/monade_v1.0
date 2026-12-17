@@ -31,7 +31,7 @@ pub struct Settings {
     pub tune: Option<u64>,
     /// Give the mind the network beside the contexts ([`Mind::set_net`]) if it has none. A mind
     /// that has it goes on teaching it in any case.
-    pub net: bool,
+    pub net: Option<Reads>,
 }
 
 /// The keys in an exclude list: one per line; blank lines and lines starting with `#` are
@@ -160,11 +160,18 @@ pub fn learn(
         // Not saved with the mind: said at every run.
         m.mind.set_mixer(s.tune.is_some());
         m.mind.set_words(s.tune.is_some());
-        if s.net && m.mind.net() == Reads::Off {
-            if m.mind.stats().units > 0 {
-                progress("the network is new: it learns from the works read from now on".into());
+        match (s.net, m.mind.net()) {
+            (None, _) => {}
+            (Some(want), have) if want == have => {}
+            (Some(want), Reads::Off) => {
+                if m.mind.stats().units > 0 {
+                    progress(
+                        "the network is new: it learns from the works read from now on".into(),
+                    );
+                }
+                m.mind.set_net(want);
             }
-            m.mind.set_net(Reads::Thoughts);
+            _ => return Err("this mind has another kind of network, which is kept: use --net as when it was made, or a new folder with --mind".into()),
         }
     }
     let start = Instant::now();
@@ -246,7 +253,7 @@ mod tests {
             save_every: 1 << 20,
             exclude: BTreeSet::new(),
             tune: None,
-            net: false,
+            net: None,
         };
         let stop = AtomicBool::new(false);
         let out = learn(&corpus, &dir, &mind, &s, &|_| {}, &stop).unwrap();
@@ -305,8 +312,8 @@ mod tests {
             )
             .unwrap();
         }
-        let cost = |tune: Option<u64>, net: bool| {
-            let dir = base.join(format!("mind-{tune:?}-{net}"));
+        let cost = |tune: Option<u64>, net: Option<Reads>| {
+            let dir = base.join(format!("mind-{tune:?}-{net:?}"));
             let mind = Mutex::new(TrainingMind::load(&dir).unwrap());
             let s = Settings {
                 memory: 64 << 20,
@@ -318,16 +325,22 @@ mod tests {
             };
             learn(&corpus, &dir, &mind, &s, &|_| {}, &AtomicBool::new(false)).unwrap();
             let mut m = mindstore::load_with_learned(&dir).unwrap().mind;
-            assert_eq!(m.net() != Reads::Off, net);
+            assert_eq!(m.net(), net.unwrap_or(Reads::Off));
             m.set_mixer(true);
             m.set_words(true);
             m.measure_frozen("work 99: the straight way of voice 99 and the dark wood, ")
                 .cost_q16
         };
         let some = Some(bench::TUNE_DEFAULT);
-        let (born, taught) = (cost(Some(0), false), cost(some, false));
+        let (born, taught) = (cost(Some(0), None), cost(some, None));
         assert!(taught < born, "{taught} against {born}");
-        assert_ne!(cost(some, true), taught, "the saved network has its say");
+        for net in [Reads::Thoughts, Reads::Attention] {
+            assert_ne!(
+                cost(some, Some(net)),
+                taught,
+                "the saved network has its say"
+            );
+        }
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -383,7 +396,7 @@ mod tests {
             save_every: 1 << 20,
             exclude: read_exclude(&file).unwrap(),
             tune: None,
-            net: false,
+            net: None,
         };
         let dir = base.join("mind");
         let mind = Mutex::new(TrainingMind::load(&dir).unwrap());
