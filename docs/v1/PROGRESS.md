@@ -730,3 +730,209 @@ Updated the user guide, context, changelog, documentation index, roadmap,
 handoff, architecture, scaling, neural, testing and formal notes. Next
 proposed R-P9-BUDGET starts from the last board entry and
 `cargo test --locked -p monade-core --example wire_eval --example active_eval`.
+
+## The mixer learns in training (2026-12-17, branch feature/mixer-training)
+
+Base `2ed2f1b`. Closes review note N17. Bulk learning does not teach the mixer and
+`--tune-mixer` was 0 by default, so every mind trained in bulk was measured frozen with the
+weights it was born with.
+
+Corpus: 521 English technical documents from this machine, 372 training works, 10.4 million
+characters, 39 validation works, table 256 MB. It is not the reference corpus. One run each.
+Bits per character:
+
+| Setting | Frozen | Prequential | Training |
+|---|---|---|---|
+| `--tune-mixer 0` (old default) | 3.341 | 1.558 | 31 s |
+| default, 1 KB of each work | 1.990 | 1.551 | 33 s |
+
+On 6 MB of the same texts: 1 KB 2.036, 16 KB 2.054, 64 KB 2.105 frozen. More text teaches the
+mixer less well. On the repository fixture (203 works): 3.240 before, 2.186 after.
+
+Minds made by `learn` (table 1 GB, 10 MB of training), measured with `bench --mind`:
+
+| Mind | Frozen | Prequential |
+|---|---|---|
+| `learn`, measured with the vote | 2.285 | 1.758 |
+| `learn`, measured with the mixer | 2.183 | 1.595 |
+| `learn --mixer on`, measured with the mixer and words | 1.991 | 1.553 |
+
+With the mixer taught, two and three levels are not distinguishable here (0.000 bpc,
+interval -0.001 to 0.001, 39 works): the default stays three.
+
+`tune_mixer` built the dictionary trie at every call. It now keeps the one the mixer already
+follows during bulk learning; a test checks costs against building it again.
+
+Checks: 515 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. Reviews for this change are the
+author's own, not independent. Open: repeat on `ref-0.9.6`; let `predict` and `talk` use the
+mixer when the mind was made for it (the setting is not saved with the mind today).
+
+## Answers with the mixer (2026-12-17, branch feature/mixer-training)
+
+`read`, `predict` and `specchio` take `--mixer on|off`, default off. On, they use the octal
+mixer and the contexts over words, which `learn --mixer on` puts in the mind; the setting is
+not saved with the mind. In Specchio, `learn` then teaches the mixer too.
+
+## A network of whole numbers and eight thoughts beside the contexts (2026-12-17)
+
+`monade_core::net`, off by default, turned on by `Mind::set_net` and `bench --net on`. 64
+numbers for each word and for each decision on the path of a tag; inputs: the last 8 words,
+the last sign, 8 thoughts (rare words kept in mind, with a force that fades). The error of every
+decision goes down to the vectors of the words read. The thoughts also give the mixer a direct
+input: how much of their force lies on each side of a decision. Integers only, rounding by
+chance from a counter. A last small mixer joins network and contexts, so that without the
+network nothing changes: per-work costs of the bench are the same bytes as before this change.
+
+New `quick` command: paired arms on the same text, 9 s for 1 MB, 34 s for 6 MB (2 cores).
+English technical documents, 2 levels, first 8,192 characters of 40 validation works, one run.
+Bits per character:
+
+| Arm | 1 MB frozen | 1 MB learning | 6 MB frozen | 6 MB learning |
+|---|---|---|---|---|
+| mixer | 2.777 | 1.918 | 2.089 | 1.653 |
+| control: network that reads nothing | 2.779 | 1.918 | 2.093 | 1.654 |
+| network, last words | 2.756 | 1.859 | 2.080 | 1.606 |
+| network, last words and thoughts | 2.700 | 1.833 | 2.033 | 1.580 |
+
+At 6 MB the thoughts give -0.046 frozen (95 % interval -0.059 to -0.036, 40 of 40 works) and
+-0.026 learning. With the full mind of the bench (3 levels, concepts, 3 MB): frozen 2.220 to
+2.176, prequential 1.660 to 1.608, cold 2.013 to 2.000 with a decoded round trip.
+
+What did not work, or cost something:
+
+- Thoughts only as inputs of the network: no gain (0.001 frozen, 0.000 learning). The gain
+  came when their force reached the mixer directly.
+- Letting the network learn while the mixer learned how to mix a frozen mind made it trusted
+  too much: 0.013 worse frozen at 6 MB. It now stands still there.
+- 128 numbers instead of 64: 0.008 better learning, 0.007 worse frozen (1 MB).
+- 32 thoughts instead of 8, at 1 MB: 0.022 better frozen, 0.019 learning; 64 no better than 32.
+- Bulk training takes about twice the time (6 MB: 7.5 to 15 s). 34 MB of memory.
+
+Not there yet: the network is not saved with the mind (a new arena, so a format decision), so
+only `bench` and `quick` use it, not `predict`. No hidden layers, attention or address tree.
+
+Checks: 521 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. No independent review.
+
+## The network saved with the mind, 32 thoughts (2026-12-17)
+
+`learn --mixer on --net on` teaches the network and saves it in the optional arena `net`
+(version 1, 34 MB). The owner approved the new arena. A mind without the network writes the same
+files as before (compared with a build of `a525b54`). The new code reads old minds. The old
+code refuses a mind with the arena (`unknown arena`) and changes nothing on disk. A damaged
+arena is refused; one of another version is left out with a note.
+
+Thoughts, `quick` on 6 MB, bits per character frozen and learning: 8 thoughts 2.033 and 1.580,
+16 thoughts 2.018 and 1.571, 32 thoughts 2.010 and 1.565. Now 32. The thoughts no longer enter
+the network, which gained nothing from them, and a decision foreseen to 16 parts of 4096
+teaches nothing: 2.009 and 1.564, teaching time from 17.4 to 12.5 s (7.2 s without network).
+
+A mind saved by `learn` (4 MB, table 1 GB), measured with `bench --mind M --mixer on --words
+yes --held 1`, 53 works:
+
+| Mind | Frozen | Prequential | Learning time |
+|---|---|---|---|
+| `--mixer on` | 2.186 | 1.699 | 4 s |
+| `--mixer on --net on` | 2.099 | 1.600 | 8 s |
+
+Paired difference frozen -0.086, 95 % interval -0.097 to -0.076, better in 53 of 53 works.
+
+Checks: 522 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. No independent review. Next: attention
+over the words before the network, one piece at a time; then the cost of teaching.
+
+## Attention among the words (2026-12-17)
+
+`--net attention`: the last word and the last unit ask with a vector of their own, each of the
+last 8 words answers with a key (its own plus that of its place), 8 heads of 8 numbers share
+out their voice (an exponential from a table, whole numbers) and bring 64 more numbers to the
+decisions. The error goes down exactly to values, keys and questions. On a made task, where
+the last sign says which of two words to read, the network without attention is wrong 991 times
+in 4,000 and with it never (test `the_attention_answers_the_question_asked`).
+
+`quick`, 6 MB of English technical documents, 40 works, bits per character:
+
+| Arm | Frozen | Learning | Teaching |
+|---|---|---|---|
+| network and thoughts | 2.009 | 1.564 | 13.2 s |
+| and attention | 2.004 | 1.547 | 20.8 s |
+
+Paired: frozen -0.005 (-0.007 to -0.004, 33 of 40 works), learning -0.017 (-0.019 to -0.015, 40
+of 40). On the small repository fixture (108 KB) nothing: 0.000.
+
+A mind saved by `learn` (4 MB, table 1 GB), `bench --mind M --mixer on --words yes --held 1`, 53
+works: frozen 2.099 to 2.092 (paired -0.007, -0.008 to -0.005, 51 of 53), prequential 1.600 to
+1.579, learning time 9 to 15 s.
+
+Tried in a throwaway copy, 2 MB unless said, one run each, so differences of 0.002 mean little:
+
+- Heads that do not learn whom to listen to (same size): frozen 2.283, learning 1.703, against
+  2.276 and 1.690 when they learn and 2.285 and 1.707 without heads. At 6 MB 2.006 and 1.560
+  against 2.004 and 1.550. So most of the gain while learning is choice.
+- A window of 16 or 32 words, or the 32 thoughts among the words to choose from: no better
+  (learning 1.689, 1.692, 1.691), up to 2.5 times the time.
+- Values added to the sum of the words instead of kept apart: worse than no attention.
+- Teaching the same text two or three times: worse (learning 1.710, 1.714 against 1.707).
+- Teaching from the error of the whole mixer alone: worse (1.736). Half and half: 0.002 to
+  0.004 better. Steps that slow down with experience: 0.004 better frozen at 2 MB, 0.002 at 6.
+  Neither is in the engine.
+
+Checks: 524 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. No independent review.
+
+## Does a larger network pay with more text? (2026-12-17, throwaway copies, one run each)
+
+English technical documents, `quick`, bits per character, frozen | learning, with attention and
+thoughts. 55,281 units in the dictionary after 10 MB.
+
+| Network | 1 MB | 10 MB |
+|---|---|---|
+| 16,384 places, 64 numbers | 2.674, 1.800 | 1.923, 1.517 |
+| 131,072 places, 64 numbers (the engine) | 2.672, 1.797 | 1.919, 1.511 |
+| 1,048,576 places, 64 numbers | 2.673, 1.797 | 1.919, 1.509 |
+| 131,072 places, 128 numbers | 2.674, 1.790 | 1.916, 1.503 |
+| 1,048,576 places, 128 numbers | 2.672, 1.789 | 1.917, 1.501 |
+
+- Places: with 3.4 units for each place the loss is 0.004 to 0.008, so crowding is no limit yet.
+  Today's places serve some 400,000 units at that rate.
+- Numbers: twice as many give 0.003 to 0.008 at 10 MB for 1.6 times the time. Not adopted.
+- Two sets of decision vectors, one learning 4 or 8 times slower (3 MB): 0.001 to 0.002 frozen
+  at best, up to 0.005 learning. Not adopted.
+- Tensor neurons above the attention (groups of 8 cells, the 2 strongest speak, 64 or 128 cells;
+  3 MB): frozen 2.182 to 2.186 against 2.185, learning 1.632 to 1.636 against 1.636. Cells that
+  never learn do as well (1.635). Not adopted.
+
+Text does far more than any of these: the mixer alone goes from 2.777 at 1 MB to 2.014 at 10 MB
+frozen. The network with attention and thoughts gives 3.8 % frozen and 6.3 % learning at 1 MB,
+4.7 % and 6.8 % at 10 MB. Next: speed of teaching and a larger corpus. These results hold up to
+10 MB of one kind of text, not beyond. `quick` now gives the minds a table that grows with
+the text (256 MB up to 8 MB of training, at most 2 GB).
+
+## Faster teaching: eight copies (2026-12-17)
+
+In bulk the network now learns by eight copies at the same time, each on an eighth of 512 KB of
+text; then every row moves by the mean of the moves of the copies that moved it. Eight is fixed,
+so the number of cores changes the time and not the result. A copy holds only the rows it
+changed. The network is taught after up to 512 KB of works, no more after each; `learn` always
+teaches what is left before a save. `cargo fast` builds for the processor of the machine
+(AVX2 and the like); results are the same to the last bit.
+
+`learn --mixer on --net attention`, 9 MB, table 1 GB, 2 cores, one run each:
+
+| | Time |
+|---|---|
+| before | 32 s |
+| eight copies, `cargo fast` | 17 s |
+| without the network | 8 s |
+
+So the part of the network went from 24 to 9 s. Not measured on more cores. Peak memory 1.3 GB.
+
+Quality with attention, `quick`, 10 MB, frozen | learning: one copy 1.916, 1.517; eight 1.905,
+1.513. At 3 MB 2.184, 1.635 and 2.185, 1.638. Adding
+the moves instead of their mean was much worse (3 MB: 2.220, 1.702), divided by the square
+root of the copies too (2.243, 1.651). The `quick` numbers at 10 MB differ a little from the
+earlier entries because the table is larger now.
+
+Checks: 527 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. No independent review.

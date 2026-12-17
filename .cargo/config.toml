@@ -2,3 +2,6 @@
 # tests in debug and in release. The same command runs locally and in CI.
 [alias]
 all = "run --quiet -p xtask --"
+# `cargo fast ...` is `cargo run --release -p monade-run -- ...` built for the processor of this
+# machine: same results to the last bit, the network learns about twice as fast.
+fast = ["run", "--release", "--config", "build.rustflags=['-C','target-cpu=native']", "-p", "monade-run", "--"]

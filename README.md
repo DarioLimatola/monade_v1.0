@@ -122,6 +122,7 @@ Running it on current code measures this revision.
 
 ```powershell
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
+cargo run --release -p monade-run -- quick --corpus C:\monade-data\ref-0.9.6   # seconds: the mixer with and without the network
 cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --memory 1 --held 2 --limit 20 | Tee-Object runs\ref-0.9.7.txt
 ```
 
@@ -129,9 +130,13 @@ These commands use the saved mind in `mind\`.
 
 ```powershell
 cargo run --release -p monade-run -- learn                         # reads the training works of <data>\corpus (resumable)
+cargo run --release -p monade-run -- learn --mixer on            # the same, also teaching the octal mixer (measure it with bench --mind M --mixer on --words yes)
+cargo run --release -p monade-run -- learn --mixer on --net on   # also the network and the thoughts (experimental, saved with the mind)
+cargo fast learn --mixer on --net on      # `cargo fast` = the same command, built for this processor: faster, same results
 cargo run --release -p monade-run -- read libro.txt                # reads one file
 cargo run --release -p monade-run -- predict "Nel mezzo del "      # the 8 best next units
 cargo run --release -p monade-run -- predict "Nel mezzo del " --length 20
+cargo run --release -p monade-run -- predict "Nel mezzo del " --mixer on   # for a mind made by learn --mixer on
 cargo run --release -p monade-run -- sleep                         # one sleep
 cargo run --release -p monade-run -- stats                         # what is in the mind
 ```

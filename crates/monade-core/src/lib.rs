@@ -62,6 +62,7 @@ pub mod mind;
 pub mod mix;
 pub mod mixer;
 pub mod modes;
+pub mod net;
 pub mod origin;
 pub mod reasoning;
 pub mod record;

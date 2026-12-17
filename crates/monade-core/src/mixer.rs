@@ -42,6 +42,7 @@
 
 use crate::coder::Decoder;
 use crate::mind::MAX_ORDER;
+use crate::net::{Input, Net, Reads, Recent, Rows, State};
 use crate::spelling::Sink;
 use crate::table::{tag, Branch, Table};
 use std::io::{self, Read, Write};
@@ -617,7 +618,63 @@ pub(crate) struct Decision {
     sf: u16,
     df: i32,
     apm: u32,
+    beside: Option<Beside>,
 }
+
+/// The part of the network ([`crate::net`]) in one decision.
+#[derive(Clone, Copy, Debug)]
+struct Beside {
+    /// The decision of the network, its score, the stretched probability of the contexts and
+    /// the two mixed.
+    row: u32,
+    score: i32,
+    base: i32,
+    out: i32,
+    /// The thoughts that go on from here: their cell and its stretched probability.
+    cell: u32,
+    echo: i32,
+}
+
+/// The network and the mixer that joins it to the contexts, after them: without it nothing
+/// of the rest changes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Joined {
+    reads: Reads,
+    net: Net,
+    join: Weights,
+    /// What the next word did when so much force of the thoughts was on its two sides.
+    echo: Map,
+}
+
+/// What the network read for one unit.
+struct NetRead {
+    inputs: Vec<Input>,
+    h: State,
+    /// The tags of the thoughts and their forces.
+    thoughts: Vec<(u64, u32)>,
+}
+
+/// Classes of the force of the thoughts on one side of a decision.
+const FORCES: usize = 15;
+
+/// The version of the arena `net`.
+const NET_VERSION: u32 = 1;
+/// Its bytes.
+const fn net_bytes(reads: Reads) -> usize {
+    let net = Net::bytes(matches!(reads, Reads::Attention));
+    12 + net + 4 * SETS1 * (NET_INPUTS + 1) + 4 * CLASSES * FORCES * FORCES
+}
+/// What the last mixer joins: the contexts, the network, the thoughts (and a bias).
+const NET_INPUTS: usize = 3;
+
+impl Beside {
+    fn x(&self) -> [i16; INPUTS_MAX] {
+        joined(&[self.base, self.score, self.echo, 0], NET_INPUTS)
+    }
+}
+
+/// The order of the chain entries that are inputs of the network ([`Input::key`]).
+pub(crate) const NET: i8 = -3;
 
 const NONE: u32 = u32::MAX;
 
@@ -655,6 +712,8 @@ pub struct Mixer {
     /// A measure (0.9.12, not saved): a single context whose unit is its parent's first guess
     /// is left out of the inputs, as if pruned.
     pub(crate) skip_redundant: bool,
+    /// The network beside the contexts, if it is on (arena `net`).
+    beside: Option<Box<Joined>>,
 }
 
 impl PartialEq for Mixer {
@@ -666,6 +725,7 @@ impl PartialEq for Mixer {
             && (&self.w3, &self.w4, &self.fin, &self.wf2, &self.fin_flag)
                 == (&o.w3, &o.w4, &o.fin, &o.wf2, &o.fin_flag)
             && (&self.apm, &self.apm_flag, self.prev_novel) == (&o.apm, &o.apm_flag, o.prev_novel)
+            && self.beside == o.beside
     }
 }
 
@@ -724,6 +784,7 @@ impl Mixer {
             trie: None,
             trace: Vec::new(),
             skip_redundant: false,
+            beside: None,
         }
     }
 
@@ -809,6 +870,17 @@ impl Mixer {
         self.trie.as_ref()
     }
 
+    /// Takes the dictionary trie out, building it if it is not kept now; give it back with
+    /// [`Mixer::keep_trie`], so that [`Mixer::observe`] goes on following the dictionary.
+    pub(crate) fn take_trie(&mut self, counts: &[u32]) -> Trie {
+        self.trie.take().unwrap_or_else(|| Trie::build(counts))
+    }
+
+    /// Keeps the trie: from now on it follows the dictionary.
+    pub(crate) fn keep_trie(&mut self, trie: Trie) {
+        self.trie = Some(trie);
+    }
+
     /// Forgets the trie (bulk learning does not keep it; it is rebuilt when needed).
     pub(crate) fn forget(&mut self) {
         self.trie = None;
@@ -841,6 +913,9 @@ impl Mixer {
         trace.clear();
         let got = self.code(&trie, table, chain, known, io, &mut trace);
         self.learn(&trace, got.is_none());
+        if got.is_some() {
+            self.learn_net(&trace, chain);
+        }
         self.trie = Some(trie);
         self.trace = trace;
         got
@@ -861,7 +936,9 @@ impl Mixer {
         if root.distinct == 0 || self.flag_bit(&branch, root, known.is_none(), io, trace) == 1 {
             return None;
         }
+        let h = self.read_net(chain);
         Some(self.digits(
+            h.as_ref(),
             trie,
             table,
             &mut branch,
@@ -870,6 +947,128 @@ impl Mixer {
             io,
             trace,
         ))
+    }
+
+    /// Turns the network on (a new one) or off.
+    pub(crate) fn set_net(&mut self, reads: Reads) {
+        if reads != self.net() {
+            self.beside = (reads != Reads::Off).then(|| {
+                let mut join = Weights::joining(SETS1, NET_INPUTS, LR_FINAL);
+                for set in join.w.chunks_exact_mut(NET_INPUTS + 1) {
+                    set.copy_from_slice(&[1 << 16, 0, 0, 0]);
+                }
+                Box::new(Joined {
+                    reads,
+                    net: Net::new(reads == Reads::Attention),
+                    join,
+                    echo: Map(vec![1 << 31; CLASSES * FORCES * FORCES]),
+                })
+            });
+        }
+    }
+
+    /// Whether the network is on, and what it reads.
+    pub(crate) fn net(&self) -> Reads {
+        self.beside.as_ref().map_or(Reads::Off, |b| b.reads)
+    }
+
+    /// Writes the arena `net`: version, what it reads, the numbers of a vector (u32 each), the
+    /// network, the weights that join it (i32), the map of the thoughts (u32); little-endian.
+    /// Nothing without the network.
+    pub(crate) fn write_net(&self, w: &mut dyn Write) -> io::Result<()> {
+        let Some(b) = &self.beside else { return Ok(()) };
+        let mut out = Vec::with_capacity(net_bytes(b.reads));
+        let reads = match b.reads {
+            Reads::Off | Reads::Nothing => 0,
+            Reads::Words => 1,
+            Reads::Thoughts => 2,
+            Reads::Attention => 3,
+        };
+        for n in [NET_VERSION, reads, crate::net::DIM as u32] {
+            out.extend_from_slice(&n.to_le_bytes());
+        }
+        b.net.write(&mut out);
+        for x in &b.join.w {
+            out.extend_from_slice(&x.to_le_bytes());
+        }
+        for x in &b.echo.0 {
+            out.extend_from_slice(&x.to_le_bytes());
+        }
+        w.write_all(&out)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn net_bytes(&self) -> Vec<u8> {
+        let mut v = Vec::new();
+        let _ = self.write_net(&mut v);
+        v
+    }
+
+    /// Reads the arena `net` of `size` bytes and turns the network on. `None`: damaged.
+    /// `Some(false)`: of another version, not read.
+    pub(crate) fn read_net_arena(&mut self, r: &mut dyn Read, size: u64) -> Option<bool> {
+        let mut head = [0u8; 12];
+        r.read_exact(&mut head).ok()?;
+        let word = |i: usize| u32::from_le_bytes([head[i], head[i + 1], head[i + 2], head[i + 3]]);
+        if word(0) != NET_VERSION {
+            return Some(false);
+        }
+        let reads = match word(4) {
+            0 => Reads::Nothing,
+            1 => Reads::Words,
+            2 => Reads::Thoughts,
+            3 => Reads::Attention,
+            _ => return None,
+        };
+        if word(8) != crate::net::DIM as u32 || size != net_bytes(reads) as u64 {
+            return None;
+        }
+        let mut b = vec![0u8; net_bytes(reads) - 12];
+        r.read_exact(&mut b).ok()?;
+        let (net, rest) = b.split_at(Net::bytes(reads == Reads::Attention));
+        let net = Net::read(net, reads == Reads::Attention)?;
+        self.set_net(reads);
+        let joined = self.beside.as_mut()?;
+        joined.net = net;
+        let mut words = rest.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]);
+        for x in &mut joined.join.w {
+            *x = i32::from_le_bytes(words.next()?);
+        }
+        for x in &mut joined.echo.0 {
+            *x = u32::from_le_bytes(words.next()?);
+        }
+        Some(true)
+    }
+
+    /// The inputs of the network in the chain, and its state.
+    fn read_net(&self, chain: &[(i8, u64)]) -> Option<NetRead> {
+        let b = self.beside.as_ref()?;
+        let inputs: Vec<Input> = chain
+            .iter()
+            .filter(|c| c.0 == NET)
+            .map(|c| Input::from_key(c.1))
+            .collect();
+        let h = b.net.state(&inputs);
+        let thoughts = inputs
+            .iter()
+            .filter(|i| i.force > 0)
+            .map(|i| (tag(i.id), u32::from(i.force)))
+            .collect();
+        Some(NetRead {
+            inputs,
+            h,
+            thoughts,
+        })
+    }
+
+    /// Teaches the network alone a round of known units, each after its inputs ([`Net::teach`]).
+    pub(crate) fn teach_net(&mut self, trie: &Trie, lessons: &[(Recent, u32)]) {
+        if let Some(b) = &mut self.beside {
+            b.net.teach(lessons, |net, (recent, id)| {
+                let (x, n) = recent.inputs();
+                teach_unit(net, trie, &x[..n], *id);
+            });
+        }
     }
 
     fn branches(&self, table: &Table, chain: &[(i8, u64)]) -> ([Option<Branch>; SLOTS3], usize) {
@@ -922,6 +1121,7 @@ impl Mixer {
         }
         let (mut branch, sel) = self.branches(table, chain);
         let mut trace = Vec::with_capacity(1);
+        let h = self.read_net(chain);
         let mut p = Probe(1 << 32);
         self.flag_bit(&branch, root, false, &mut Io::Put(&mut p), &mut trace);
         // One pending sibling per tag bit. Save only live contexts, not
@@ -942,6 +1142,7 @@ impl Mixer {
                 let j = path.depth;
                 trace.clear();
                 let p1 = self.digit(
+                    h.as_ref(),
                     trie,
                     node,
                     table,
@@ -1056,6 +1257,7 @@ impl Mixer {
             sf,
             df,
             apm: apm as u32,
+            beside: None,
         });
         y
     }
@@ -1064,6 +1266,7 @@ impl Mixer {
     #[allow(clippy::too_many_arguments)]
     fn digits(
         &self,
+        h: Option<&NetRead>,
         trie: &Trie,
         table: &Table,
         branch: &mut [Option<Branch>; SLOTS3],
@@ -1080,7 +1283,7 @@ impl Mixer {
             if n.distinct <= 1 {
                 break;
             }
-            let p = self.digit(trie, n, table, branch, k, sel, j, prefix, trace);
+            let p = self.digit(h, trie, n, table, branch, k, sel, j, prefix, trace);
             let y = if p == 0 || p == 4096 {
                 u8::from(p == 4096)
             } else {
@@ -1112,6 +1315,7 @@ impl Mixer {
     #[allow(clippy::too_many_arguments)]
     fn digit(
         &self,
+        h: Option<&NetRead>,
         trie: &Trie,
         n: Node,
         table: &Table,
@@ -1144,7 +1348,7 @@ impl Mixer {
                 top = o;
             }
         }
-        self.decision(&counts, branch, top, k, sel, j, prefix, trace)
+        self.decision(h, &counts, branch, top, k, sel, j, prefix, trace)
     }
 
     /// The inputs and the mixed probability of one decision (number `k`, bit `j`); the
@@ -1153,6 +1357,7 @@ impl Mixer {
     #[allow(clippy::too_many_arguments)]
     fn decision(
         &self,
+        h: Option<&NetRead>,
         counts: &[(u64, u64, bool); SLOTS3],
         branch: &[Option<Branch>; SLOTS3],
         top: usize,
@@ -1203,7 +1408,33 @@ impl Mixer {
             }
         };
         let (a, apm) = self.apm.p(df, s1);
-        let p = ((sq(df) + 3 * a) / 4).clamp(1, 4095);
+        let mut p = ((sq(df) + 3 * a) / 4).clamp(1, 4095);
+        let beside = self.beside.as_ref().zip(h).map(|(b, h)| {
+            let row = Net::decision(j, prefix);
+            let mut force = [0u32; 2];
+            for &(g, f) in &h.thoughts {
+                if (g ^ prefix) & ((1 << j) - 1) == 0 {
+                    force[(g >> j) as usize & 1] += f;
+                }
+            }
+            let class = |f: u32| (u32::BITS - f.leading_zeros()) as usize;
+            let cell = (kc * FORCES + class(force[0])) * FORCES + class(force[1]);
+            let mut v = Beside {
+                cell: cell as u32,
+                echo: if force == [0; 2] {
+                    0
+                } else {
+                    stretch(b.echo.p(cell))
+                },
+                row,
+                score: b.net.score(row, &h.h),
+                base: stretch(p),
+                out: 0,
+            };
+            v.out = b.join.dot(s1, &v.x(), 0);
+            p = sq(v.out);
+            v
+        });
         trace.push(Decision {
             flag: false,
             y: 0,
@@ -1215,6 +1446,7 @@ impl Mixer {
             sf,
             df,
             apm: apm as u32,
+            beside,
         });
         p
     }
@@ -1257,6 +1489,10 @@ impl Mixer {
                     let jx = joined(&d.d, FIRST);
                     self.fin.update(usize::from(d.sf), &jx, 0, err(d.df));
                 }
+                if let (Some(b), Some(v)) = (&mut self.beside, d.beside) {
+                    b.join.update(usize::from(d.s[0]), &v.x(), 0, err(v.out));
+                    b.echo.update(v.cell as usize, d.y);
+                }
                 (&mut self.digits, &mut self.apm)
             };
             apm.update(d.apm as usize, d.y);
@@ -1265,6 +1501,22 @@ impl Mixer {
             }
         }
         self.prev_novel = novel;
+    }
+
+    /// The network learns from the decisions of one known unit, from its own error. Apart from
+    /// [`Mixer::learn`]: when the mixer learns how to mix a mind that is not learning (a
+    /// held-out work, frozen), the network must not be learning either, or it is trusted more
+    /// than it will deserve.
+    fn learn_net(&mut self, trace: &[Decision], chain: &[(i8, u64)]) {
+        if let Some(r) = self.read_net(chain) {
+            let steps = trace.iter().filter_map(|d| {
+                let v = d.beside?;
+                Some((v.row, (i32::from(d.y) << 12) - sq(v.score)))
+            });
+            if let Some(b) = &mut self.beside {
+                b.net.learn(&r.inputs, &r.h, steps);
+            }
+        }
     }
 
     /// Every weight of the mixer, in the order of the arena.
@@ -1378,6 +1630,31 @@ impl Mixer {
         }
         Some(m)
     }
+}
+
+/// Teaches a network one known unit: the path of its tag, no context.
+fn teach_unit<T: Rows>(net: &mut Net<T>, trie: &Trie, inputs: &[Input], id: u32) {
+    let h = net.state(inputs);
+    let (g, mut node) = (tag(id), 0usize);
+    let (mut steps, mut n) = ([(0u32, 0i32); TAG_BITS], 0);
+    for j in 0..TAG_BITS {
+        let t = trie.nodes[node];
+        if t.distinct <= 1 {
+            break;
+        }
+        let y = (g >> j) & 1;
+        if t.ch
+            .iter()
+            .all(|&c| c != 0 && trie.nodes[c as usize].distinct > 0)
+        {
+            let row = Net::decision(j, g & ((1 << j) - 1));
+            let err = ((y as i32) << 12) - sq(net.score(row, &h));
+            steps[n] = (row, err);
+            n += 1;
+        }
+        node = t.ch[y as usize] as usize;
+    }
+    net.learn(inputs, &h, steps[..n].iter().copied());
 }
 
 /// The outputs of the first level as the inputs of the final mixer: `k` stretches and a bias.

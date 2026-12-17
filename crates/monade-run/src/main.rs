@@ -15,6 +15,7 @@ mod learn;
 mod mindstore;
 mod parallel;
 mod ppm;
+mod quick;
 mod runs;
 mod specchio;
 mod stats;
@@ -22,6 +23,7 @@ mod store;
 mod talk;
 mod words;
 
+use monade_core::net::Reads;
 use monade_core::origin::{Draft, State};
 use monade_core::specs::Specs;
 use std::fmt::Write as _;
@@ -38,13 +40,14 @@ USAGE
   monade-run ask SUBJECT PREDICATE OBJECT --context NAME --at TICK --evidence FILE
   monade-run reason SUBJECT PREDICATE OBJECT --context NAME --at TICK --evidence FILE [--transitive PREDICATE] [--fuel N]
   monade-run check   [--runs R]
-  monade-run read    FILE [--mind M]
-  monade-run predict TEXT [--mind M] [--length N]
+  monade-run read    FILE [--mind M] [--mixer on|off]
+  monade-run predict TEXT [--mind M] [--length N] [--mixer on|off]
   monade-run sleep   [--mind M]
   monade-run stats   [--mind M]
-  monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE]
-  monade-run specchio [--port P] [--open no] [--runs R] [--mind M]
-  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8]
+  monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE] [--mixer on|off] [--tune-mixer KB] [--net on|attention|words|off]
+  monade-run specchio [--port P] [--open no] [--runs R] [--mind M] [--mixer on|off]
+  monade-run quick   [--corpus C] [--limit MB]
+  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8] [--net on|attention|words|off]
   monade-run bench   [--corpus C] --mind M [--replay-window HASH] [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
   monade-run bench   [--corpus C] --write-held FILE
   monade-run compare A B
@@ -62,7 +65,9 @@ USAGE
            8088), opened in the browser; Ctrl+C or closing the window stops it
   check    verifies the Monade, says what it verified, saves the run in R
   read     the mind reads a UTF-8 file: predicts every unit, measures the surprise,
-           learns; prints bits per character and saves the mind
+           learns; prints bits per character and saves the mind;
+           --mixer on: with the octal mixer, not the vote (also for `predict` and
+           `specchio`; for a mind made by `learn --mixer on`; default off)
   predict  the 8 best candidates for what follows TEXT; with --length N, the
            continuation of N units (the mind does not learn)
   sleep    tidies the mind: no score is lowered; unreliable contexts are removed; only
@@ -81,7 +86,12 @@ USAGE
            --exclude FILE: never reads the works whose key is listed in FILE (one per
            line, as written by `bench --write-held`); the key of a work is the Wikidata
            id in its file name (Q and digits, between non-alphanumeric characters), else
-           its file name without .txt / .txt.zst; says how many works were skipped
+           its file name without .txt / .txt.zst; says how many works were skipped;
+           --mixer on: a mind for the octal mixer (contexts over words, the mixer taught
+           on the first KB of every work, see --tune-mixer in bench);
+           --net on|attention (with --mixer on): also the network beside the contexts (experimental),
+           saved with the mind (34 MB; with attention 101) and then used by every command with --mixer on.
+           An older Monade refuses a mind that has it
   bench    first the self-test, as `learn` (not with --write-held);
            bits per character on the held-out works of corpus C (folder of .txt,
            one work per file; default: <data>\\corpus, made by `tools library export`) against gzip; validation split unless --unseal yes
@@ -116,6 +126,12 @@ USAGE
            refused, never overwritten);
            --mixer on|off: code with the octal mixer instead of the vote with
            escapes (0.9.8, test T4; default on);
+           --tune-mixer KB: before a training work is learned in bulk, the mixer learns
+           on its first KB kilobytes (default 1; 0: never, as before);
+           --net on|attention|words: adds to the mixer the opinion of a small network of whole
+           numbers (experimental; default: the one of the mind, none for a new one): it
+           reads the last 8 words, and with `on` also 32 thoughts (rare words kept in
+           mind); with `attention` it also chooses among the 8 words;
            --held MB: size of the held-out text measured (default 16), fixed order,
            with a fingerprint (same fingerprint = same bytes = comparable numbers);
            --mind M: no training: starts from the mind saved in M (made by `learn`)
@@ -124,6 +140,9 @@ USAGE
            --write-held FILE: writes the keys of the validation and test works of C
            (Wikidata id, else file stem; sorted, one per line) to FILE and stops,
            without training or measuring (the list for `learn --exclude`)
+  quick    the daily measure, in seconds: the mixer with and without the network and the
+           thoughts, on the same MB of training (default 1) and the same beginnings of 40
+           validation works; only the differences between rows mean something
   compare  two benches on the same works, from their --per-work files: B minus A in bits
            per character, its 95 % interval (bootstrap over the works), the verdict
   words    word signatures (plane 3, 512 bits each) learned by random indexing from the
@@ -332,13 +351,13 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
             check_command(&a, now)
         }
         "read" => {
-            a.only(&["mind"], 1)?;
+            a.only(&["mind", "mixer"], 1)?;
             read_command(&a)
         }
         "ask" => ask::run(&a, false),
         "reason" => ask::run(&a, true),
         "predict" => {
-            a.only(&["mind", "length"], 1)?;
+            a.only(&["mind", "length", "mixer"], 1)?;
             predict_command(&a)
         }
         "sleep" => {
@@ -350,11 +369,23 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
             stats_command(&a)
         }
         "specchio" => {
-            a.only(&["port", "runs", "mind", "open"], 0)?;
+            a.only(&["port", "runs", "mind", "open", "mixer"], 0)?;
             specchio_command(&a)
         }
         "learn" => {
-            a.only(&["corpus", "mind", "memory", "limit", "exclude"], 0)?;
+            a.only(
+                &[
+                    "corpus",
+                    "mind",
+                    "memory",
+                    "limit",
+                    "exclude",
+                    "mixer",
+                    "tune-mixer",
+                    "net",
+                ],
+                0,
+            )?;
             learn_command(&a)
         }
         "bench" => {
@@ -393,10 +424,16 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
                     "concept-logos",
                     "consolidate",
                     "logos-until",
+                    "net",
                 ],
                 0,
             )?;
             bench_command(&a)
+        }
+        "quick" => {
+            a.only(&["corpus", "limit"], 0)?;
+            let limit = scaled_number(&a, "limit", 1 << 20, 1)?.unwrap_or(1 << 20);
+            quick::run(&corpus(&a), limit).map_err(|e| CliError::Tool(e.to_string()))
         }
         "compare" => {
             a.only(&[], 2)?;
@@ -645,6 +682,23 @@ fn scaled_number(a: &Args, name: &str, unit: u64, minimum: u64) -> Result<Option
         .transpose()
 }
 
+/// `--mixer on` of `read`, `predict` and `specchio`: the mind codes and answers with the mixer
+/// and the contexts over words (a mind made by `learn --mixer on` has both), not the vote.
+fn mixer_on(a: &Args) -> Result<bool, CliError> {
+    match a.flag("mixer") {
+        None | Some("off") => Ok(false),
+        Some("on") => Ok(true),
+        Some(_) => Err(CliError::Usage("--mixer is on or off".into())),
+    }
+}
+
+fn use_mixer(a: &Args, mind: &mut monade_core::mind::Mind) -> Result<(), CliError> {
+    let on = mixer_on(a)?;
+    mind.set_mixer(on);
+    mind.set_words(on);
+    Ok(())
+}
+
 fn read_command(a: &Args) -> Result<String, CliError> {
     let dir = mind_dir(a);
     let mut checkpoint = mindstore::load_with_learned(&dir)?;
@@ -653,7 +707,10 @@ fn read_command(a: &Args) -> Result<String, CliError> {
         std::fs::read(&path).map_err(|e| CliError::Store(StoreError::Io(path.clone(), e)))?;
     let text = String::from_utf8_lossy(&bytes);
     let start = std::time::Instant::now();
-    let r = checkpoint.mind.read(&text);
+    let r = {
+        use_mixer(a, &mut checkpoint.mind)?;
+        checkpoint.mind.read(&text)
+    };
     let ms = start.elapsed().as_millis();
     mindstore::save_revision(
         &dir,
@@ -682,7 +739,8 @@ fn predict_command(a: &Args) -> Result<String, CliError> {
             dir.display()
         )));
     }
-    let mind = mindstore::load(&dir)?;
+    let mut mind = mindstore::load(&dir)?;
+    use_mixer(a, &mut mind)?;
     let prompt = &a.positional[0];
     let n = number(a, "length")?.unwrap_or(0).min(10_000) as usize;
     Ok(format!(
@@ -760,6 +818,36 @@ fn corpus(a: &Args) -> PathBuf {
         .map_or_else(|| data_dir().join("corpus"), PathBuf::from)
 }
 
+/// `learn --mixer on [--tune-mixer KB]`: how much of every work teaches the mixer (none: the
+/// mixer stays off, the default of `learn`).
+fn learn_tuning(a: &Args) -> Result<Option<u64>, CliError> {
+    let bytes = scaled_number(a, "tune-mixer", 1 << 10, 0)?;
+    match a.flag("mixer") {
+        Some("on") => Ok(Some(bytes.unwrap_or(bench::TUNE_DEFAULT))),
+        None | Some("off") if bytes.is_some() => {
+            Err(CliError::Usage("--tune-mixer goes with --mixer on".into()))
+        }
+        None | Some("off") => Ok(None),
+        Some(_) => Err(CliError::Usage("--mixer is on or off".into())),
+    }
+}
+
+/// `--net on|attention|words|off`: the network beside the contexts (None: not said).
+fn network(a: &Args) -> Result<Option<Reads>, CliError> {
+    Ok(match a.flag("net") {
+        None => None,
+        Some("off") => Some(Reads::Off),
+        Some("words") => Some(Reads::Words),
+        Some("on") => Some(Reads::Thoughts),
+        Some("attention") => Some(Reads::Attention),
+        Some(_) => {
+            return Err(CliError::Usage(
+                "--net is on, attention, words or off".into(),
+            ))
+        }
+    })
+}
+
 fn learn_command(a: &Args) -> Result<String, CliError> {
     self_test(a)?;
     let dir = mind_dir(a);
@@ -771,6 +859,14 @@ fn learn_command(a: &Args) -> Result<String, CliError> {
         exclude: match a.flag("exclude") {
             Some(f) => learn::read_exclude(std::path::Path::new(f)).map_err(CliError::Tool)?,
             None => std::collections::BTreeSet::new(),
+        },
+        tune: learn_tuning(a)?,
+        net: match network(a)? {
+            None | Some(Reads::Off) => None,
+            Some(_) if a.flag("mixer") != Some("on") => {
+                return Err(CliError::Usage("--net goes with --mixer on".into()))
+            }
+            net => net,
         },
     };
     let stop = std::sync::atomic::AtomicBool::new(false);
@@ -788,6 +884,7 @@ fn specchio_command(a: &Args) -> Result<String, CliError> {
     };
     let open = a.flag("open") != Some("no");
     let s = specchio::Specchio::new(a.dir(), a.runs(), mind_dir(a), data_dir().join("corpus"))?;
+    s.use_mixer(mixer_on(a)?);
     specchio::serve(&s, port, open).map_err(CliError::Tool)?;
     Ok(String::new())
 }
@@ -923,7 +1020,8 @@ fn bench_settings(
             n @ 1..=8 => n as usize,
             _ => return Err(CliError::Usage("--frozen-workers must be in 1..=8".into())),
         },
-        tune: scaled_number(a, "tune-mixer", 1 << 10, 0)?.unwrap_or(0),
+        tune: scaled_number(a, "tune-mixer", 1 << 10, 0)?.unwrap_or(bench::TUNE_DEFAULT),
+        net: network(a)?,
         logos: match a.flag("logos") {
             None if checkpoint => bench::Logos::Yes,
             Some("control") if checkpoint => {
@@ -1280,6 +1378,10 @@ mod tests {
             out.contains("\"cane\"") && out.contains("copy indicator"),
             "{out}"
         );
+        let mixed = ["predict", "il gatto e il ", "--mixer", "on"];
+        let out = run(&with(&mixed), day).unwrap();
+        assert!(out.contains("\"cane\""), "{out}");
+        assert!(run(&with(&["predict", "il ", "--mixer", "maybe"]), day).is_err());
         let out = run(&with(&["sleep"]), day).unwrap();
         assert!(out.contains("deleted"));
         let out = run(&with(&["stats"]), day).unwrap();
@@ -1334,6 +1436,21 @@ mod tests {
         ]));
         let _ = std::fs::remove_dir_all(&corpus);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn the_mixer_learns_in_training_unless_told_not_to() {
+        let tune = |flags: &str| {
+            super::specchio_bench_settings(flags, None, 0, None)
+                .unwrap()
+                .tune
+        };
+        assert_eq!(tune(""), crate::bench::TUNE_DEFAULT);
+        assert_eq!(tune("--tune-mixer 0"), 0);
+        assert_eq!(tune("--tune-mixer 4"), 4 << 10);
+        let d = temp("learn-mixer");
+        assert!(run(&args(&["learn", "--mixer", "maybe"], &d), "2026-11-18").is_err());
+        assert!(run(&args(&["learn", "--tune-mixer", "4"], &d), "2026-11-18").is_err());
     }
 
     #[test]

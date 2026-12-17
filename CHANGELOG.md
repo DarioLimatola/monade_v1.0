@@ -6,6 +6,32 @@ The [recovery branch log](docs/v1/PROGRESS.md) records work after the
 `e25e6e7` develop baseline. Cargo package metadata remains at 0.9.11.
 The numbered entries below retain their original release status.
 
+- **The mixer learns in training (default change).** Bulk learning never taught the octal
+  mixer, so minds trained in bulk kept the weights they were born with (review note N17).
+  `bench` now teaches it on the first 1 KB of every training work (`--tune-mixer`, default 1;
+  `--tune-mixer 0` gives the old numbers back). Frozen results made before this change are
+  not comparable with new ones unless they used the flag. The dictionary trie is kept
+  between calls instead of being built again for every work; results are identical.
+- `learn --mixer on [--tune-mixer KB]` makes a mind for the mixer: contexts over words in the
+  table, two levels, the mixer taught as above and saved. Off by default: `learn` alone makes
+  the same mind as before, and `predict` still answers with the vote.
+
+- `read`, `predict` and `specchio` take `--mixer on|off` (default off): they answer with the
+  octal mixer and the contexts over words of a mind made by `learn --mixer on`.
+- Experimental, off by default: a small network of whole numbers beside the contexts
+  (`monade_core::net`, `bench --net on|words`). It reads the last 8 words, and its error
+  goes down to their vectors; beside it 32 thoughts, rare words kept in mind.
+- `learn --mixer on --net on` gives a mind that network and saves it in a new optional arena,
+  `net` (34 MB). `read`, `predict`, `specchio` and `bench --mind` then use it with
+  `--mixer on`. Minds without it are saved as before, byte for byte; an older Monade refuses
+  a mind that has it and changes nothing.
+- `--net attention` (`learn`, `bench`): 8 heads choose among the last 8 words by key and
+  question, whole numbers only, learned from the same error. A small gain on real text, about
+  1.6 times the teaching time, 101 MB. `--net on` stays without it.
+- The network learns in bulk by eight copies at once, joined every 512 KB of text: the same
+  result on every machine. `cargo fast ...` runs `monade-run` built for this machine's
+  processor, with the same results.
+- `quick`: a paired measure in seconds, with and without the network and the thoughts.
 - Restored the joint wiring guard, active queries and context replay.
 - Added private Tensor8 archive, relevance, credit, ordering and index
   controls. The matched comparison rejects automatic archive admission.

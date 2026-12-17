@@ -36,6 +36,7 @@
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use monade_core::mind::{Mind, Reading};
+use monade_core::net::Reads;
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -341,6 +342,9 @@ pub struct Settings {
     /// learns on its first so many bytes, coded by the mind as it is (frozen, as a held-out
     /// work is measured); 0: off (bulk learning alone does not teach the mixer).
     pub tune: u64,
+    /// The network of whole numbers beside the contexts (experimental).
+    /// None: the one of the mind.
+    pub net: Option<Reads>,
     /// Save the trained mind in this folder, with the list of the works it learned, right after
     /// training and before any held-out work is read (0.9.11, P0: the mind saved is the mind
     /// measured frozen, never one that read validation or test text). Not with `mind`.
@@ -490,6 +494,24 @@ pub const MEMORY_DEFAULT: u64 = 6 << 30;
 pub const BENCH_MEMORY_DEFAULT: u64 = 3 << 30;
 /// The default size of the held-out text measured: 16 MB.
 pub const HELD_DEFAULT: u64 = 16 << 20;
+/// How much of the start of every training work teaches the mixer, in bytes, unless told
+/// otherwise (`--tune-mixer 0`: none, the rule until 0.9.13). Bulk learning alone leaves the
+/// mixer with the weights it was born with.
+pub const TUNE_DEFAULT: u64 = 1 << 10;
+
+/// Teaches the mixer on the first `bytes` of a work, before the work is learned in bulk
+/// ([`Mind::tune_mixer`]). Nothing with 0 bytes or without the mixer.
+pub fn tune_mixer(mind: &mut Mind, text: &str, bytes: u64) {
+    if bytes == 0 || !mind.mixer() {
+        return;
+    }
+    let mut end = usize::try_from(bytes).map_or(text.len(), |b| b.min(text.len()));
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    mind.tune_mixer(&text[..end]);
+}
+
 /// Whether the bench codes with the octal mixer when not told (0.9.8, T4: measured better by
 /// 0.15 bits per character after training, 0.13 cold, and not slower on the held-out measure).
 pub const MIXER_DEFAULT: bool = true;
@@ -498,6 +520,39 @@ pub const MIXER_DEFAULT: bool = true;
 fn set_words(mind: &mut Mind, words: Option<usize>) {
     mind.set_words(words.is_some());
     mind.set_words_lag(words.unwrap_or(0));
+}
+
+/// The texts learned in bulk that the network has still to learn: it learns them together, when
+/// there are enough for a round ([`Mind::teach_net`]). `rest` before a save or a measure.
+#[derive(Default)]
+pub struct Lessons {
+    texts: Vec<String>,
+    bytes: usize,
+}
+
+impl Lessons {
+    /// The bytes that make a round.
+    const ROUND: usize = 1 << 19;
+
+    /// One more text, learned in bulk just now.
+    pub fn add(&mut self, mind: &mut Mind, text: String) {
+        if mind.net() == Reads::Off {
+            return;
+        }
+        self.bytes += text.len();
+        self.texts.push(text);
+        if self.bytes >= Lessons::ROUND {
+            self.rest(mind);
+        }
+    }
+
+    /// Teaches what is left.
+    pub fn rest(&mut self, mind: &mut Mind) {
+        if !self.texts.is_empty() {
+            mind.teach_net(&self.texts);
+        }
+        *self = Lessons::default();
+    }
 }
 
 /// The training works, in a fixed order mixed by hash (languages and authors interleaved).
@@ -1093,6 +1148,10 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     };
     mind.set_near(s.near);
     mind.set_mixer(s.mixer);
+    if let Some(net) = s.net {
+        mind.set_net(net);
+    }
+    let net = mind.net();
     if s.mind.is_none() {
         mind.set_levels(s.levels);
     }
@@ -1183,6 +1242,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     }
     let mut training_digest = blake3::Hasher::new();
     let mut learned: Vec<&Work> = Vec::new();
+    let mut lessons = Lessons::default();
     let mut train_replaced = 0u64;
     for (item, w) in prefetch(&train_works).into_iter().zip(&train_works) {
         if s.limit.is_some_and(|l| read_bytes >= l) {
@@ -1193,13 +1253,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         learned.push(w);
         train_replaced += replaced;
         read_bytes += text.len() as u64;
-        if s.tune > 0 && s.mixer {
-            let mut end = (s.tune as usize).min(text.len());
-            while !text.is_char_boundary(end) {
-                end -= 1;
-            }
-            mind.tune_mixer(&text[..end]);
-        }
+        tune_mixer(&mut mind, &text, s.tune);
         let r = mind.learn_bulk(&text);
         let logos_open = s.logos_until.is_none_or(|u| read_bytes < u);
         if !logos_open && s.logos_sleep {
@@ -1223,6 +1277,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
                 run.learn(&text);
             }
         }
+        lessons.add(&mut mind, text);
         n_train += 1;
         train.chars += r.chars;
         since_sleep += r.chars;
@@ -1275,6 +1330,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             }
         }
     }
+    lessons.rest(&mut mind);
     mind.set_logos_keep(0);
     mind.set_exchange(None, 0);
     let train_units = mind.units_read();
@@ -1400,6 +1456,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         let mut m = Mind::with_memory(cold_bytes);
         m.set_near(s.near);
         m.set_mixer(s.mixer);
+        m.set_net(net);
         m.set_levels(levels);
         set_words(&mut m, words);
         m.set_skip_redundant(s.skip_redundant);
@@ -1575,6 +1632,17 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
                 reorganized.0, reorganized.1
             );
         }
+    }
+    if net != Reads::Off {
+        let _ = writeln!(
+            out,
+            "network     on, beside the contexts (experimental): it reads the last words{}",
+            match net {
+                Reads::Thoughts => " and the thoughts",
+                Reads::Attention => " with attention, and the thoughts",
+                _ => "",
+            }
+        );
     }
     if s.tune > 0 {
         let _ = writeln!(
@@ -2053,6 +2121,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
+            net: None,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2155,6 +2224,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
+            net: None,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2247,6 +2317,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
+            net: None,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2370,6 +2441,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
+            net: None,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
