@@ -3,25 +3,26 @@
 //! The contexts of [`crate::mixer`] remember; this network generalises: words used alike get
 //! alike vectors. It gives the mixer one more opinion on every binary decision of a known unit.
 //!
-//! - **What it reads:** the last [`WINDOW`] words, the last unit, and up to eight
-//!   [`Thoughts`]: informative words kept in mind after they leave the window. Every input is
-//!   a vector of [`DIM`] numbers, turned by its place (a permutation, nothing to learn).
+//! - **What it reads:** the last [`WINDOW`] words and the last unit. Each is a vector of
+//!   [`DIM`] numbers, turned by its place (a permutation, nothing to learn).
 //! - **What it says:** one score for each decision on the path of the tag, an inner product
 //!   with the vector of that decision: a few tens of products instead of one for every unit.
-//!   The thoughts also speak for themselves: how much of their force lies on each side of the
-//!   decision goes straight to the mixer (an informative word tends to return).
 //! - **How it learns:** the error of every decision corrects the vector of the decision and
-//!   goes down to the vectors of the words and of the thoughts that were read.
+//!   goes down to the vectors of the words that were read.
+//!
+//! Beside it, up to [`THOUGHTS`] [`Thoughts`]: informative words kept in mind after they leave
+//! the window. They speak to the mixer directly: how much of their force lies on each side of a
+//! decision (an informative word tends to return). As inputs of the network they gave nothing.
 //!
 //! Integers only. Small steps are rounded by chance, from a counter: the same text always
-//! makes the same network, so encoder and decoder stay equal. Not saved with the mind yet.
+//! makes the same network, so encoder and decoder stay equal. Saved with the mind (arena `net`) when it is on.
 
 /// The numbers of a vector.
 pub const DIM: usize = 64;
 /// The words of the window the network reads.
 pub const WINDOW: usize = 8;
 /// The thoughts kept in mind.
-pub const THOUGHTS: usize = 8;
+pub const THOUGHTS: usize = 32;
 
 /// Vectors of words and vectors of decisions (each a power of two; ids and paths share them).
 const ROWS: usize = 1 << 17;
@@ -41,16 +42,16 @@ pub enum Reads {
     Thoughts,
 }
 
-/// The full weight of an input.
-const FULL: u8 = 16;
-const STATE_SHIFT: u32 = 7;
+const STATE_SHIFT: u32 = 3;
 const STATE_MAX: i32 = 255;
 const SCORE_SHIFT: u32 = 12;
 /// The learning steps, as shifts (measured with `quick`, 1 MB).
 const RATE_DECISIONS: u32 = 13;
-const RATE_WORDS: u32 = 15;
+const RATE_WORDS: u32 = 11;
+/// An error smaller than this (Q12) teaches nothing: the decision was foreseen.
+const ERROR_MIN: i32 = 16;
 
-/// Up to eight units kept in mind, each with a force from 1 to 255.
+/// Up to [`THOUGHTS`] units kept in mind, each with a force from 1 to 255.
 ///
 /// A unit enters if it is informative enough, grows when it returns, fades at every word and
 /// gives its place to a more informative one.
@@ -108,46 +109,42 @@ impl Thoughts {
     }
 }
 
-/// One input: a unit, how far its vector is turned, its weight (`0 … 16`) and, for a thought,
-/// its force.
+/// One input: a unit and how far its vector is turned, or a thought and its force.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Input {
     pub(crate) id: u32,
     turn: u8,
-    weight: u8,
+    /// Above 0 only for a thought: it speaks to the mixer, not through the network.
     pub(crate) force: u8,
 }
 
 impl Input {
     /// The word `back` places before the next one.
     pub(crate) fn word(id: u32, back: usize) -> Input {
-        Input::new(id, 1 + 7 * back as u8, FULL, 0)
+        let turn = 1 + 7 * back as u8;
+        Input { id, turn, force: 0 }
     }
     /// The unit just read, if it was not a word.
     pub(crate) fn tail(id: u32) -> Input {
-        Input::new(id, 62, FULL, 0)
-    }
-    /// A thought, with its share of the force of all.
-    pub(crate) fn thought(id: u32, force: u8, all: u32) -> Input {
-        let share = (2 * u32::from(FULL) * u32::from(force) / all.max(1)).min(u32::from(FULL));
-        Input::new(id, 0, share as u8, force)
-    }
-    fn new(id: u32, turn: u8, weight: u8, force: u8) -> Input {
         Input {
             id,
-            turn,
-            weight,
-            force,
+            turn: 62,
+            force: 0,
         }
+    }
+    pub(crate) fn thought(id: u32, force: u8) -> Input {
+        Input { id, turn: 0, force }
     }
     /// As the key of a chain of contexts, and back.
     pub(crate) fn key(self) -> u64 {
-        let [a, b, c, d] = self.id.to_le_bytes();
-        u64::from_le_bytes([a, b, c, d, self.turn, self.weight, self.force, 0])
+        u64::from(self.id) | u64::from(self.turn) << 32 | u64::from(self.force) << 40
     }
     pub(crate) fn from_key(key: u64) -> Input {
-        let [a, b, c, d, turn, weight, force, _] = key.to_le_bytes();
-        Input::new(u32::from_le_bytes([a, b, c, d]), turn, weight, force)
+        Input {
+            id: key as u32,
+            turn: (key >> 32) as u8,
+            force: (key >> 40) as u8,
+        }
     }
     /// The place of its vector.
     fn start(self) -> usize {
@@ -197,13 +194,12 @@ impl Net {
 
     pub(crate) fn state(&self, inputs: &[Input]) -> State {
         let mut x = [0i32; DIM];
-        for i in inputs {
+        for i in inputs.iter().filter(|i| i.force == 0) {
             let v = &self.words[i.start()..][..DIM];
             let (head, tail) = v.split_at(usize::from(i.turn) % DIM);
-            let w = i16::from(i.weight);
             let (a, b) = x.split_at_mut(tail.len());
-            add(a, tail, w);
-            add(b, head, w);
+            add(a, tail);
+            add(b, head);
         }
         let mut h = x.map(|x| (x >> STATE_SHIFT).clamp(-STATE_MAX, STATE_MAX) as i16);
         h[0] = STATE_MAX as i16;
@@ -237,6 +233,9 @@ impl Net {
     ) {
         let mut down = [0i32; DIM];
         for (row, err) in steps {
+            if err.abs() < ERROR_MIN {
+                continue;
+            }
             let err = err as i16;
             let noise = self.noise();
             let w = &mut self.decisions[row as usize * DIM..][..DIM];
@@ -251,8 +250,7 @@ impl Net {
                 *d = 0;
             }
         }
-        for i in inputs {
-            let weight = i32::from(i.weight);
+        for i in inputs.iter().filter(|i| i.force == 0) {
             let noise = self.noise();
             let v = &mut self.words[i.start()..][..DIM];
             let (head, tail) = v.split_at_mut(usize::from(i.turn) % DIM);
@@ -260,10 +258,39 @@ impl Net {
             let (na, nb) = noise.split_at(tail.len());
             for (v, d, n) in [(tail, a, na), (head, b, nb)] {
                 for ((v, &d), &c) in v.iter_mut().zip(d).zip(n) {
-                    *v = step(*v, (d >> 4) * weight, RATE_WORDS, c);
+                    *v = step(*v, d >> 4, RATE_WORDS, c);
                 }
             }
         }
+    }
+
+    /// Bytes of [`Net::write`].
+    pub(crate) const BYTES: usize = 8 + 4 * ROWS * DIM;
+
+    /// The learned numbers as bytes, little-endian: the chance, the words, the decisions.
+    pub(crate) fn write(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.chance.to_le_bytes());
+        for v in self.words.iter().chain(&self.decisions) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+
+    /// The network of [`Net::write`] (None: wrong length, or a chance that would stand still).
+    pub(crate) fn read(b: &[u8]) -> Option<Net> {
+        if b.len() != Net::BYTES {
+            return None;
+        }
+        let (chance, rest) = b.split_first_chunk::<8>()?;
+        let chance = u64::from_le_bytes(*chance);
+        let mut all = rest
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]));
+        let words = all.by_ref().take(ROWS * DIM).collect();
+        (chance != 0).then(|| Net {
+            words,
+            decisions: all.collect(),
+            chance,
+        })
     }
 
     fn noise(&mut self) -> &'static [u16] {
@@ -271,9 +298,9 @@ impl Net {
     }
 }
 
-fn add(x: &mut [i32], v: &[i16], w: i16) {
+fn add(x: &mut [i32], v: &[i16]) {
     for (x, &v) in x.iter_mut().zip(v) {
-        *x += i32::from(v) * i32::from(w);
+        *x += i32::from(v);
     }
 }
 
@@ -298,27 +325,24 @@ mod tests {
     #[test]
     fn thoughts_follow_their_rules() {
         let mut t = Thoughts::default();
-        (0..8).for_each(|i| t.push(i, 100));
-        assert_eq!(t.iter().count(), 8);
-        t.push(90, 20); // not more informative than the weakest
-        assert!(t.iter().all(|(id, _)| id != 90));
-        t.push(91, 250); // it is: the weakest goes
-        assert!(t.iter().any(|(id, _)| id == 91));
+        let all = THOUGHTS as u32;
+        (0..all).for_each(|i| t.push(i, 100));
+        assert_eq!(t.iter().count(), THOUGHTS);
+        t.push(900, 20); // not more informative than the weakest
+        assert!(t.iter().all(|(id, _)| id != 900));
+        t.push(901, 250); // it is: the weakest goes
+        assert!(t.iter().any(|(id, _)| id == 901));
         assert!(t.iter().all(|(id, _)| id != 0));
-        let before = t.iter().find(|x| x.0 == 7).unwrap().1;
-        t.push(7, 60); // it returns: stronger
-        assert!(t.iter().find(|x| x.0 == 7).unwrap().1 > before);
+        let before = t.iter().find(|x| x.0 == all - 1).unwrap().1;
+        t.push(all - 1, 60); // it returns: stronger
+        assert!(t.iter().find(|x| x.0 == all - 1).unwrap().1 > before);
         (0..400).for_each(|_| t.push(FREE, 0));
         assert_eq!(t.iter().count(), 0);
     }
 
     #[test]
     fn an_input_is_its_key() {
-        for i in [
-            Input::word(9, 7),
-            Input::tail(3),
-            Input::thought(8, 40, 100),
-        ] {
+        for i in [Input::word(9, 7), Input::tail(3), Input::thought(8, 40)] {
             assert_eq!(Input::from_key(i.key()), i);
             assert!(i.start() < ROWS * DIM && usize::from(i.turn) < DIM);
         }

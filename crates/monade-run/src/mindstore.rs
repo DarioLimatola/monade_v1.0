@@ -629,6 +629,12 @@ fn load_gen_with_budget(
              (the contexts and the dictionary are kept); the next save writes the new one"
         );
     }
+    if mind.net_restarted() {
+        eprintln!(
+            "note: the network of this mind is of another version: it is left out (the rest is \
+             kept); the next save is without it"
+        );
+    }
     Ok((mind, learned, hash))
 }
 
@@ -864,7 +870,7 @@ fn save_gen(dir: &Path, mind: &Mind, learned: &[u8]) -> Result<(), MindStoreErro
     let tmp = dir.join(format!("{MANIFEST}{TMP}"));
     let mut manifest = BufWriter::new(File::create(&tmp).map_err(io_err(&tmp))?);
     writeln!(manifest, "{HEADER}").map_err(io_err(&tmp))?;
-    for name in Mind::ARENAS {
+    for name in Mind::ARENAS.into_iter().filter(|n| mind.has_arena(n)) {
         write_arena(dir, name, &mut manifest, &mut budget, |w| {
             mind.write_arena(name, w)
         })?;

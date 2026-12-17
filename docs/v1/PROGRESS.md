@@ -814,3 +814,30 @@ only `bench` and `quick` use it, not `predict`. No hidden layers, attention or a
 
 Checks: 521 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
 Windows, Lean, the Python tools, the reference corpus. No independent review.
+
+## The network saved with the mind, 32 thoughts (2026-12-17)
+
+`learn --mixer on --net on` teaches the network and saves it in the optional arena `net`
+(version 1, 34 MB). The owner approved the new arena. A mind without the network writes the same
+files as before (compared with a build of `a525b54`). The new code reads old minds. The old
+code refuses a mind with the arena (`unknown arena`) and changes nothing on disk. A damaged
+arena is refused; one of another version is left out with a note.
+
+Thoughts, `quick` on 6 MB, bits per character frozen and learning: 8 thoughts 2.033 and 1.580,
+16 thoughts 2.018 and 1.571, 32 thoughts 2.010 and 1.565. Now 32. The thoughts no longer enter
+the network, which gained nothing from them, and a decision foreseen to 16 parts of 4096
+teaches nothing: 2.009 and 1.564, teaching time from 17.4 to 12.5 s (7.2 s without network).
+
+A mind saved by `learn` (4 MB, table 1 GB), measured with `bench --mind M --mixer on --words
+yes --held 1`, 53 works:
+
+| Mind | Frozen | Prequential | Learning time |
+|---|---|---|---|
+| `--mixer on` | 2.186 | 1.699 | 4 s |
+| `--mixer on --net on` | 2.099 | 1.600 | 8 s |
+
+Paired difference frozen -0.086, 95 % interval -0.097 to -0.076, better in 53 of 53 works.
+
+Checks: 522 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. No independent review. Next: attention
+over the words before the network, one piece at a time; then the cost of teaching.

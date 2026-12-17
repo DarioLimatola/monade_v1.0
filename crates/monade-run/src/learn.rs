@@ -8,6 +8,7 @@
 
 use crate::{bench, mindstore};
 use monade_core::mind::Mind;
+use monade_core::net::Reads;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -28,6 +29,9 @@ pub struct Settings {
     /// learns on the first so many bytes of every work ([`bench::tune_mixer`]). None: off, the
     /// mind is the one `learn` always made.
     pub tune: Option<u64>,
+    /// Give the mind the network beside the contexts ([`Mind::set_net`]) if it has none. A mind
+    /// that has it goes on teaching it in any case.
+    pub net: bool,
 }
 
 /// The keys in an exclude list: one per line; blank lines and lines starting with `#` are
@@ -156,6 +160,12 @@ pub fn learn(
         // Not saved with the mind: said at every run.
         m.mind.set_mixer(s.tune.is_some());
         m.mind.set_words(s.tune.is_some());
+        if s.net && m.mind.net() == Reads::Off {
+            if m.mind.stats().units > 0 {
+                progress("the network is new: it learns from the works read from now on".into());
+            }
+            m.mind.set_net(Reads::Thoughts);
+        }
     }
     let start = Instant::now();
     let (mut bytes, mut since_save, mut n) = (0u64, 0u64, 0usize);
@@ -168,6 +178,7 @@ pub fn learn(
             let mut m = lock();
             bench::tune_mixer(&mut m.mind, &text, s.tune.unwrap_or(0));
             m.mind.learn_bulk(&text);
+            m.mind.teach_net(&text);
             m.learned.insert(id.clone());
             m.mind.evicted()
         };
@@ -235,6 +246,7 @@ mod tests {
             save_every: 1 << 20,
             exclude: BTreeSet::new(),
             tune: None,
+            net: false,
         };
         let stop = AtomicBool::new(false);
         let out = learn(&corpus, &dir, &mind, &s, &|_| {}, &stop).unwrap();
@@ -293,8 +305,8 @@ mod tests {
             )
             .unwrap();
         }
-        let cost = |tune: Option<u64>| {
-            let dir = base.join(format!("mind-{tune:?}"));
+        let cost = |tune: Option<u64>, net: bool| {
+            let dir = base.join(format!("mind-{tune:?}-{net}"));
             let mind = Mutex::new(TrainingMind::load(&dir).unwrap());
             let s = Settings {
                 memory: 64 << 20,
@@ -302,16 +314,20 @@ mod tests {
                 save_every: 1 << 20,
                 exclude: BTreeSet::new(),
                 tune,
+                net,
             };
             learn(&corpus, &dir, &mind, &s, &|_| {}, &AtomicBool::new(false)).unwrap();
             let mut m = mindstore::load_with_learned(&dir).unwrap().mind;
+            assert_eq!(m.net() != Reads::Off, net);
             m.set_mixer(true);
             m.set_words(true);
             m.measure_frozen("work 99: the straight way of voice 99 and the dark wood, ")
                 .cost_q16
         };
-        let (born, taught) = (cost(Some(0)), cost(Some(bench::TUNE_DEFAULT)));
+        let some = Some(bench::TUNE_DEFAULT);
+        let (born, taught) = (cost(Some(0), false), cost(some, false));
         assert!(taught < born, "{taught} against {born}");
+        assert_ne!(cost(some, true), taught, "the saved network has its say");
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -367,6 +383,7 @@ mod tests {
             save_every: 1 << 20,
             exclude: read_exclude(&file).unwrap(),
             tune: None,
+            net: false,
         };
         let dir = base.join("mind");
         let mind = Mutex::new(TrainingMind::load(&dir).unwrap());

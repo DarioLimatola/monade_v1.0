@@ -655,11 +655,19 @@ struct NetRead {
 }
 
 /// Classes of the force of the thoughts on one side of a decision.
-const FORCES: usize = 12;
+const FORCES: usize = 15;
+
+/// The version of the arena `net`.
+const NET_VERSION: u32 = 1;
+/// Its bytes.
+const NET_BYTES: usize =
+    12 + Net::BYTES + 4 * SETS1 * (NET_INPUTS + 1) + 4 * CLASSES * FORCES * FORCES;
+/// What the last mixer joins: the contexts, the network, the thoughts (and a bias).
+const NET_INPUTS: usize = 3;
 
 impl Beside {
     fn x(&self) -> [i16; INPUTS_MAX] {
-        joined(&[self.base, self.score, self.echo, 0], 3)
+        joined(&[self.base, self.score, self.echo, 0], NET_INPUTS)
     }
 }
 
@@ -702,7 +710,7 @@ pub struct Mixer {
     /// A measure (0.9.12, not saved): a single context whose unit is its parent's first guess
     /// is left out of the inputs, as if pruned.
     pub(crate) skip_redundant: bool,
-    /// The network beside the contexts, if it is on (not saved).
+    /// The network beside the contexts, if it is on (arena `net`).
     beside: Option<Box<Joined>>,
 }
 
@@ -943,8 +951,8 @@ impl Mixer {
     pub(crate) fn set_net(&mut self, reads: Reads) {
         if reads != self.net() {
             self.beside = (reads != Reads::Off).then(|| {
-                let mut join = Weights::joining(SETS1, 3, LR_FINAL);
-                for set in join.w.chunks_exact_mut(4) {
+                let mut join = Weights::joining(SETS1, NET_INPUTS, LR_FINAL);
+                for set in join.w.chunks_exact_mut(NET_INPUTS + 1) {
                     set.copy_from_slice(&[1 << 16, 0, 0, 0]);
                 }
                 Box::new(Joined {
@@ -960,6 +968,72 @@ impl Mixer {
     /// Whether the network is on, and what it reads.
     pub(crate) fn net(&self) -> Reads {
         self.beside.as_ref().map_or(Reads::Off, |b| b.reads)
+    }
+
+    /// Writes the arena `net`: version, what it reads, the numbers of a vector (u32 each), the
+    /// network, the weights that join it (i32), the map of the thoughts (u32); little-endian.
+    /// Nothing without the network.
+    pub(crate) fn write_net(&self, w: &mut dyn Write) -> io::Result<()> {
+        let Some(b) = &self.beside else { return Ok(()) };
+        let mut out = Vec::with_capacity(NET_BYTES);
+        let reads = match b.reads {
+            Reads::Off | Reads::Nothing => 0,
+            Reads::Words => 1,
+            Reads::Thoughts => 2,
+        };
+        for n in [NET_VERSION, reads, crate::net::DIM as u32] {
+            out.extend_from_slice(&n.to_le_bytes());
+        }
+        b.net.write(&mut out);
+        for x in &b.join.w {
+            out.extend_from_slice(&x.to_le_bytes());
+        }
+        for x in &b.echo.0 {
+            out.extend_from_slice(&x.to_le_bytes());
+        }
+        w.write_all(&out)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn net_bytes(&self) -> Vec<u8> {
+        let mut v = Vec::new();
+        let _ = self.write_net(&mut v);
+        v
+    }
+
+    /// Reads the arena `net` of `size` bytes and turns the network on. `None`: damaged.
+    /// `Some(false)`: of another version, not read.
+    pub(crate) fn read_net_arena(&mut self, r: &mut dyn Read, size: u64) -> Option<bool> {
+        let mut head = [0u8; 12];
+        r.read_exact(&mut head).ok()?;
+        let word = |i: usize| u32::from_le_bytes([head[i], head[i + 1], head[i + 2], head[i + 3]]);
+        if word(0) != NET_VERSION {
+            return Some(false);
+        }
+        let reads = match word(4) {
+            0 => Reads::Nothing,
+            1 => Reads::Words,
+            2 => Reads::Thoughts,
+            _ => return None,
+        };
+        if word(8) != crate::net::DIM as u32 || size != NET_BYTES as u64 {
+            return None;
+        }
+        let mut b = vec![0u8; NET_BYTES - 12];
+        r.read_exact(&mut b).ok()?;
+        let (net, rest) = b.split_at(Net::BYTES);
+        let net = Net::read(net)?;
+        self.set_net(reads);
+        let joined = self.beside.as_mut()?;
+        joined.net = net;
+        let mut words = rest.chunks_exact(4).map(|c| [c[0], c[1], c[2], c[3]]);
+        for x in &mut joined.join.w {
+            *x = i32::from_le_bytes(words.next()?);
+        }
+        for x in &mut joined.echo.0 {
+            *x = u32::from_le_bytes(words.next()?);
+        }
+        Some(true)
     }
 
     /// The inputs of the network in the chain, and its state.

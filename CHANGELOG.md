@@ -19,8 +19,12 @@ The numbered entries below retain their original release status.
 - `read`, `predict` and `specchio` take `--mixer on|off` (default off): they answer with the
   octal mixer and the contexts over words of a mind made by `learn --mixer on`.
 - Experimental, off by default: a small network of whole numbers beside the contexts
-  (`monade_core::net`, `bench --net on|words`). It reads the last 8 words and 8 thoughts
-  (rare words kept in mind), and its error goes down to the vectors of the words. Not saved.
+  (`monade_core::net`, `bench --net on|words`). It reads the last 8 words, and its error
+  goes down to their vectors; beside it 32 thoughts, rare words kept in mind.
+- `learn --mixer on --net on` gives a mind that network and saves it in a new optional arena,
+  `net` (34 MB). `read`, `predict`, `specchio` and `bench --mind` then use it with
+  `--mixer on`. Minds without it are saved as before, byte for byte; an older Monade refuses
+  a mind that has it and changes nothing.
 - `quick`: a paired measure in seconds, with and without the network and the thoughts.
 - Restored the joint wiring guard, active queries and context replay.
 - Added private Tensor8 archive, relevance, credit, ordering and index

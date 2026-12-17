@@ -298,6 +298,7 @@ pub struct Mind {
     logos_last_concepts: Option<crate::logos::Search>,
     /// The mixer of the saved mind was of an older version and started again (on load).
     mixer_restarted: bool,
+    net_restarted: bool,
     /// Units learned since the mind was made (training: [`Mind::learn_bulk`], reading). Not saved.
     units_read: u64,
     /// For every slot of Logos (0 … 15), `units_read` when its program entered. Not saved.
@@ -681,6 +682,7 @@ impl Mind {
             concept_logos: false,
             logos_last_concepts: None,
             mixer_restarted: false,
+            net_restarted: false,
             units_read: 0,
             logos_born: [0; 16],
             exchange: None,
@@ -947,11 +949,15 @@ impl Mind {
     }
 
     /// Adds to the mixer the opinion of a small network of whole numbers ([`crate::net`]:
-    /// the last words and eight thoughts; experimental), or takes it out. It needs the mixer
-    /// and the window over words. Not saved: a mind that is loaded starts without it; encoder
-    /// and decoder must agree.
+    /// the last words and the thoughts; experimental), or takes it out with all it learned. It
+    /// needs the mixer and the window over words. Saved with the mind (arena `net`).
     pub fn set_net(&mut self, reads: Reads) {
         self.mixer.set_net(reads);
+    }
+
+    /// The network of this mind ([`Mind::set_net`]).
+    pub fn net(&self) -> Reads {
+        self.mixer.net()
     }
 
     /// How informative a word is (0 … 255): 16 for every halving of its frequency in the
@@ -966,25 +972,19 @@ impl Mind {
 
     /// What the network reads: the last words, the unit after them, the thoughts.
     fn net_inputs(&self, window: &Words) -> Vec<crate::net::Input> {
-        use crate::net::{Input, WINDOW};
+        use crate::net::{Input, THOUGHTS, WINDOW};
         if self.mixer.net() == Reads::Nothing {
             return Vec::new();
         }
         let known = |id: &u32| *id != u32::MAX;
-        let mut x = Vec::with_capacity(2 * WINDOW + 1);
+        let mut x = Vec::with_capacity(WINDOW + 1 + THOUGHTS);
         let last = window.ids.iter().rev().enumerate().take(WINDOW);
         x.extend(
             last.filter(|(_, id)| known(id))
                 .map(|(k, &id)| Input::word(id, k)),
         );
         x.push(Input::tail(window.tail));
-        let all = window.thoughts.iter().map(|t| u32::from(t.1)).sum();
-        x.extend(
-            window
-                .thoughts
-                .iter()
-                .map(|(id, f)| Input::thought(id, f, all)),
-        );
+        x.extend(window.thoughts.iter().map(|(id, f)| Input::thought(id, f)));
         x
     }
 
@@ -1024,6 +1024,12 @@ impl Mind {
     /// mind was loaded (its learned weights lost; the contexts kept).
     pub fn mixer_restarted(&self) -> bool {
         self.mixer_restarted
+    }
+
+    /// Whether the saved mind had a network of another version, left out when it was loaded
+    /// (the rest is kept).
+    pub fn net_restarted(&self) -> bool {
+        self.net_restarted
     }
 
     /// The levels of the neural part of the mixer (0.9.13, [`crate::mixer::Levels`]). A new
@@ -2357,12 +2363,18 @@ impl Mind {
     }
 
     /// The names of the arenas, in the order they are written and read.
-    pub const ARENAS: [&'static str; 9] = [
-        "units", "contexts", "near", "spelling", "scars", "state", "see", "mixer", "logos",
+    pub const ARENAS: [&'static str; 10] = [
+        "units", "contexts", "near", "spelling", "scars", "state", "see", "mixer", "logos", "net",
     ];
 
     /// The arenas a mind saved by an older Monade may lack (read as empty).
-    pub const OPTIONAL_ARENAS: [&'static str; 1] = ["logos"];
+    pub const OPTIONAL_ARENAS: [&'static str; 2] = ["logos", "net"];
+
+    /// Whether this mind has the arena: all but `net`, which only a mind with the network
+    /// ([`Mind::set_net`]) has, so that the others are saved as before it.
+    pub fn has_arena(&self, name: &str) -> bool {
+        name != "net" || self.net() != Reads::Off
+    }
 
     /// Writes one arena (canonical: the same mind gives the same bytes).
     pub fn write_arena(&self, name: &str, w: &mut dyn Write) -> io::Result<()> {
@@ -2430,6 +2442,7 @@ impl Mind {
                 }
             }
             "mixer" => self.mixer.write(w)?,
+            "net" => self.mixer.write_net(w)?,
             "logos" => {
                 // The programs: their number (u32), then each: slot, length, 2 bytes zero,
                 // the gain (i64), the D34 words of the program.
@@ -2615,6 +2628,10 @@ impl Mind {
                 }
                 self.set_logos(programs).map_err(|_| bad())?;
             }
+            "net" => {
+                self.net_restarted = !self.mixer.read_net_arena(rd.r, size).ok_or_else(bad)?;
+                rd.left = 0;
+            }
             _ => return Err(MindError(format!("unknown arena {name}"))),
         }
         if rd.left != 0 {
@@ -2632,6 +2649,7 @@ impl Mind {
     pub fn to_arenas(&self) -> Vec<(&'static str, Vec<u8>)> {
         Mind::ARENAS
             .iter()
+            .filter(|n| self.has_arena(n))
             .map(|&n| {
                 let mut v = Vec::new();
                 // Writing to a vector cannot fail.
@@ -4007,17 +4025,22 @@ mod tests {
         }
     }
 
-    /// The network of whole numbers: decoded identical, made the same way every time, gone
-    /// without a trace when it is turned off; and it helps.
-    #[test]
-    fn the_network_beside_the_contexts() {
-        let text: String = (0..240u32)
+    /// `n` sentences that the contexts cannot foresee whole.
+    fn animals(n: u32) -> String {
+        (0..n)
             .map(|i| {
                 let a = ["cat", "dog", "fox", "owl"][(i * 7 % 13 % 4) as usize];
                 let b = ["milk", "bread"][(i * 5 % 11 % 2) as usize];
                 format!("the {a} number {} likes {b}, and the {a} sleeps. ", i % 17)
             })
-            .collect();
+            .collect()
+    }
+
+    /// The network of whole numbers: decoded identical, made the same way every time, gone
+    /// without a trace when it is turned off; and it helps.
+    #[test]
+    fn the_network_beside_the_contexts() {
+        let text = animals(240);
         let mind = |net| {
             let mut m = Mind::with_memory(1 << 22);
             m.set_levels(crate::mixer::Levels::Two);
@@ -4040,15 +4063,67 @@ mod tests {
             // Bulk teaching leaves the rest of the mind as it was; off, nothing remains.
             let mut taught = mind(net);
             taught.learn_bulk(&text);
-            let before = taught.to_arenas();
+            let before = arenas_but(&taught, &["net"]);
             taught.teach_net(&text);
-            assert_eq!(taught.to_arenas(), before);
+            assert!(arenas_but(&taught, &["net"]) == before, "{net:?}");
             let frozen = taught.measure_frozen(&text);
             assert_eq!(taught.measure_frozen(&text), frozen);
             let mut off = mind(net);
             off.set_net(Reads::Off);
             assert_eq!(off.encode(&text).0, plain, "{net:?}");
         }
+    }
+
+    /// The network is saved with the mind, in an arena that only such a mind has; damaged it is
+    /// refused, of another version it is left out.
+    #[test]
+    fn the_network_is_saved_with_the_mind() {
+        let text = animals(120);
+        let mut m = Mind::with_memory(1 << 20);
+        m.set_levels(crate::mixer::Levels::Two);
+        assert!(m.to_arenas().iter().all(|a| a.0 != "net"));
+        let on = |m: &mut Mind| {
+            m.set_mixer(true);
+            m.set_words(true);
+        };
+        on(&mut m);
+        m.set_net(Reads::Thoughts);
+        m.learn_bulk(&text);
+        m.teach_net(&text);
+        m.tune_mixer(&text);
+        let saved: Vec<(String, Vec<u8>)> = m
+            .to_arenas()
+            .into_iter()
+            .map(|(n, v)| (n.to_string(), v))
+            .collect();
+        assert_eq!(saved.last().unwrap().0, "net");
+        let mut back = Mind::from_arenas(&saved).unwrap();
+        on(&mut back);
+        assert_eq!(back.net(), Reads::Thoughts);
+        assert!(!back.net_restarted());
+        assert!(back.mixer.net_bytes() == m.mixer.net_bytes());
+        let ask = "the dog number 3 likes milk, and the fox number ";
+        assert_eq!(back.predict(ask), m.predict(ask));
+        let without: Vec<_> = saved[..saved.len() - 1].to_vec();
+        let mut plain = Mind::from_arenas(&without).unwrap();
+        on(&mut plain);
+        assert_eq!(plain.net(), Reads::Off);
+        let cost = |m: &Mind| m.measure_frozen(ask).cost_q16;
+        assert_ne!(cost(&plain), cost(&back));
+
+        let with = |change: &dyn Fn(&mut Vec<u8>)| {
+            let mut x = saved.clone();
+            change(&mut x.last_mut().unwrap().1);
+            Mind::from_arenas(&x)
+        };
+        assert!(with(&|b| b.truncate(b.len() - 4)).is_err());
+        assert!(with(&|b| b.extend([0; 4])).is_err());
+        assert!(with(&|b| b[4] = 9).is_err());
+        assert!(with(&|b| b[12..20].fill(0)).is_err());
+        assert!(with(&|b| b.clear()).is_err());
+        let other = with(&|b| b[0] = 99).unwrap();
+        assert!(other.net_restarted() && other.net() == Reads::Off);
+        assert_eq!(other.to_arenas().len(), without.len());
     }
 
     #[test]

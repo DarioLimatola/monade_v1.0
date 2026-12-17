@@ -343,7 +343,8 @@ pub struct Settings {
     /// work is measured); 0: off (bulk learning alone does not teach the mixer).
     pub tune: u64,
     /// The network of whole numbers beside the contexts (experimental).
-    pub net: Reads,
+    /// None: the one of the mind.
+    pub net: Option<Reads>,
     /// Save the trained mind in this folder, with the list of the works it learned, right after
     /// training and before any held-out work is read (0.9.11, P0: the mind saved is the mind
     /// measured frozen, never one that read validation or test text). Not with `mind`.
@@ -1114,7 +1115,10 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     };
     mind.set_near(s.near);
     mind.set_mixer(s.mixer);
-    mind.set_net(s.net);
+    if let Some(net) = s.net {
+        mind.set_net(net);
+    }
+    let net = mind.net();
     if s.mind.is_none() {
         mind.set_levels(s.levels);
     }
@@ -1417,7 +1421,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         let mut m = Mind::with_memory(cold_bytes);
         m.set_near(s.near);
         m.set_mixer(s.mixer);
-        m.set_net(s.net);
+        m.set_net(net);
         m.set_levels(levels);
         set_words(&mut m, words);
         m.set_skip_redundant(s.skip_redundant);
@@ -1594,11 +1598,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             );
         }
     }
-    if s.net != Reads::Off {
+    if net != Reads::Off {
         let _ = writeln!(
             out,
             "network     on, beside the contexts (experimental): it reads the last words{}",
-            match s.net {
+            match net {
                 Reads::Thoughts => " and the thoughts",
                 _ => "",
             }
@@ -2081,7 +2085,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
-            net: Reads::Off,
+            net: None,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2184,7 +2188,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
-            net: Reads::Off,
+            net: None,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2277,7 +2281,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
-            net: Reads::Off,
+            net: None,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
@@ -2401,7 +2405,7 @@ mod tests {
             per_work: None,
             frozen_workers: 1,
             tune: 0,
-            net: Reads::Off,
+            net: None,
             skip_redundant: false,
             levels: monade_core::mixer::Levels::One,
             logos: Logos::No,
