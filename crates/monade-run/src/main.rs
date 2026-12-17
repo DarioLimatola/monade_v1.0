@@ -42,7 +42,7 @@ USAGE
   monade-run predict TEXT [--mind M] [--length N]
   monade-run sleep   [--mind M]
   monade-run stats   [--mind M]
-  monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE]
+  monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE] [--mixer on|off] [--tune-mixer KB]
   monade-run specchio [--port P] [--open no] [--runs R] [--mind M]
   monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8]
   monade-run bench   [--corpus C] --mind M [--replay-window HASH] [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
@@ -116,6 +116,8 @@ USAGE
            refused, never overwritten);
            --mixer on|off: code with the octal mixer instead of the vote with
            escapes (0.9.8, test T4; default on);
+           --tune-mixer KB: before a training work is learned in bulk, the mixer learns
+           on its first KB kilobytes (default 1; 0: never, as before);
            --held MB: size of the held-out text measured (default 16), fixed order,
            with a fingerprint (same fingerprint = same bytes = comparable numbers);
            --mind M: no training: starts from the mind saved in M (made by `learn`)
@@ -354,7 +356,18 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
             specchio_command(&a)
         }
         "learn" => {
-            a.only(&["corpus", "mind", "memory", "limit", "exclude"], 0)?;
+            a.only(
+                &[
+                    "corpus",
+                    "mind",
+                    "memory",
+                    "limit",
+                    "exclude",
+                    "mixer",
+                    "tune-mixer",
+                ],
+                0,
+            )?;
             learn_command(&a)
         }
         "bench" => {
@@ -760,6 +773,20 @@ fn corpus(a: &Args) -> PathBuf {
         .map_or_else(|| data_dir().join("corpus"), PathBuf::from)
 }
 
+/// `learn --mixer on [--tune-mixer KB]`: how much of every work teaches the mixer (none: the
+/// mixer stays off, the default of `learn`).
+fn learn_tuning(a: &Args) -> Result<Option<u64>, CliError> {
+    let bytes = scaled_number(a, "tune-mixer", 1 << 10, 0)?;
+    match a.flag("mixer") {
+        Some("on") => Ok(Some(bytes.unwrap_or(bench::TUNE_DEFAULT))),
+        None | Some("off") if bytes.is_some() => {
+            Err(CliError::Usage("--tune-mixer goes with --mixer on".into()))
+        }
+        None | Some("off") => Ok(None),
+        Some(_) => Err(CliError::Usage("--mixer is on or off".into())),
+    }
+}
+
 fn learn_command(a: &Args) -> Result<String, CliError> {
     self_test(a)?;
     let dir = mind_dir(a);
@@ -772,6 +799,7 @@ fn learn_command(a: &Args) -> Result<String, CliError> {
             Some(f) => learn::read_exclude(std::path::Path::new(f)).map_err(CliError::Tool)?,
             None => std::collections::BTreeSet::new(),
         },
+        tune: learn_tuning(a)?,
     };
     let stop = std::sync::atomic::AtomicBool::new(false);
     let progress = |line: String| eprint!("\r{line}   ");
@@ -923,7 +951,7 @@ fn bench_settings(
             n @ 1..=8 => n as usize,
             _ => return Err(CliError::Usage("--frozen-workers must be in 1..=8".into())),
         },
-        tune: scaled_number(a, "tune-mixer", 1 << 10, 0)?.unwrap_or(0),
+        tune: scaled_number(a, "tune-mixer", 1 << 10, 0)?.unwrap_or(bench::TUNE_DEFAULT),
         logos: match a.flag("logos") {
             None if checkpoint => bench::Logos::Yes,
             Some("control") if checkpoint => {
@@ -1334,6 +1362,21 @@ mod tests {
         ]));
         let _ = std::fs::remove_dir_all(&corpus);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn the_mixer_learns_in_training_unless_told_not_to() {
+        let tune = |flags: &str| {
+            super::specchio_bench_settings(flags, None, 0, None)
+                .unwrap()
+                .tune
+        };
+        assert_eq!(tune(""), crate::bench::TUNE_DEFAULT);
+        assert_eq!(tune("--tune-mixer 0"), 0);
+        assert_eq!(tune("--tune-mixer 4"), 4 << 10);
+        let d = temp("learn-mixer");
+        assert!(run(&args(&["learn", "--mixer", "maybe"], &d), "2026-11-18").is_err());
+        assert!(run(&args(&["learn", "--tune-mixer", "4"], &d), "2026-11-18").is_err());
     }
 
     #[test]

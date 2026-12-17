@@ -43,7 +43,7 @@ Baseline review predates latest fixes; revalidate against current HEAD. Not comp
 - N14 P1 frequency-only Dictionary::top misses rare concepts.
 - N15 P1 systematic ablation matrix.
 - N16 P1 random/frozen/manual/transfer/removal/equal-budget program controls.
-- N17 P1 learn_bulk bypasses mixer adaptation; historical small gains from full read, remeasure.
+- N17 P1 learn_bulk bypasses mixer adaptation; historical small gains from full read, remeasure. Remeasured and fixed 2026-12-17: see PROGRESS, "The mixer learns in training".
 - N18 P1 selective fast/adaptive/deep learning; random gating/replay controls.
 - N19 P1 conditional plane activation with causal decoder equivalence.
 ## Scientific skeptic

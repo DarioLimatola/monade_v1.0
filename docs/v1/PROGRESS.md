@@ -730,3 +730,40 @@ Updated the user guide, context, changelog, documentation index, roadmap,
 handoff, architecture, scaling, neural, testing and formal notes. Next
 proposed R-P9-BUDGET starts from the last board entry and
 `cargo test --locked -p monade-core --example wire_eval --example active_eval`.
+
+## The mixer learns in training (2026-12-17, branch feature/mixer-training)
+
+Base `2ed2f1b`. Closes review note N17. Bulk learning does not teach the mixer and
+`--tune-mixer` was 0 by default, so every mind trained in bulk was measured frozen with the
+weights it was born with.
+
+Corpus: 521 English technical documents from this machine, 372 training works, 10.4 million
+characters, 39 validation works, table 256 MB. It is not the reference corpus. One run each.
+Bits per character:
+
+| Setting | Frozen | Prequential | Training |
+|---|---|---|---|
+| `--tune-mixer 0` (old default) | 3.341 | 1.558 | 31 s |
+| default, 1 KB of each work | 1.990 | 1.551 | 33 s |
+
+On 6 MB of the same texts: 1 KB 2.036, 16 KB 2.054, 64 KB 2.105 frozen. More text teaches the
+mixer less well. On the repository fixture (203 works): 3.240 before, 2.186 after.
+
+Minds made by `learn` (table 1 GB, 10 MB of training), measured with `bench --mind`:
+
+| Mind | Frozen | Prequential |
+|---|---|---|
+| `learn`, measured with the vote | 2.285 | 1.758 |
+| `learn`, measured with the mixer | 2.183 | 1.595 |
+| `learn --mixer on`, measured with the mixer and words | 1.991 | 1.553 |
+
+With the mixer taught, two and three levels are not distinguishable here (0.000 bpc,
+interval -0.001 to 0.001, 39 works): the default stays three.
+
+`tune_mixer` built the dictionary trie at every call. It now keeps the one the mixer already
+follows during bulk learning; a test checks costs against building it again.
+
+Checks: 515 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. Reviews for this change are the
+author's own, not independent. Open: repeat on `ref-0.9.6`; let `predict` and `talk` use the
+mixer when the mind was made for it (the setting is not saved with the mind today).

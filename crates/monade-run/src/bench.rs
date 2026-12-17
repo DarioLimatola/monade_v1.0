@@ -490,6 +490,24 @@ pub const MEMORY_DEFAULT: u64 = 6 << 30;
 pub const BENCH_MEMORY_DEFAULT: u64 = 3 << 30;
 /// The default size of the held-out text measured: 16 MB.
 pub const HELD_DEFAULT: u64 = 16 << 20;
+/// How much of the start of every training work teaches the mixer, in bytes, unless told
+/// otherwise (`--tune-mixer 0`: none, the rule until 0.9.13). Bulk learning alone leaves the
+/// mixer with the weights it was born with.
+pub const TUNE_DEFAULT: u64 = 1 << 10;
+
+/// Teaches the mixer on the first `bytes` of a work, before the work is learned in bulk
+/// ([`Mind::tune_mixer`]). Nothing with 0 bytes or without the mixer.
+pub fn tune_mixer(mind: &mut Mind, text: &str, bytes: u64) {
+    if bytes == 0 || !mind.mixer() {
+        return;
+    }
+    let mut end = usize::try_from(bytes).map_or(text.len(), |b| b.min(text.len()));
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    mind.tune_mixer(&text[..end]);
+}
+
 /// Whether the bench codes with the octal mixer when not told (0.9.8, T4: measured better by
 /// 0.15 bits per character after training, 0.13 cold, and not slower on the held-out measure).
 pub const MIXER_DEFAULT: bool = true;
@@ -1193,13 +1211,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         learned.push(w);
         train_replaced += replaced;
         read_bytes += text.len() as u64;
-        if s.tune > 0 && s.mixer {
-            let mut end = (s.tune as usize).min(text.len());
-            while !text.is_char_boundary(end) {
-                end -= 1;
-            }
-            mind.tune_mixer(&text[..end]);
-        }
+        tune_mixer(&mut mind, &text, s.tune);
         let r = mind.learn_bulk(&text);
         let logos_open = s.logos_until.is_none_or(|u| read_bytes < u);
         if !logos_open && s.logos_sleep {

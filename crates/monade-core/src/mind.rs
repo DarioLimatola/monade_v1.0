@@ -1524,7 +1524,9 @@ impl Mind {
         let mut r = Reading::default();
         let mut history = self.history.clone();
         let mut window = self.window.clone();
-        let trie = Trie::build(&self.counts);
+        // Built once, then kept and followed by bulk learning: the cost of a call depends on
+        // its text, not on the dictionary.
+        let trie = self.mixer.take_trie(&self.counts);
         let mut trace = Vec::new();
         for unit in units(text) {
             r.chars += unit.chars().count() as u64;
@@ -1549,6 +1551,7 @@ impl Mind {
             }
             self.advance_context(&mut history, &mut window, id, unit);
         }
+        self.mixer.keep_trie(trie);
         r
     }
 
@@ -2095,7 +2098,8 @@ impl Mind {
     /// The octal mixer learns only by coding, so bulk learning does not teach it either (0.9.8:
     /// reading the last 4096 or 32768 units of every work one by one, for it to learn, was
     /// measured and gained at most 0.007 bits per character frozen, 0.001 after training, for
-    /// much slower learning). Its dictionary trie follows the dictionary if the mixer is on
+    /// much slower learning; with the planes of words and concepts of 0.9.12 the untrained
+    /// weights cost far more: call [`Mind::tune_mixer`] on the start of each work first). Its dictionary trie follows the dictionary if the mixer is on
     /// and has one; otherwise it is dropped (rebuilt when needed).
     pub fn learn_bulk(&mut self, text: &str) -> Reading {
         if !self.mixed {
@@ -3249,6 +3253,36 @@ mod tests {
         e.set_logos_sleep(Some(false));
         e.read(&text[..2000]);
         assert_eq!(e.sleep().logos_tried, 0);
+    }
+
+    /// The trie kept by [`Mind::tune_mixer`] and followed by bulk learning is the one built
+    /// again at every call: same costs, same weights, same predictions.
+    #[test]
+    fn tuning_follows_the_dictionary_without_building_it_again() {
+        let works = [
+            "the dark wood and the straight way, ",
+            "a new voice speaks of stars and of the sea; ",
+            "the sea and the stars, the wood and the voice. ",
+        ];
+        let make = |rebuild: bool| {
+            let mut m = Mind::new();
+            m.set_mixer(true);
+            m.set_words(true);
+            m.set_levels(crate::mixer::Levels::Two);
+            let mut costs = Vec::new();
+            for w in works {
+                let text = w.repeat(6);
+                if rebuild {
+                    m.mixer.forget();
+                }
+                costs.push(m.tune_mixer(&text).cost_q16);
+                m.learn_bulk(&text);
+            }
+            costs.push(m.measure_frozen("the stars of the dark sea").cost_q16);
+            costs.push(m.read("the voice of a new wood").cost_q16);
+            costs
+        };
+        assert_eq!(make(false), make(true));
     }
 
     /// A mixer saved by an older Monade (other inputs) starts again on load; the rest is kept.

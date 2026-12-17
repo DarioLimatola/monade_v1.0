@@ -288,6 +288,7 @@ impl Specchio {
                 limit: None,
                 save_every: 2 << 30,
                 exclude: std::collections::BTreeSet::new(),
+                tune: None,
             };
             let progress = |line: String| lock(&job).text = line;
             learn::learn(&corpus, &dir, &mind, &s, &progress, &stop).unwrap_or_else(|e| e)
@@ -555,7 +556,7 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;paddi
 <div class="row"><label>sleep every (thousand characters, empty: never)</label><input class="small" id="sleep">
 <label>nearest context (bits, empty: off)</label><input class="small" id="near">
 <label>training MB (empty: all)</label><input class="small" id="limit"></div>
-<div class="row"><input id="bflags" value="--held 2 --tune-mixer 16" placeholder="other flags of monade-run bench, e.g. --held 2 --tune-mixer 16 --exchange yes">
+<div class="row"><input id="bflags" value="--held 2" placeholder="other flags of monade-run bench, e.g. --held 2 --tune-mixer 4 --exchange yes">
 <button class="go" onclick="job('bench',[v('corpus'),v('sleep'),v('near'),v('limit'),v('bflags')].join('\n'))">Start</button></div></section>
 
 <section id="checks"><p class="what">The 18 checks: the foundations of 0.6.5, the formats of structure v8 and D34, the determinism of the mind. Each run is saved in runs\.</p>

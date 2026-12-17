@@ -809,6 +809,17 @@ impl Mixer {
         self.trie.as_ref()
     }
 
+    /// Takes the dictionary trie out, building it if it is not kept now; give it back with
+    /// [`Mixer::keep_trie`], so that [`Mixer::observe`] goes on following the dictionary.
+    pub(crate) fn take_trie(&mut self, counts: &[u32]) -> Trie {
+        self.trie.take().unwrap_or_else(|| Trie::build(counts))
+    }
+
+    /// Keeps the trie: from now on it follows the dictionary.
+    pub(crate) fn keep_trie(&mut self, trie: Trie) {
+        self.trie = Some(trie);
+    }
+
     /// Forgets the trie (bulk learning does not keep it; it is rebuilt when needed).
     pub(crate) fn forget(&mut self) {
         self.trie = None;

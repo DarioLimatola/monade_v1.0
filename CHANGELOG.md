@@ -6,6 +6,16 @@ The [recovery branch log](docs/v1/PROGRESS.md) records work after the
 `e25e6e7` develop baseline. Cargo package metadata remains at 0.9.11.
 The numbered entries below retain their original release status.
 
+- **The mixer learns in training (default change).** Bulk learning never taught the octal
+  mixer, so minds trained in bulk kept the weights they were born with (review note N17).
+  `bench` now teaches it on the first 1 KB of every training work (`--tune-mixer`, default 1;
+  `--tune-mixer 0` gives the old numbers back). Frozen results made before this change are
+  not comparable with new ones unless they used the flag. The dictionary trie is kept
+  between calls instead of being built again for every work; results are identical.
+- `learn --mixer on [--tune-mixer KB]` makes a mind for the mixer: contexts over words in the
+  table, two levels, the mixer taught as above and saved. Off by default: `learn` alone makes
+  the same mind as before, and `predict` still answers with the vote.
+
 - Restored the joint wiring guard, active queries and context replay.
 - Added private Tensor8 archive, relevance, credit, ordering and index
   controls. The matched comparison rejects automatic archive admission.

@@ -24,6 +24,10 @@ pub struct Settings {
     pub save_every: u64,
     /// Keys of works never to read ([`bench::work_key`]); empty: none.
     pub exclude: BTreeSet<String>,
+    /// Learn for the octal mixer too: the contexts over words go in the table and the mixer
+    /// learns on the first so many bytes of every work ([`bench::tune_mixer`]). None: off, the
+    /// mind is the one `learn` always made.
+    pub tune: Option<u64>,
 }
 
 /// The keys in an exclude list: one per line; blank lines and lines starting with `#` are
@@ -144,7 +148,14 @@ pub fn learn(
         let mut m = lock();
         if m.mind.stats().units == 0 && m.mind.memory_bytes() < s.memory / 2 {
             m.mind = Mind::with_memory(s.memory);
+            if s.tune.is_some() {
+                // Units and words: the plane of concepts needs a lexicon, which is not saved.
+                m.mind.set_levels(monade_core::mixer::Levels::Two);
+            }
         }
+        // Not saved with the mind: said at every run.
+        m.mind.set_mixer(s.tune.is_some());
+        m.mind.set_words(s.tune.is_some());
     }
     let start = Instant::now();
     let (mut bytes, mut since_save, mut n) = (0u64, 0u64, 0usize);
@@ -155,6 +166,7 @@ pub fn learn(
         let (id, text, _) = item.map_err(|e| e.to_string())?;
         let evicted = {
             let mut m = lock();
+            bench::tune_mixer(&mut m.mind, &text, s.tune.unwrap_or(0));
             m.mind.learn_bulk(&text);
             m.learned.insert(id.clone());
             m.mind.evicted()
@@ -222,6 +234,7 @@ mod tests {
             limit: None,
             save_every: 1 << 20,
             exclude: BTreeSet::new(),
+            tune: None,
         };
         let stop = AtomicBool::new(false);
         let out = learn(&corpus, &dir, &mind, &s, &|_| {}, &stop).unwrap();
@@ -263,6 +276,43 @@ mod tests {
         assert!(TrainingMind::load(&dir).is_err());
         assert!(read_learned(&dir).is_err());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// With the mixer (`--mixer on`) the mixer learns in training, and what it learned is saved:
+    /// text of the same kind, never read, costs less than with the weights it was born with.
+    #[test]
+    fn the_mixer_learns_and_is_saved() {
+        let base = std::env::temp_dir().join(format!("monade-learn-mixer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let corpus = base.join("corpus");
+        std::fs::create_dir_all(&corpus).unwrap();
+        for i in 0..60 {
+            std::fs::write(
+                corpus.join(format!("w{i}.txt")),
+                format!("work {i}: the dark wood and the straight way of voice {i}, ").repeat(12),
+            )
+            .unwrap();
+        }
+        let cost = |tune: Option<u64>| {
+            let dir = base.join(format!("mind-{tune:?}"));
+            let mind = Mutex::new(TrainingMind::load(&dir).unwrap());
+            let s = Settings {
+                memory: 64 << 20,
+                limit: None,
+                save_every: 1 << 20,
+                exclude: BTreeSet::new(),
+                tune,
+            };
+            learn(&corpus, &dir, &mind, &s, &|_| {}, &AtomicBool::new(false)).unwrap();
+            let mut m = mindstore::load_with_learned(&dir).unwrap().mind;
+            m.set_mixer(true);
+            m.set_words(true);
+            m.measure_frozen("work 99: the straight way of voice 99 and the dark wood, ")
+                .cost_q16
+        };
+        let (born, taught) = (cost(Some(0)), cost(Some(bench::TUNE_DEFAULT)));
+        assert!(taught < born, "{taught} against {born}");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
@@ -316,6 +366,7 @@ mod tests {
             limit: None,
             save_every: 1 << 20,
             exclude: read_exclude(&file).unwrap(),
+            tune: None,
         };
         let dir = base.join("mind");
         let mind = Mutex::new(TrainingMind::load(&dir).unwrap());
