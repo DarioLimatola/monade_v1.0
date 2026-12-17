@@ -880,3 +880,31 @@ Tried in a throwaway copy, 2 MB unless said, one run each, so differences of 0.0
 
 Checks: 524 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
 Windows, Lean, the Python tools, the reference corpus. No independent review.
+
+## Does a larger network pay with more text? (2026-12-17, throwaway copies, one run each)
+
+English technical documents, `quick`, bits per character, frozen | learning, with attention and
+thoughts. 55,281 units in the dictionary after 10 MB.
+
+| Network | 1 MB | 10 MB |
+|---|---|---|
+| 16,384 places, 64 numbers | 2.674, 1.800 | 1.923, 1.517 |
+| 131,072 places, 64 numbers (the engine) | 2.672, 1.797 | 1.919, 1.511 |
+| 1,048,576 places, 64 numbers | 2.673, 1.797 | 1.919, 1.509 |
+| 131,072 places, 128 numbers | 2.674, 1.790 | 1.916, 1.503 |
+| 1,048,576 places, 128 numbers | 2.672, 1.789 | 1.917, 1.501 |
+
+- Places: with 3.4 units for each place the loss is 0.004 to 0.008, so crowding is no limit yet.
+  Today's places serve some 400,000 units at that rate.
+- Numbers: twice as many give 0.003 to 0.008 at 10 MB for 1.6 times the time. Not adopted.
+- Two sets of decision vectors, one learning 4 or 8 times slower (3 MB): 0.001 to 0.002 frozen
+  at best, up to 0.005 learning. Not adopted.
+- Tensor neurons above the attention (groups of 8 cells, the 2 strongest speak, 64 or 128 cells;
+  3 MB): frozen 2.182 to 2.186 against 2.185, learning 1.632 to 1.636 against 1.636. Cells that
+  never learn do as well (1.635). Not adopted.
+
+Text does far more than any of these: the mixer alone goes from 2.777 at 1 MB to 2.014 at 10 MB
+frozen. The network with attention and thoughts gives 3.8 % frozen and 6.3 % learning at 1 MB,
+4.7 % and 6.8 % at 10 MB. Next: speed of teaching and a larger corpus. These results hold up to
+10 MB of one kind of text, not beyond. `quick` now gives the minds a table that grows with
+the text (256 MB up to 8 MB of training, at most 2 GB).

@@ -60,9 +60,15 @@ fn cost(id: &str, r: &Reading) -> stats::Work {
     }
 }
 
+/// The table of every mind: 256 MB, and from 8 MB of training on 32 bytes for each byte read,
+/// up to 2 GB (two minds at a time).
+fn memory(bytes: u64) -> u64 {
+    bytes.saturating_mul(32).clamp(256 << 20, 2 << 30)
+}
+
 fn measure(net: Reads, training: &[String], held: &[(String, String)]) -> Outcome {
     let start = Instant::now();
-    let mut m = Mind::with_memory(256 << 20);
+    let mut m = Mind::with_memory(memory(training.iter().map(|t| t.len() as u64).sum()));
     m.set_levels(Levels::Two);
     m.set_mixer(true);
     m.set_words(true);
@@ -186,6 +192,13 @@ fn difference(a: &[stats::Work], b: &[stats::Work]) -> std::io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_table_grows_with_the_text() {
+        assert_eq!(memory(1 << 20), 256 << 20);
+        assert_eq!(memory(20 << 20), 640 << 20);
+        assert_eq!(memory(1 << 40), 2 << 30);
+    }
 
     #[test]
     fn every_arm_measures_the_same_text() {
