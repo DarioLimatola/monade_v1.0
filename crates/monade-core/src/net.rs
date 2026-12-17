@@ -32,6 +32,11 @@ pub const THOUGHTS: usize = 32;
 
 /// Vectors of words and vectors of decisions (each a power of two; ids and paths share them).
 const ROWS: usize = 1 << 17;
+/// The copies that learn at the same time in bulk teaching ([`Net::teach`]).
+pub(crate) const COPIES: usize = 8;
+/// The lessons of a round of bulk teaching: then the copies are joined.
+pub(crate) const ROUND: usize = COPIES << 15;
+
 /// A place of [`Thoughts`] with nothing in it.
 const FREE: u32 = u32::MAX;
 /// The network beside the contexts ([`crate::mind::Mind::set_net`]).
@@ -193,9 +198,50 @@ impl Input {
             force: (key >> 40) as u8,
         }
     }
-    /// The place of its vector.
-    fn start(self) -> usize {
-        (self.id.wrapping_mul(0x9E37_79B1) >> (32 - ROWS.trailing_zeros())) as usize * DIM
+    /// The row of its vector.
+    fn row(self) -> usize {
+        (self.id.wrapping_mul(0x9E37_79B1) >> (32 - ROWS.trailing_zeros())) as usize
+    }
+}
+
+/// The last words and the last unit while a text is read to teach the network.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Recent {
+    /// The last words, the last one first ([`FREE`]: none yet).
+    words: [u32; WINDOW],
+    /// The last unit if it was not a word, else what the window of the mind says then
+    /// ([`FREE`]: nothing).
+    tail: u32,
+}
+
+impl Recent {
+    pub(crate) fn new(tail: u32) -> Recent {
+        Recent {
+            words: [FREE; WINDOW],
+            tail,
+        }
+    }
+    pub(crate) fn word(&mut self, id: u32, tail: u32) {
+        self.words.rotate_right(1);
+        self.words[0] = id;
+        self.tail = tail;
+    }
+    pub(crate) fn other(&mut self, id: u32) {
+        self.tail = id;
+    }
+    /// The inputs of the network, as many as the number says.
+    pub(crate) fn inputs(&self) -> ([Input; WINDOW + 1], usize) {
+        let mut x = [Input::tail(self.tail); WINDOW + 1];
+        let mut n = 0;
+        for (back, &id) in self.words.iter().enumerate().filter(|w| *w.1 != FREE) {
+            x[n] = Input::word(id, back);
+            n += 1;
+        }
+        if self.tail != FREE {
+            x[n] = Input::tail(self.tail);
+            n += 1;
+        }
+        (x, n)
     }
 }
 
@@ -224,42 +270,129 @@ static NOISE: [u16; 4096 + 2 * DIM] = {
     t
 };
 
+/// Vectors by row.
+pub(crate) trait Rows {
+    fn row(&self, r: usize) -> &[i16];
+    fn row_mut(&mut self, r: usize) -> &mut [i16];
+}
+
+/// All the rows, one after the other.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Grid {
+    data: Vec<i16>,
+    /// The numbers of a row.
+    n: usize,
+}
+
+impl Rows for Grid {
+    fn row(&self, r: usize) -> &[i16] {
+        &self.data[r * self.n..][..self.n]
+    }
+    fn row_mut(&mut self, r: usize) -> &mut [i16] {
+        &mut self.data[r * self.n..][..self.n]
+    }
+}
+
+/// A copy of a [`Grid`] that holds only the rows it changed.
+pub(crate) struct Layer<'a> {
+    base: &'a Grid,
+    /// Where a row is in `new` ([`FREE`]: not changed).
+    place: Vec<u32>,
+    new: Changed,
+}
+
+/// Changed rows: which, and their numbers.
+#[derive(Default)]
+struct Changed {
+    rows: Vec<u32>,
+    data: Vec<i16>,
+}
+
+impl<'a> Layer<'a> {
+    fn over(base: &'a Grid) -> Layer<'a> {
+        Layer {
+            base,
+            place: vec![FREE; base.data.len() / base.n],
+            new: Changed::default(),
+        }
+    }
+}
+
+impl Rows for Layer<'_> {
+    fn row(&self, r: usize) -> &[i16] {
+        match self.place[r] {
+            FREE => self.base.row(r),
+            k => &self.new.data[k as usize * self.base.n..][..self.base.n],
+        }
+    }
+    fn row_mut(&mut self, r: usize) -> &mut [i16] {
+        if self.place[r] == FREE {
+            self.place[r] = self.new.rows.len() as u32;
+            self.new.rows.push(r as u32);
+            self.new.data.extend_from_slice(self.base.row(r));
+        }
+        &mut self.new.data[self.place[r] as usize * self.base.n..][..self.base.n]
+    }
+}
+
+impl Grid {
+    /// Every row changed by some copies moves by the mean of the moves of those copies.
+    fn join(&mut self, copies: &[&Changed]) {
+        let n = self.n;
+        let mut place = vec![FREE; self.data.len() / n];
+        let (mut rows, mut moves) = (Vec::new(), Vec::<i32>::new());
+        for c in copies {
+            for (&r, new) in c.rows.iter().zip(c.data.chunks_exact(n)) {
+                let k = &mut place[r as usize];
+                if *k == FREE {
+                    *k = rows.len() as u32;
+                    rows.push((r, 0));
+                    moves.resize(rows.len() * n, 0);
+                }
+                rows[*k as usize].1 += 1;
+                let sum = &mut moves[*k as usize * n..][..n];
+                for ((s, &new), &old) in sum.iter_mut().zip(new).zip(self.row(r as usize)) {
+                    *s += i32::from(new) - i32::from(old);
+                }
+            }
+        }
+        for ((r, by), sum) in rows.into_iter().zip(moves.chunks_exact(n)) {
+            for (x, s) in self.row_mut(r as usize).iter_mut().zip(sum) {
+                // A mean of numbers in their limits is in them too.
+                *x = (i32::from(*x) + (2 * s + by).div_euclid(2 * by)) as i16;
+            }
+        }
+    }
+}
+
 /// The learned numbers.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Net {
-    words: Vec<i16>,
+pub(crate) struct Net<T = Grid> {
+    words: T,
     /// [`DIM`] numbers for each decision, twice as many with the attention.
-    decisions: Vec<i16>,
-    attention: Option<Attention>,
+    decisions: T,
+    attention: Option<Attention<T>>,
     chance: u64,
 }
 
 /// What the attention learned: a key, a question and a value for each word, and a key for each
 /// place of the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Attention {
-    keys: Vec<i16>,
-    questions: Vec<i16>,
-    values: Vec<i16>,
-    places: Vec<i16>,
+struct Attention<T> {
+    keys: T,
+    questions: T,
+    values: T,
+    places: T,
 }
 
-impl Attention {
-    fn parts(&self) -> [&Vec<i16>; 4] {
-        [&self.keys, &self.questions, &self.values, &self.places]
-    }
-
+impl<T: Rows> Attention<T> {
     /// The question of a unit to predict: that of the last word and that of the last unit.
     fn question(&self, inputs: &[Input]) -> [i32; DIM] {
         let mut q = [0i32; DIM];
-        for i in Attention::askers(inputs) {
-            add(&mut q, &self.questions[i.start()..][..DIM]);
+        for i in askers(inputs) {
+            add(&mut q, self.questions.row(i.row()));
         }
         q
-    }
-
-    fn askers(inputs: &[Input]) -> impl Iterator<Item = &Input> {
-        inputs.iter().filter(|i| i.back() == Some(0) || i.is_tail())
     }
 
     /// Adds what the heads choose to `h`, and says how they chose.
@@ -267,8 +400,8 @@ impl Attention {
         let q = self.question(inputs);
         let mut score = [[i32::MIN; HEADS]; WINDOW];
         for (i, back) in words(inputs) {
-            let k = &self.keys[i.start()..][..DIM];
-            let p = &self.places[back * DIM..][..DIM];
+            let k = self.keys.row(i.row());
+            let p = self.places.row(back);
             for (e, s) in score[back].iter_mut().enumerate() {
                 let sum: i32 = (e * 8..e * 8 + 8)
                     .map(|d| (i32::from(k[d]) + i32::from(p[d])) * q[d])
@@ -290,7 +423,7 @@ impl Attention {
         }
         let mut x = [0i32; DIM];
         for (i, back) in words(inputs) {
-            let v = &self.values[i.start()..][..DIM];
+            let v = self.values.row(i.row());
             for (d, x) in x.iter_mut().enumerate() {
                 *x += i32::from(v[d]) * i32::from(voice[back][d / 8]);
             }
@@ -313,7 +446,7 @@ impl Attention {
         let q = self.question(inputs);
         let mut gain = [[0i64; HEADS]; WINDOW];
         for (i, back) in words(inputs) {
-            let v = &self.values[i.start()..][..DIM];
+            let v = self.values.row(i.row());
             for d in 0..DIM {
                 gain[back][d / 8] += i64::from(down[d]) * i64::from(v[d]);
             }
@@ -330,9 +463,9 @@ impl Attention {
         let push = |x: i64, shift: u32| (x >> shift).clamp(-PUSH_MAX, PUSH_MAX) as i32;
         let mut back_to_q = [0i64; DIM];
         for (i, back) in words(inputs) {
-            let k = &mut self.keys[i.start()..][..DIM];
-            let p = &mut self.places[back * DIM..][..DIM];
-            let v = &mut self.values[i.start()..][..DIM];
+            let k = self.keys.row_mut(i.row());
+            let p = self.places.row_mut(back);
+            let v = self.values.row_mut(i.row());
             let (a, b, c) = (noise(), noise(), noise());
             for d in 0..DIM {
                 let g = gain[back][d / 8];
@@ -344,14 +477,19 @@ impl Attention {
                 v[d] = step(v[d], push(to_value, VALUE_SHIFT + 1), RATE_WORDS, c[d]);
             }
         }
-        for i in Attention::askers(inputs) {
+        for i in askers(inputs) {
             let n = noise();
-            let own = &mut self.questions[i.start()..][..DIM];
+            let own = self.questions.row_mut(i.row());
             for d in 0..DIM {
                 own[d] = key_step(own[d], push(back_to_q[d], RATE_KEYS), n[d]);
             }
         }
     }
+}
+
+/// The last word and the last unit: they ask.
+fn askers(inputs: &[Input]) -> impl Iterator<Item = &Input> {
+    inputs.iter().filter(|i| i.back() == Some(0) || i.is_tail())
 }
 
 /// The words of the window among the inputs, and how far back each is.
@@ -369,10 +507,11 @@ fn key_step(w: i16, push: i32, chance: u16) -> i16 {
 impl Net {
     pub(crate) fn new(attention: bool) -> Net {
         let mut chance = 0x4D6F_6E61_6465_0001u64;
-        let mut some = |rows: usize, shift: u32| -> Vec<i16> {
-            (0..rows * DIM)
+        let mut some = |rows: usize, shift: u32| -> Grid {
+            let data = (0..rows * DIM)
                 .map(|_| ((next(&mut chance) >> 55) as i16 - 256) >> shift)
-                .collect()
+                .collect();
+            Grid { data, n: DIM }
         };
         let words = some(ROWS, 0);
         let attention = attention.then(|| Attention {
@@ -383,7 +522,10 @@ impl Net {
         });
         Net {
             words,
-            decisions: vec![0; ROWS * Net::width(attention.is_some())],
+            decisions: Grid {
+                data: vec![0; ROWS * Net::width(attention.is_some())],
+                n: Net::width(attention.is_some()),
+            },
             attention,
             chance,
         }
@@ -398,10 +540,146 @@ impl Net {
         }
     }
 
+    /// The row of the decision after the `bits` bits `prefix` of a tag.
+    pub(crate) fn decision(bits: usize, prefix: u64) -> u32 {
+        let path = prefix ^ (bits as u64 + 1).wrapping_mul(0xD6E8_FEB8_6659_FD93);
+        (path.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> (64 - ROWS.trailing_zeros())) as u32
+    }
+
+    /// Bytes of [`Net::write`].
+    pub(crate) const fn bytes(attention: bool) -> usize {
+        let vectors = ROWS * (DIM + Net::width(attention));
+        let more = if attention {
+            (3 * ROWS + WINDOW) * DIM
+        } else {
+            0
+        };
+        8 + 2 * (vectors + more)
+    }
+
+    /// The learned numbers as bytes, little-endian: the chance, the words, the decisions, then
+    /// with the attention keys, questions, values and places.
+    pub(crate) fn write(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.chance.to_le_bytes());
+        let more = self
+            .attention
+            .iter()
+            .flat_map(|a| [&a.keys, &a.questions, &a.values, &a.places]);
+        for v in [&self.words, &self.decisions].into_iter().chain(more) {
+            for x in &v.data {
+                out.extend_from_slice(&x.to_le_bytes());
+            }
+        }
+    }
+
+    /// The network of [`Net::write`] (None: wrong length, a chance that would stand still, or
+    /// a key out of its limits).
+    pub(crate) fn read(b: &[u8], attention: bool) -> Option<Net> {
+        if b.len() != Net::bytes(attention) {
+            return None;
+        }
+        let (chance, rest) = b.split_first_chunk::<8>()?;
+        let chance = u64::from_le_bytes(*chance);
+        let mut all = rest
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]));
+        let mut next = |rows: usize, n: usize| Grid {
+            data: all.by_ref().take(rows * n).collect(),
+            n,
+        };
+        let words = next(ROWS, DIM);
+        let decisions = next(ROWS, Net::width(attention));
+        let attention = attention.then(|| Attention {
+            keys: next(ROWS, DIM),
+            questions: next(ROWS, DIM),
+            values: next(ROWS, DIM),
+            places: next(WINDOW, DIM),
+        });
+        let within = |v: &Grid| v.data.iter().all(|&x| i32::from(x).abs() <= KEY_MAX);
+        let good = attention
+            .as_ref()
+            .is_none_or(|a| within(&a.keys) && within(&a.questions) && within(&a.places));
+        (chance != 0 && good).then_some(Net {
+            words,
+            decisions,
+            attention,
+            chance,
+        })
+    }
+
+    /// Teaches `lessons` by [`COPIES`] copies of the network at the same time, each a part of them
+    /// in order, then joins the copies: every row moves by the mean of the copies that moved
+    /// it. The number of copies is fixed, so the machine does not change what is learned.
+    /// `teach` gives a lesson to a copy.
+    pub(crate) fn teach<L: Sync>(
+        &mut self,
+        lessons: &[L],
+        teach: impl Fn(&mut Net<Layer<'_>>, &L) + Sync,
+    ) {
+        let part = lessons.len().div_ceil(COPIES).max(1);
+        let (base, teach) = (&*self, &teach);
+        let copies: Vec<[Changed; 6]> = std::thread::scope(|s| {
+            let runs: Vec<_> = lessons
+                .chunks(part)
+                .zip(1u64..)
+                .map(|(part, k)| {
+                    s.spawn(move || {
+                        let mut copy = base.copy(k);
+                        part.iter().for_each(|l| teach(&mut copy, l));
+                        copy.changed()
+                    })
+                })
+                .collect();
+            let done = runs.into_iter().map(|r| match r.join() {
+                Ok(c) => c,
+                Err(e) => std::panic::resume_unwind(e),
+            });
+            done.collect()
+        });
+        next(&mut self.chance);
+        let of = |k: usize| copies.iter().map(|c| &c[k]).collect::<Vec<_>>();
+        self.words.join(&of(0));
+        self.decisions.join(&of(1));
+        if let Some(a) = &mut self.attention {
+            a.keys.join(&of(2));
+            a.questions.join(&of(3));
+            a.values.join(&of(4));
+            a.places.join(&of(5));
+        }
+    }
+
+    /// The copy number `k`, with a chance of its own.
+    fn copy(&self, k: u64) -> Net<Layer<'_>> {
+        Net {
+            words: Layer::over(&self.words),
+            decisions: Layer::over(&self.decisions),
+            attention: self.attention.as_ref().map(|a| Attention {
+                keys: Layer::over(&a.keys),
+                questions: Layer::over(&a.questions),
+                values: Layer::over(&a.values),
+                places: Layer::over(&a.places),
+            }),
+            chance: (self.chance ^ k.wrapping_mul(0x9E37_79B9_7F4A_7C15)) | 1,
+        }
+    }
+}
+
+impl Net<Layer<'_>> {
+    fn changed(self) -> [Changed; 6] {
+        let mut c = [const { None }; 4];
+        if let Some(a) = self.attention {
+            c = [a.keys, a.questions, a.values, a.places].map(|l| Some(l.new));
+        }
+        let [a, b, d, e] = c.map(Option::unwrap_or_default);
+        [self.words.new, self.decisions.new, a, b, d, e]
+    }
+}
+
+impl<T: Rows> Net<T> {
     pub(crate) fn state(&self, inputs: &[Input]) -> State {
         let mut x = [0i32; DIM];
         for i in inputs.iter().filter(|i| i.force == 0) {
-            let v = &self.words[i.start()..][..DIM];
+            let v = self.words.row(i.row());
             let (head, tail) = v.split_at(usize::from(i.turn) % DIM);
             let (a, b) = x.split_at_mut(tail.len());
             add(a, tail);
@@ -421,16 +699,9 @@ impl Net {
         s
     }
 
-    /// The row of the decision after the `bits` bits `prefix` of a tag.
-    pub(crate) fn decision(bits: usize, prefix: u64) -> u32 {
-        let path = prefix ^ (bits as u64 + 1).wrapping_mul(0xD6E8_FEB8_6659_FD93);
-        (path.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> (64 - ROWS.trailing_zeros())) as u32
-    }
-
     /// The score of a one at a decision (Q8, `-2047 … 2047`).
     pub(crate) fn score(&self, row: u32, h: &State) -> i32 {
-        let n = Net::width(self.attention.is_some());
-        let w = &self.decisions[row as usize * n..][..n];
+        let w = self.decisions.row(row as usize);
         let s: i32 =
             h.h.iter()
                 .zip(w)
@@ -447,7 +718,6 @@ impl Net {
         h: &State,
         steps: impl Iterator<Item = (u32, i32)>,
     ) {
-        let n = Net::width(self.attention.is_some());
         let mut down = [0i32; 2 * DIM];
         let mut learned = false;
         for (row, err) in steps {
@@ -457,7 +727,7 @@ impl Net {
             learned = true;
             let err = err as i16;
             let noise = noise(&mut self.chance);
-            let w = &mut self.decisions[row as usize * n..][..n];
+            let w = self.decisions.row_mut(row as usize);
             for (((w, &h), down), &c) in w.iter_mut().zip(&h.h).zip(&mut down).zip(noise) {
                 *down += (i32::from(err) * i32::from(*w)) >> 4;
                 *w = step(*w, i32::from(err) * i32::from(h), RATE_DECISIONS, c);
@@ -479,7 +749,7 @@ impl Net {
         }
         for i in inputs.iter().filter(|i| i.force == 0) {
             let noise = noise(&mut self.chance);
-            let v = &mut self.words[i.start()..][..DIM];
+            let v = self.words.row_mut(i.row());
             let (head, tail) = v.split_at_mut(usize::from(i.turn) % DIM);
             let (a, b) = down.split_at(tail.len());
             let (na, nb) = noise[..DIM].split_at(tail.len());
@@ -489,61 +759,6 @@ impl Net {
                 }
             }
         }
-    }
-
-    /// Bytes of [`Net::write`].
-    pub(crate) const fn bytes(attention: bool) -> usize {
-        let vectors = ROWS * (DIM + Net::width(attention));
-        let more = if attention {
-            (3 * ROWS + WINDOW) * DIM
-        } else {
-            0
-        };
-        8 + 2 * (vectors + more)
-    }
-
-    /// The learned numbers as bytes, little-endian: the chance, the words, the decisions, then
-    /// with the attention keys, questions, values and places.
-    pub(crate) fn write(&self, out: &mut Vec<u8>) {
-        out.extend_from_slice(&self.chance.to_le_bytes());
-        let more = self.attention.iter().flat_map(Attention::parts);
-        for v in [&self.words, &self.decisions].into_iter().chain(more) {
-            for x in v {
-                out.extend_from_slice(&x.to_le_bytes());
-            }
-        }
-    }
-
-    /// The network of [`Net::write`] (None: wrong length, a chance that would stand still, or
-    /// a key out of its limits).
-    pub(crate) fn read(b: &[u8], attention: bool) -> Option<Net> {
-        if b.len() != Net::bytes(attention) {
-            return None;
-        }
-        let (chance, rest) = b.split_first_chunk::<8>()?;
-        let chance = u64::from_le_bytes(*chance);
-        let mut all = rest
-            .chunks_exact(2)
-            .map(|c| i16::from_le_bytes([c[0], c[1]]));
-        let mut next = |n: usize| -> Vec<i16> { all.by_ref().take(n * DIM).collect() };
-        let words = next(ROWS);
-        let decisions = next(ROWS * Net::width(attention) / DIM);
-        let attention = attention.then(|| Attention {
-            keys: next(ROWS),
-            questions: next(ROWS),
-            values: next(ROWS),
-            places: next(WINDOW),
-        });
-        let within = |v: &Vec<i16>| v.iter().all(|&x| i32::from(x).abs() <= KEY_MAX);
-        let good = attention
-            .as_ref()
-            .is_none_or(|a| within(&a.keys) && within(&a.questions) && within(&a.places));
-        (chance != 0 && good).then_some(Net {
-            words,
-            decisions,
-            attention,
-            chance,
-        })
     }
 }
 
@@ -597,7 +812,7 @@ mod tests {
     fn an_input_is_its_key() {
         for i in [Input::word(9, 7), Input::tail(3), Input::thought(8, 40)] {
             assert_eq!(Input::from_key(i.key()), i);
-            assert!(i.start() < ROWS * DIM && usize::from(i.turn) < DIM);
+            assert!(i.row() < ROWS && usize::from(i.turn) < DIM);
         }
     }
 
@@ -676,6 +891,51 @@ mod tests {
             assert!(Net::read(&b, !attention).is_none());
             b[..8].fill(0);
             assert!(Net::read(&b, attention).is_none());
+        }
+    }
+
+    /// Copies joined: a row nobody touched stays, one touched by some moves by their mean.
+    #[test]
+    fn copies_join_by_the_mean_of_those_that_moved() {
+        let mut g = Grid {
+            data: vec![10; 8],
+            n: 2,
+        };
+        let copy = |row: u32, data: [i16; 2]| Changed {
+            rows: vec![row],
+            data: data.to_vec(),
+        };
+        let (a, b, c) = (copy(1, [14, 10]), copy(1, [12, 7]), copy(3, [0, 11]));
+        g.join(&[&a, &b, &c]);
+        assert_eq!(g.data, [10, 10, 13, 9, 10, 10, 0, 11]);
+    }
+
+    /// Eight copies at once learn what one alone does, the same way every time.
+    #[test]
+    fn copies_learn_together() {
+        let lessons: Vec<(u32, i32)> = (0..40_000u32)
+            .map(|i| (i * 7 % 97 % 4, (i * 7 % 97 % 2) as i32))
+            .collect();
+        let taught = || {
+            let mut n = Net::new(true);
+            for round in lessons.chunks(8_000) {
+                n.teach(round, |n, &(w, y)| {
+                    let x = [Input::word(w, 0), Input::tail(9)];
+                    let h = n.state(&x);
+                    let err = (y << 12) - crate::mixer::squash(n.score(5, &h));
+                    n.learn(&x, &h, std::iter::once((5, err)));
+                });
+            }
+            n
+        };
+        let n = taught();
+        assert!(n == taught());
+        for w in 0..4 {
+            let says = n.score(5, &n.state(&[Input::word(w, 0), Input::tail(9)]));
+            assert!(
+                (says > 0) == (w % 2 == 1) && says.abs() > 500,
+                "{w}: {says}"
+            );
         }
     }
 }

@@ -42,7 +42,7 @@
 
 use crate::coder::Decoder;
 use crate::mind::MAX_ORDER;
-use crate::net::{Input, Net, Reads, State};
+use crate::net::{Input, Net, Reads, Recent, Rows, State};
 use crate::spelling::Sink;
 use crate::table::{tag, Branch, Table};
 use std::io::{self, Read, Write};
@@ -1061,30 +1061,14 @@ impl Mixer {
         })
     }
 
-    /// Teaches the network alone one known unit: the path of its tag, no context.
-    pub(crate) fn teach_net(&mut self, trie: &Trie, inputs: &[Input], id: u32) {
-        let Some(b) = &mut self.beside else { return };
-        let h = b.net.state(inputs);
-        let (g, mut node) = (tag(id), 0usize);
-        let (mut steps, mut n) = ([(0u32, 0i32); TAG_BITS], 0);
-        for j in 0..TAG_BITS {
-            let t = trie.nodes[node];
-            if t.distinct <= 1 {
-                break;
-            }
-            let y = (g >> j) & 1;
-            if t.ch
-                .iter()
-                .all(|&c| c != 0 && trie.nodes[c as usize].distinct > 0)
-            {
-                let row = Net::decision(j, g & ((1 << j) - 1));
-                let err = ((y as i32) << 12) - sq(b.net.score(row, &h));
-                steps[n] = (row, err);
-                n += 1;
-            }
-            node = t.ch[y as usize] as usize;
+    /// Teaches the network alone a round of known units, each after its inputs ([`Net::teach`]).
+    pub(crate) fn teach_net(&mut self, trie: &Trie, lessons: &[(Recent, u32)]) {
+        if let Some(b) = &mut self.beside {
+            b.net.teach(lessons, |net, (recent, id)| {
+                let (x, n) = recent.inputs();
+                teach_unit(net, trie, &x[..n], *id);
+            });
         }
-        b.net.learn(inputs, &h, steps[..n].iter().copied());
     }
 
     fn branches(&self, table: &Table, chain: &[(i8, u64)]) -> ([Option<Branch>; SLOTS3], usize) {
@@ -1646,6 +1630,31 @@ impl Mixer {
         }
         Some(m)
     }
+}
+
+/// Teaches a network one known unit: the path of its tag, no context.
+fn teach_unit<T: Rows>(net: &mut Net<T>, trie: &Trie, inputs: &[Input], id: u32) {
+    let h = net.state(inputs);
+    let (g, mut node) = (tag(id), 0usize);
+    let (mut steps, mut n) = ([(0u32, 0i32); TAG_BITS], 0);
+    for j in 0..TAG_BITS {
+        let t = trie.nodes[node];
+        if t.distinct <= 1 {
+            break;
+        }
+        let y = (g >> j) & 1;
+        if t.ch
+            .iter()
+            .all(|&c| c != 0 && trie.nodes[c as usize].distinct > 0)
+        {
+            let row = Net::decision(j, g & ((1 << j) - 1));
+            let err = ((y as i32) << 12) - sq(net.score(row, &h));
+            steps[n] = (row, err);
+            n += 1;
+        }
+        node = t.ch[y as usize] as usize;
+    }
+    net.learn(inputs, &h, steps[..n].iter().copied());
 }
 
 /// The outputs of the first level as the inputs of the final mixer: `k` stretches and a bias.

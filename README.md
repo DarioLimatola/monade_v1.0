@@ -132,6 +132,7 @@ These commands use the saved mind in `mind\`.
 cargo run --release -p monade-run -- learn                         # reads the training works of <data>\corpus (resumable)
 cargo run --release -p monade-run -- learn --mixer on            # the same, also teaching the octal mixer (measure it with bench --mind M --mixer on --words yes)
 cargo run --release -p monade-run -- learn --mixer on --net on   # also the network and the thoughts (experimental, saved with the mind)
+cargo fast learn --mixer on --net on      # `cargo fast` = the same command, built for this processor: faster, same results
 cargo run --release -p monade-run -- read libro.txt                # reads one file
 cargo run --release -p monade-run -- predict "Nel mezzo del "      # the 8 best next units
 cargo run --release -p monade-run -- predict "Nel mezzo del " --length 20

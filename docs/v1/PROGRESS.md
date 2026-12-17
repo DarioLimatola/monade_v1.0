@@ -908,3 +908,31 @@ frozen. The network with attention and thoughts gives 3.8 % frozen and 6.3 % lea
 4.7 % and 6.8 % at 10 MB. Next: speed of teaching and a larger corpus. These results hold up to
 10 MB of one kind of text, not beyond. `quick` now gives the minds a table that grows with
 the text (256 MB up to 8 MB of training, at most 2 GB).
+
+## Faster teaching: eight copies (2026-12-17)
+
+In bulk the network now learns by eight copies at the same time, each on an eighth of 512 KB of
+text; then every row moves by the mean of the moves of the copies that moved it. Eight is fixed,
+so the number of cores changes the time and not the result. A copy holds only the rows it
+changed. The network is taught after up to 512 KB of works, no more after each; `learn` always
+teaches what is left before a save. `cargo fast` builds for the processor of the machine
+(AVX2 and the like); results are the same to the last bit.
+
+`learn --mixer on --net attention`, 9 MB, table 1 GB, 2 cores, one run each:
+
+| | Time |
+|---|---|
+| before | 32 s |
+| eight copies, `cargo fast` | 17 s |
+| without the network | 8 s |
+
+So the part of the network went from 24 to 9 s. Not measured on more cores. Peak memory 1.3 GB.
+
+Quality with attention, `quick`, 10 MB, frozen | learning: one copy 1.916, 1.517; eight 1.905,
+1.513. At 3 MB 2.184, 1.635 and 2.185, 1.638. Adding
+the moves instead of their mean was much worse (3 MB: 2.220, 1.702), divided by the square
+root of the copies too (2.243, 1.651). The `quick` numbers at 10 MB differ a little from the
+earlier entries because the table is larger now.
+
+Checks: 527 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
+Windows, Lean, the Python tools, the reference corpus. No independent review.

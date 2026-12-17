@@ -176,6 +176,7 @@ pub fn learn(
     }
     let start = Instant::now();
     let (mut bytes, mut since_save, mut n) = (0u64, 0u64, 0usize);
+    let mut lessons = bench::Lessons::default();
     for item in bench::prefetch(&todo) {
         if stop.load(Ordering::Relaxed) || s.limit.is_some_and(|l| bytes >= l) {
             break;
@@ -185,13 +186,14 @@ pub fn learn(
             let mut m = lock();
             bench::tune_mixer(&mut m.mind, &text, s.tune.unwrap_or(0));
             m.mind.learn_bulk(&text);
-            m.mind.teach_net(&text);
             m.learned.insert(id.clone());
+            let size = text.len() as u64;
+            bytes += size;
+            since_save += size;
+            lessons.add(&mut m.mind, text);
             m.mind.evicted()
         };
         n += 1;
-        bytes += text.len() as u64;
-        since_save += text.len() as u64;
         let secs = start.elapsed().as_secs().max(1);
         progress(format!(
             "running · {n} of {} works · {} MB · {}.{} MB/s · {evicted} records given way for room · {} s · last: {id}",
@@ -202,10 +204,12 @@ pub fn learn(
             start.elapsed().as_secs()
         ));
         if since_save >= s.save_every {
+            lessons.rest(&mut lock().mind);
             lock().save(dir).map_err(|e| e.to_string())?;
             since_save = 0;
         }
     }
+    lessons.rest(&mut lock().mind);
     lock().save(dir).map_err(|e| e.to_string())?;
     let (table, evicted) = {
         let m = lock();

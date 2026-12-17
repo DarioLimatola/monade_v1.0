@@ -73,11 +73,13 @@ fn measure(net: Reads, training: &[String], held: &[(String, String)]) -> Outcom
     m.set_mixer(true);
     m.set_words(true);
     m.set_net(net);
+    let mut lessons = bench::Lessons::default();
     for text in training {
         bench::tune_mixer(&mut m, text, bench::TUNE_DEFAULT);
         m.learn_bulk(text);
-        m.teach_net(text);
+        lessons.add(&mut m, text.clone());
     }
+    lessons.rest(&mut m);
     let learn_ms = start.elapsed().as_millis();
     let frozen = held
         .iter()

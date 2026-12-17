@@ -988,22 +988,42 @@ impl Mind {
         x
     }
 
-    /// Teaches the network alone a text whose units are in the dictionary (after bulk
-    /// learning, which does not reach it): the contexts are not used and not changed. Nothing
+    /// Teaches the network alone some texts whose units are in the dictionary (after bulk
+    /// learning, which does not reach it): the contexts are not used and not changed. Eight
+    /// copies of the network learn at the same time and are joined at every round; more texts
+    /// in a call fill the rounds better. The result does not depend on the machine. Nothing
     /// without the network.
-    pub fn teach_net(&mut self, text: &str) {
-        if self.mixer.net() == Reads::Off {
-            return;
-        }
-        let mut window = self.consolidation().window;
+    pub fn teach_net(&mut self, texts: &[impl AsRef<str>]) {
+        let reads = match self.mixer.net() {
+            Reads::Off => return,
+            r => r != Reads::Nothing,
+        };
         let trie = self.mixer.take_trie(&self.counts);
-        for unit in units(text) {
-            let id = self.units.get(unit);
-            if let Some(id) = id {
-                let inputs = self.net_inputs(&window);
-                self.mixer.teach_net(&trie, &inputs, id);
+        let mut lessons = Vec::new();
+        for text in texts {
+            let mut recent = crate::net::Recent::new(if reads {
+                Words::default().tail
+            } else {
+                u32::MAX
+            });
+            for unit in units(text.as_ref()) {
+                let Some(id) = self.units.get(unit) else {
+                    continue;
+                };
+                lessons.push((recent, id));
+                if lessons.len() == crate::net::ROUND {
+                    self.mixer.teach_net(&trie, &lessons);
+                    lessons.clear();
+                }
+                if reads && is_word_unit(unit) {
+                    recent.word(id, AFTER_WORD);
+                } else if reads {
+                    recent.other(id);
+                }
             }
-            self.push_window(&mut window, id, unit);
+        }
+        if !lessons.is_empty() {
+            self.mixer.teach_net(&trie, &lessons);
         }
         self.mixer.keep_trie(trie);
     }
@@ -4069,7 +4089,7 @@ mod tests {
             let mut taught = mind(net);
             taught.learn_bulk(&text);
             let before = arenas_but(&taught, &["net"]);
-            taught.teach_net(&text);
+            taught.teach_net(&[&text]);
             assert!(arenas_but(&taught, &["net"]) == before, "{net:?}");
             let frozen = taught.measure_frozen(&text);
             assert_eq!(taught.measure_frozen(&text), frozen);
@@ -4094,7 +4114,7 @@ mod tests {
         on(&mut m);
         m.set_net(Reads::Thoughts);
         m.learn_bulk(&text);
-        m.teach_net(&text);
+        m.teach_net(&[&text]);
         m.tune_mixer(&text);
         let saved: Vec<(String, Vec<u8>)> = m
             .to_arenas()

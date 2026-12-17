@@ -522,6 +522,39 @@ fn set_words(mind: &mut Mind, words: Option<usize>) {
     mind.set_words_lag(words.unwrap_or(0));
 }
 
+/// The texts learned in bulk that the network has still to learn: it learns them together, when
+/// there are enough for a round ([`Mind::teach_net`]). `rest` before a save or a measure.
+#[derive(Default)]
+pub struct Lessons {
+    texts: Vec<String>,
+    bytes: usize,
+}
+
+impl Lessons {
+    /// The bytes that make a round.
+    const ROUND: usize = 1 << 19;
+
+    /// One more text, learned in bulk just now.
+    pub fn add(&mut self, mind: &mut Mind, text: String) {
+        if mind.net() == Reads::Off {
+            return;
+        }
+        self.bytes += text.len();
+        self.texts.push(text);
+        if self.bytes >= Lessons::ROUND {
+            self.rest(mind);
+        }
+    }
+
+    /// Teaches what is left.
+    pub fn rest(&mut self, mind: &mut Mind) {
+        if !self.texts.is_empty() {
+            mind.teach_net(&self.texts);
+        }
+        *self = Lessons::default();
+    }
+}
+
 /// The training works, in a fixed order mixed by hash (languages and authors interleaved).
 pub fn training(all: &[Work]) -> Vec<&Work> {
     let mut t: Vec<&Work> = all
@@ -1209,6 +1242,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     }
     let mut training_digest = blake3::Hasher::new();
     let mut learned: Vec<&Work> = Vec::new();
+    let mut lessons = Lessons::default();
     let mut train_replaced = 0u64;
     for (item, w) in prefetch(&train_works).into_iter().zip(&train_works) {
         if s.limit.is_some_and(|l| read_bytes >= l) {
@@ -1221,7 +1255,6 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         read_bytes += text.len() as u64;
         tune_mixer(&mut mind, &text, s.tune);
         let r = mind.learn_bulk(&text);
-        mind.teach_net(&text);
         let logos_open = s.logos_until.is_none_or(|u| read_bytes < u);
         if !logos_open && s.logos_sleep {
             mind.set_logos_sleep(None);
@@ -1244,6 +1277,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
                 run.learn(&text);
             }
         }
+        lessons.add(&mut mind, text);
         n_train += 1;
         train.chars += r.chars;
         since_sleep += r.chars;
@@ -1296,6 +1330,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             }
         }
     }
+    lessons.rest(&mut mind);
     mind.set_logos_keep(0);
     mind.set_exchange(None, 0);
     let train_units = mind.units_read();

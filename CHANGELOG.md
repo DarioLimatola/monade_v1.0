@@ -28,6 +28,9 @@ The numbered entries below retain their original release status.
 - `--net attention` (`learn`, `bench`): 8 heads choose among the last 8 words by key and
   question, whole numbers only, learned from the same error. A small gain on real text, about
   1.6 times the teaching time, 101 MB. `--net on` stays without it.
+- The network learns in bulk by eight copies at once, joined every 512 KB of text: the same
+  result on every machine. `cargo fast ...` runs `monade-run` built for this machine's
+  processor, with the same results.
 - `quick`: a paired measure in seconds, with and without the network and the thoughts.
 - Restored the joint wiring guard, active queries and context replay.
 - Added private Tensor8 archive, relevance, credit, ordering and index
