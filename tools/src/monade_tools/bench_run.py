@@ -59,7 +59,7 @@ def write_json(path: Path, data: dict) -> None:
 
 
 def build(repo: Path, out: Path) -> Path:
-    with (out / "build.log").open("w") as log:
+    with (out / "build.log").open("w", encoding="utf-8") as log:
         proc = subprocess.run(["cargo", "build", "--release", "--locked", "-p", "monade-run",
                                "--bin", "monade-run", "--message-format=json-render-diagnostics"],
                               cwd=repo, stdout=subprocess.PIPE, stderr=log, text=True, check=True)

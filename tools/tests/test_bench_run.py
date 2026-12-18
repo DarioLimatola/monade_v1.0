@@ -23,7 +23,7 @@ class BenchRunTest(unittest.TestCase):
             self.assertEqual(data["exit_code"], 7)
             self.assertFalse(data["timed_out"])
             self.assertGreater(data["wait4_maxrss_kib"], 0)
-            self.assertIn("failed", (out / "stderr.txt").read_text())
+            self.assertIn("failed", (out / "stderr.txt").read_text(encoding="utf-8"))
 
     @unittest.skipUnless(sys.platform == "linux", "Linux resource accounting")
     def test_audit_failure_never_launches_build(self):
@@ -38,7 +38,7 @@ class BenchRunTest(unittest.TestCase):
                     bench_run.run(corpus, out, 64, 1, 1, 5, [])
                 with self.assertRaises(FileExistsError):
                     bench_run.run(corpus, out, 64, 1, 1, 5, [])
-            report = json.loads((out / "manifest.json").read_text())
+            report = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(report["status"], "failed")
             self.assertEqual(report["sha256"]["split-audit.json"], bench_run.digest(out / "split-audit.json"))
             build.assert_not_called()

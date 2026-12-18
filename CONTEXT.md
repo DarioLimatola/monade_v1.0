@@ -232,7 +232,11 @@ Where 1.97.0 cannot be downloaded: `$env:RUSTUP_TOOLCHAIN = "stable"`.
 
 ## Sessions
 
-- R-P9-ROBUST on `recovery/pr9-active` adds hidden-pair and wiring tests,
+- 2026-12-18 — cleanup: all branches are merged into `main`; documentation no longer points
+  to the old branches; bench outputs removed from the root; Windows CI fixed (UTF-8 in the
+  tests of the Python tools).
+
+- R-P9-ROBUST (recovery work, now on `main`) adds hidden-pair and wiring tests,
   a noisy source trial and a Lean no-split lemma. See the [report](docs/v1/P9_ROBUST.md).
   The next proposed study is R-P9-BUDGET under WP5/D. Keep acquisition
   costs separate from target queries and retain Full search.
@@ -243,7 +247,7 @@ Where 1.97.0 cannot be downloaded: `$env:RUSTUP_TOOLCHAIN = "stable"`.
   The 12-label control ties the long run on terminal target queries.
   Full search remains in place.
 
-- R-P9-REUSE on `recovery/pr9-active` adds matched cache controls and a
+- R-P9-REUSE (recovery work, now on `main`) adds matched cache controls and a
   restartable frequency-learning pilot in an isolated example. Verified
   changes since the original handoff are in [PROGRESS.md](docs/v1/PROGRESS.md).
   The earlier entries below describe their own revisions.

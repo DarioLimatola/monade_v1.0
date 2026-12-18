@@ -9,9 +9,10 @@ Tesseract or an external language model.
 ## Current status
 
 The workspace package version is **0.9.11**. The [changelog](CHANGELOG.md)
-also tracks unreleased work. **Monade 1.0 is in development** on
-`recovery/pr9-active`. The current research milestone is checkpoint D,
-WP5, functional neurogenesis P9. This branch has no 1.0 release approval.
+also tracks unreleased work. **Monade 1.0 is in development** on `main`
+(the development, recovery and mixer-training branches were merged on
+2026-12-17). The current research milestone is checkpoint D, WP5,
+functional neurogenesis P9. There is no 1.0 release approval yet.
 
 | What you can run | Scope |
 | --- | --- |

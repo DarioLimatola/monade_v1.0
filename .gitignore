@@ -10,3 +10,6 @@
 /runs/
 /tools/.venv/
 __pycache__/
+
+# Outputs of bench and --per-work left in the repository folder: keep them in runs\
+/*.txt

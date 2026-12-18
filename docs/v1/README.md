@@ -2,7 +2,7 @@
 
 **WP5, checkpoint D.** The current P9 work is isolated in the
 [active_eval example](../../crates/monade-core/examples/active_eval.rs).
-This guide describes the `recovery/pr9-active` branch. The Cargo package
+This guide describes `main` (recovery work merged 2026-12-17). The Cargo package
 is 0.9.11. Experiments and unreleased changelog entries have their own
 history. The owner has not approved a 1.0 release.
 

@@ -1,11 +1,12 @@
 # Resume handoff — Monade 1.0
 
-## Recovery branch entry point
+## Entry point
 
-Check `recovery/pr9-active` for the latest verified work after `e25e6e7`.
-The original development baseline is in main. A later historical sequence
-was unavailable and the recovery work is documented separately. Verify
-ancestry and preserve any new edits before switching branches.
+`main` holds everything: the development baseline, the recovery work after
+`e25e6e7` (formerly `recovery/pr9-active`) and the mixer training (all
+merged 2026-12-17; the old branches no longer exist). A later historical
+sequence was unavailable and the recovery work is documented separately.
+Work on task branches from `main`.
 
 Start with [the guide](README.md), then follow the protocol below and the
 latest [progress](PROGRESS.md) and [board](BLACKBOARD.md) entries.
@@ -26,7 +27,7 @@ cargo test --locked -p monade-core --example wire_eval --example active_eval
 ```
 
 Use `bash scripts/check-recovery.sh` for the deterministic Linux audit.
-Continue from the recovery branch. Do not replay old handoff instructions
+Continue from `main`. Do not replay old handoff instructions
 over later commits.
 
 ## Original protocol

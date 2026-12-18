@@ -43,10 +43,10 @@ class FamilyComparison(unittest.TestCase):
             body = ("provenance  training BLAKE3 unavailable (checkpoint) · held BLAKE3 " + "a"*64 +
                     " · training 0 UTF-8 bytes\nvalidation  2 works · 4 characters · 2 units\n"
                     "  monade frozen-global 0.500  details\n" + f"frozen-file BLAKE3 {digest}\n")
-            report.write_text(body + source + source)
+            report.write_text(body + source + source, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "checkpoint provenance"):
                 read_run(score, report)
-            report.write_text(body + source)
+            report.write_text(body + source, encoding="utf-8")
             run = read_run(score, report)
             self.assertEqual(run.score_digest, digest)
             self.assertEqual(run.checkpoint["shared_held_keys"], 1)
@@ -58,14 +58,14 @@ class FamilyComparison(unittest.TestCase):
     def test_report_and_spaces_and_duplicate(self):
         with tempfile.TemporaryDirectory() as d:
             score, report = Path(d)/"scores", Path(d)/"report"
-            score.write_text(HEADER + "\na work.txt 4 131072\n")
+            score.write_text(HEADER + "\na work.txt 4 131072\n", encoding="utf-8")
             report.write_text("provenance  training BLAKE3 unavailable (checkpoint) · held BLAKE3 " + "a"*64 +
                               " · training 2 UTF-8 bytes\nvalidation  1 works · 4 characters · 2 units\n"
-                              "  monade frozen-global 0.500  details\n")
+                              "  monade frozen-global 0.500  details\n", encoding="utf-8")
             self.assertEqual(read_run(score, report).works, {"a work.txt": (4, 131072)})
-            score.write_text(score.read_text().replace("131072","65536"))
+            score.write_text(score.read_text(encoding="utf-8").replace("131072", "65536"), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "score disagrees"):
                 read_run(score, report)
-            score.write_text(score.read_text() + "a work.txt 4 131072\n")
+            score.write_text(score.read_text(encoding="utf-8") + "a work.txt 4 131072\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 read_run(score, report)

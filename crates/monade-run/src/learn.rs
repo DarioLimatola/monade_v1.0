@@ -157,6 +157,16 @@ pub fn learn(
                 m.mind.set_levels(monade_core::mixer::Levels::Two);
             }
         }
+        // A mind made with --mixer on (two levels, or a network) is never learned without it:
+        // the new works would add no contexts of words and no tuning.
+        let made_mixed =
+            m.mind.levels() != monade_core::mixer::Levels::One || m.mind.net() != Reads::Off;
+        if made_mixed && s.tune.is_none() {
+            return Err(
+                "this mind was made with --mixer on: use --mixer on again, or a new folder with --mind"
+                    .into(),
+            );
+        }
         // Not saved with the mind: said at every run.
         m.mind.set_mixer(s.tune.is_some());
         m.mind.set_words(s.tune.is_some());
@@ -345,6 +355,20 @@ mod tests {
                 "the saved network has its say"
             );
         }
+        // A mind made with --mixer on is not learned on without it.
+        let dir = base.join(format!("mind-{some:?}-None"));
+        let mind = Mutex::new(TrainingMind::load(&dir).unwrap());
+        std::fs::write(corpus.join("w60.txt"), "work 60: a new work. ".repeat(12)).unwrap();
+        let s = Settings {
+            memory: 64 << 20,
+            limit: None,
+            save_every: 1 << 20,
+            exclude: BTreeSet::new(),
+            tune: None,
+            net: None,
+        };
+        let refused = learn(&corpus, &dir, &mind, &s, &|_| {}, &AtomicBool::new(false));
+        assert!(refused.is_err_and(|e| e.contains("--mixer on")));
         let _ = std::fs::remove_dir_all(&base);
     }
 
