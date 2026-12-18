@@ -936,3 +936,43 @@ earlier entries because the table is larger now.
 
 Checks: 527 tests in release on Linux, formatting, Clippy with warnings as errors. Not run:
 Windows, Lean, the Python tools, the reference corpus. No independent review.
+
+## The tree of addresses (2026-12-18)
+
+`--net tree`: every word of the text read so far is filed under itself and under the first 4
+and 2 octal digits of its address, 8 digits that are the signs of the first 24 numbers of its
+learned vector; each place is the head of a chain back through the words filed there. After
+every word the tree brings back up to 8 words that followed the same word, then the words filed
+nearest to it, the most recent first, at most 32 steps back on a level. `--net tree-control`
+does the same on addresses drawn from the id. Integers only, no change to the saved network.
+
+How the words found should speak was measured first (`quick`, 3 MB of English technical
+documents, one run each):
+
+- As 8 more places of the attention, with keys, values and places of their own: no gain
+  (frozen 1.993 against 1.993, learning 1.489 against 1.488), 1.3 times the teaching time.
+- With the deepest level 8 digits instead of the word itself: the learned addresses put
+  different words together there, and the tree did worse than the drawn one.
+- As thoughts, stronger the nearer they were found (128, 64, 64, 32 ...): the gain below. This
+  is the engine.
+
+`quick`, 6.5 MB (407 training works, 40 validation works), bits per character:
+
+| Arm | Frozen | Learning | Teaching |
+|---|---|---|---|
+| attention among the words | 1.581 | 1.227 | 14.9 s |
+| and the tree of addresses | 1.553 | 1.220 | 17.7 s |
+| and the tree, drawn addresses | 1.552 | 1.220 | 13.1 s |
+
+Paired: tree against attention frozen -0.028 (-0.035 to -0.021, 38 of 40 works), learning -0.006
+(-0.008 to -0.005, 35 of 40). Learned against drawn addresses: 0.000 frozen and learning. At
+3 MB the same: -0.036 and -0.013, learned against drawn -0.000.
+
+So the gain comes from the word itself: what followed it earlier in the text (a recall, as a
+copy). The neighbours in the learned addresses add nothing measurable over neighbours drawn at
+random, on these texts of 8,192 characters. The semantic part of the tree is not shown to work.
+The teaching times differ by the two arms run at once on 4 cores, not by the tree, which only
+reads.
+
+Checks: 529 tests in release on Linux, `cargo all`. Not run: Windows, Lean, the Python tools,
+the reference corpus. No independent review.

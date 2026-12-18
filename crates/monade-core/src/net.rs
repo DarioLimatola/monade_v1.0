@@ -20,6 +20,15 @@
 //! the window. They speak to the mixer directly: how much of their force lies on each side of a
 //! decision (an informative word tends to return). As inputs of the network they gave nothing.
 //!
+//! - **The tree of addresses** ([`Reads::Tree`]): every word of the text read so far is filed in
+//!   a [`Finder`], under itself and under the first digits of its address: [`DIGITS`] octal
+//!   digits read from its own learned vector (three signs a digit), so that words the network
+//!   reads alike share a longer prefix, 1 way out of 8 at every step. After every word the
+//!   tree brings back up to [`FOUND`] of the words that followed the same word, then the words
+//!   filed nearest to it, earlier in the text. They speak to the mixer as the thoughts do,
+//!   stronger the nearer they were found. [`Reads::TreeControl`] is the control: the same tree
+//!   on addresses drawn from the id, which mean nothing.
+//!
 //! Integers only. Small steps are rounded by chance, from a counter: the same text always
 //! makes the same network, so encoder and decoder stay equal. Saved with the mind (arena `net`) when it is on.
 
@@ -29,6 +38,19 @@ pub const DIM: usize = 64;
 pub const WINDOW: usize = 8;
 /// The thoughts kept in mind.
 pub const THOUGHTS: usize = 32;
+/// The words brought back by the tree of addresses ([`Reads::Tree`]).
+pub const FOUND: usize = 8;
+/// The octal digits of an address (3 bits each).
+pub const DIGITS: u32 = 8;
+/// The levels the tree looks under, the nearest first: the word itself ([`EXACT`]), then the
+/// first digits of its address.
+const LEVELS: [u32; 3] = [EXACT, 4, 2];
+/// The level of the word itself.
+const EXACT: u32 = 0;
+/// The steps back along one level, at most.
+const STEPS: usize = 32;
+/// The words of a text the tree files, at most (then it starts again).
+const FILED: usize = 1 << 20;
 
 /// Vectors of words and vectors of decisions (each a power of two; ids and paths share them).
 const ROWS: usize = 1 << 17;
@@ -53,6 +75,29 @@ pub enum Reads {
     Thoughts,
     /// As [`Reads::Thoughts`], and the network chooses among the words (attention).
     Attention,
+    /// As [`Reads::Attention`], and the words found by the tree of addresses speak beside the
+    /// thoughts.
+    Tree,
+    /// The control of [`Reads::Tree`]: addresses drawn from the id, not learned.
+    TreeControl,
+}
+
+impl Reads {
+    /// Whether the thoughts speak beside the network.
+    pub fn thinks(self) -> bool {
+        matches!(
+            self,
+            Reads::Thoughts | Reads::Attention | Reads::Tree | Reads::TreeControl
+        )
+    }
+    /// Whether the network has the attention.
+    pub const fn attends(self) -> bool {
+        matches!(self, Reads::Attention | Reads::Tree | Reads::TreeControl)
+    }
+    /// Whether the tree of addresses brings words back.
+    pub fn finds(self) -> bool {
+        matches!(self, Reads::Tree | Reads::TreeControl)
+    }
 }
 
 const STATE_SHIFT: u32 = 3;
@@ -762,6 +807,98 @@ impl<T: Rows> Net<T> {
     }
 }
 
+impl<T: Rows> Net<T> {
+    /// The address of a word in the tree ([`DIGITS`] octal digits, the first in the lowest
+    /// bits): digit `l` is the signs of the numbers `3l`, `3l + 1`, `3l + 2` of its learned
+    /// vector. Words the network has learned to read alike share a longer prefix.
+    pub(crate) fn address(&self, id: u32) -> u32 {
+        let v = self.words.row(Input::word(id, 0).row());
+        let signs = v.iter().take(3 * DIGITS as usize).enumerate();
+        signs.fold(0, |a, (d, &x)| a | u32::from(x > 0) << d)
+    }
+}
+
+/// The address of the control ([`Reads::TreeControl`]): drawn from the id.
+pub(crate) fn drawn_address(id: u32) -> u32 {
+    (u64::from(id).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) as u32
+}
+
+/// The force of the word found in place `k` ([`Finder::find`]), as that of a thought.
+pub(crate) fn found_force(k: usize) -> u8 {
+    128 >> k.div_ceil(2)
+}
+
+/// The tree of addresses over the words of a text read so far: every word filed under itself
+/// and under the prefixes of its address ([`LEVELS`]), each the head of a chain back through
+/// the words filed under it. Integers only; what it finds depends on the text and the
+/// addresses.
+///
+/// ```
+/// use monade_core::net::{Finder, FOUND};
+/// let mut f = Finder::default();
+/// // "cat" (10) was followed by "sat" (20); "dog" (11, filed near "cat") comes, then "cat".
+/// for (id, address) in [(10, 0o7), (20, 0o2), (30, 0o5), (11, 0o7), (40, 0o3)] {
+///     f.file(id, address);
+/// }
+/// f.file(10, 0o7);
+/// // After "cat": what followed "cat" (the word itself first), then what followed "dog".
+/// assert_eq!(f.find()[..3], [20, 40, u32::MAX]);
+/// assert_eq!(f.find().len(), FOUND);
+/// ```
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Finder {
+    words: Vec<u32>,
+    /// For every word filed, the word filed before it at the same place, at every level.
+    before: Vec<[u32; LEVELS.len()]>,
+    /// The last word filed at a place (the key: level and word or prefix).
+    heads: std::collections::HashMap<u64, u32>,
+}
+
+impl Finder {
+    /// Files the word just read, with its address.
+    pub fn file(&mut self, id: u32, address: u32) {
+        if self.words.len() >= FILED {
+            *self = Finder::default();
+        }
+        let at = self.words.len() as u32;
+        let mut before = [FREE; LEVELS.len()];
+        for (l, (&digits, b)) in LEVELS.iter().zip(&mut before).enumerate() {
+            let key = match digits {
+                EXACT => u64::from(id) | 1 << 40,
+                _ => u64::from(address & ((1 << (3 * digits)) - 1)) | (l as u64) << 32,
+            };
+            *b = self.heads.insert(key, at).unwrap_or(FREE);
+        }
+        self.words.push(id);
+        self.before.push(before);
+    }
+
+    /// The words that followed the words filed nearest to the last one: the nearest level
+    /// first, the most recent first, each once ([`FREE`]: none).
+    pub fn find(&self) -> [u32; FOUND] {
+        let mut out = [FREE; FOUND];
+        let Some(last) = self.before.last() else {
+            return out;
+        };
+        let mut n = 0;
+        for (l, &start) in last.iter().enumerate() {
+            let mut at = start;
+            for _ in 0..STEPS {
+                if at == FREE || n == FOUND {
+                    break;
+                }
+                let next = self.words[at as usize + 1];
+                if !out[..n].contains(&next) {
+                    out[n] = next;
+                    n += 1;
+                }
+                at = self.before[at as usize][l];
+            }
+        }
+        out
+    }
+}
+
 fn noise(chance: &mut u64) -> &'static [u16] {
     &NOISE[(next(chance) >> 52) as usize..][..2 * DIM]
 }
@@ -789,6 +926,31 @@ fn next(x: &mut u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The tree: the word itself first, then the words near it, each once and at most
+    /// [`STEPS`] back on a level; the addresses are the signs of the learned vectors.
+    #[test]
+    fn the_tree_finds_what_followed() {
+        let mut f = Finder::default();
+        for i in 0..100u32 {
+            f.file(5, 0o1234_5670);
+            f.file(1000 + i, i);
+        }
+        f.file(5, 0o1234_5670);
+        let found = f.find();
+        assert_eq!(found[..2], [1099, 1098]);
+        assert!(found.iter().all(|&x| x != FREE && x > 1000));
+        let mut f = Finder::default();
+        f.file(1, 0o17);
+        f.file(2, 0o3);
+        f.file(3, 0o4417); // same first 2 digits as word 1, not 4
+        assert_eq!(f.find()[..2], [2, FREE]);
+        let n = Net::new(false);
+        let a = n.address(77);
+        assert!(a < 1 << (3 * DIGITS) && a == n.address(77));
+        assert_ne!(drawn_address(1), drawn_address(2));
+        assert!((0..FOUND).all(|k| found_force(k) > 0));
+    }
 
     #[test]
     fn thoughts_follow_their_rules() {

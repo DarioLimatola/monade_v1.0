@@ -348,7 +348,7 @@ mod tests {
         let some = Some(bench::TUNE_DEFAULT);
         let (born, taught) = (cost(Some(0), None), cost(some, None));
         assert!(taught < born, "{taught} against {born}");
-        for net in [Reads::Thoughts, Reads::Attention] {
+        for net in [Reads::Thoughts, Reads::Attention, Reads::Tree] {
             assert_ne!(
                 cost(some, Some(net)),
                 taught,
