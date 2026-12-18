@@ -6,7 +6,7 @@ Helpers change; this file stays.
 For 1.0 work start with the [resume handoff](docs/v1/RESUME_HANDOFF.md).
 The [documentation guide](docs/v1/README.md) distinguishes historical
 baselines, approved directions and current evidence. The package version
-in Cargo.toml is 0.9.11. The 1.0 project remains experimental.
+in Cargo.toml is 1.0.0-alpha.1: Monade 1.0, experimental, not yet released.
 
 ## Guiding principle (the author's)
 
