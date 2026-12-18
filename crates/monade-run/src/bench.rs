@@ -461,6 +461,11 @@ fn describe_logos(p: &monade_core::logos::Verified) -> String {
         ),
         None => "no words".to_string(),
         Some(0) => format!("words {} back", pos.join(",")),
+        Some(&d) if d >= 4 => format!(
+            "network addresses at {} digits {} back",
+            [1, 2, 4, 8][usize::from(d - 4) & 3],
+            pos.join(",")
+        ),
         Some(d) => format!("concepts at {d} digits {} back", pos.join(",")),
     };
     format!(

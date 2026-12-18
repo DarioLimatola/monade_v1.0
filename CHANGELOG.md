@@ -37,6 +37,10 @@ The numbered entries below retain their original release status.
   the same first digits of their address (the signs of their learned vectors), earlier in the
   text; they speak to the mixer as the thoughts do. `--net tree-control`: the same tree on
   addresses drawn from the id. Saved minds with `attention` are unchanged.
+- Logos reads what the network learned: `word(p, k)` with `k = 4 … 7` is the first 1, 2, 4 or
+  8 digits of the word's address in the network. The search tries 288 more candidates (1,044
+  in all), the addresses of 1 or 2 words; without the network they give no context. The golden
+  search changed only by the candidates tried and the price of a choice: the same programs.
 - Restored the joint wiring guard, active queries and context replay.
 - Added private Tensor8 archive, relevance, credit, ordering and index
   controls. The matched comparison rejects automatic archive admission.

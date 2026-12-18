@@ -24,7 +24,9 @@
 //! | CALL | `return mix(a ^ b)` | `return mix(a ^ b)` if `c ≠ 0`, else no context | — | — |
 //!
 //! `word(p, k)` is the vector of the word `p` places back (0: the last one): with `k = 0` its
-//! identity, with `k = 1 … 3` the first `k` digits of its concept. A word, a concept, a tail or
+//! identity, with `k = 1 … 3` the first `k` digits of its concept, with `k = 4 … 7` the first
+//! 1, 2, 4 or 8 digits of its address in the network ([`Window::addresses`]): what the network
+//! learned of the word, read by Logos. A word, a concept, a tail or
 //! a group that is missing gives no context (as the contexts of words of the mind).
 //! `source(k)` (B3, the plane of concepts): `k = 0` the group of the last 8 words, `1` the group
 //! before it (8 words back), `2` the language of the last words.
@@ -62,6 +64,10 @@ pub const SALT: u64 = 0xc2b2_ae3d_27d4_eb4f;
 const SEED: u64 = crate::mind::SEED;
 /// The concepts flag of a word read by digits (as the contexts of concepts of the mind).
 const CONCEPT_FLAG: u32 = 0x8000_0000;
+/// The flag of a word read by the digits of its address in the network.
+const ADDRESS_FLAG: u32 = 0xA000_0000;
+/// The digits of the address read by `word(p, k)`, `k = 4 … 7`.
+const ADDRESS_DIGITS: [u32; 4] = [1, 2, 4, 8];
 
 /// The window a program reads: the last words (0: the last one), the tail, the group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +76,9 @@ pub struct Window {
     pub ids: [u32; 8],
     /// Their concepts (semantic octal addresses; `u16::MAX`: none).
     pub concepts: [u16; 8],
+    /// Their addresses in the network: 8 octal digits, the first in the lowest bits, read from
+    /// the vectors it learned (`u32::MAX`: none, as without the network).
+    pub addresses: [u32; 8],
     /// How many words are in the window (0 … 8).
     pub len: u8,
     /// The last unit if it was not a word, else `u32::MAX - 1`.
@@ -88,6 +97,7 @@ impl Default for Window {
         Window {
             ids: [0; 8],
             concepts: [u16::MAX; 8],
+            addresses: [u32::MAX; 8],
             len: 0,
             tail: u32::MAX - 1,
             group: None,
@@ -308,9 +318,6 @@ pub fn verify(code: &[Instr]) -> Result<Verified, LogosError> {
             },
             (LogosOp::Gen, 2) => Op::Zero { d },
             (LogosOp::Load, m @ (0 | 1)) => {
-                if k > 3 {
-                    return Err(LogosError::Operand);
-                }
                 if m == 1 {
                     read(d)?;
                 }
@@ -444,11 +451,21 @@ impl Verified {
                     if pos >= usize::from(w.len) {
                         return None;
                     }
-                    let x = if digits == 0 {
-                        w.ids[pos]
-                    } else {
-                        let a = w.concepts[pos];
-                        u32::from(crate::concepts::prefix(a, digits)) | CONCEPT_FLAG
+                    let x = match digits {
+                        0 => w.ids[pos],
+                        1..=3 => {
+                            let a = w.concepts[pos];
+                            u32::from(crate::concepts::prefix(a, digits)) | CONCEPT_FLAG
+                        }
+                        _ => {
+                            let a = w.addresses[pos];
+                            if a == u32::MAX {
+                                return None;
+                            }
+                            let n = ADDRESS_DIGITS[(digits - 4) as usize & 3];
+                            let prefix = a & ((1 << (3 * n)) - 1);
+                            prefix | (n - 1) << 24 | ADDRESS_FLAG
+                        }
                     };
                     let v = unit_vector(x).rotate_left(rot);
                     r[d] = if xor { r[d] ^ v } else { v };
@@ -601,6 +618,16 @@ pub fn candidates() -> Vec<Vec<Instr>> {
                 if code.len() <= MAX_LEN {
                     out.push(code);
                 }
+            }
+        }
+    }
+    // What the network learned: the addresses of 1 or 2 words (after the others, so that
+    // their salts do not change).
+    for s in sets.iter().filter(|s| s.len() <= 2) {
+        for digits in 4..8u8 {
+            for tail in [true, false] {
+                let salt = SALT0 + out.len() as u32;
+                out.push(words_program(s, digits, tail, salt));
             }
         }
     }
@@ -1205,10 +1232,13 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    /// 2026-12-18: 288 candidates that read the addresses of the network were added. On the
+    /// rule buffer (no addresses) the same programs are found; only the candidates tried and
+    /// the price of a choice (log2 K, K from 756 to 1044) change.
     const GOLDEN_SEARCH: [u64; 3] = [
-        0x5e46_3bed_5bd2_b500,
-        0xfeae_b39a_7343_c8e6,
-        0xc2ae_2822_5b8c_4dbe,
+        0xbb50_535c_d3a8_fea5,
+        0xfc13_4aa8_fb59_d141,
+        0x539e_a2d6_ead2_631c,
     ];
 
     #[test]
@@ -1244,9 +1274,31 @@ mod tests {
         // A mode the operator does not have; operands out of range.
         let perm3 = Instr::new(LogosOp::Perm, 3, [0; 5], 0);
         assert_eq!(verify(&[gen, perm3, ret]), Err(LogosError::Mode(1, 3, 3)));
-        let deep = Instr::new(LogosOp::Load, 0, [0, 0, 0, 0, 4], 0);
+        let deep = Instr::new(LogosOp::Load, 3, [0, 0, 0, 0, 3], 0);
         assert_eq!(verify(&[deep, ret]), Err(LogosError::Operand));
         assert!(verify(&[gen, ret]).is_ok());
+    }
+
+    /// The addresses of the network: read by their first 1, 2, 4 or 8 digits; none, no
+    /// context; words that share the digits read give the same key.
+    #[test]
+    fn addresses_are_read_by_their_digits() {
+        let key = |k: u8, a: u32| {
+            let p = verify(&words_program(&[0], k, false, 5)).unwrap();
+            let mut w = Window {
+                len: 1,
+                ..Window::default()
+            };
+            w.addresses[0] = a;
+            p.run(&w)
+        };
+        assert_eq!(key(4, u32::MAX), None);
+        assert_eq!(key(4, 0o12), key(4, 0o72));
+        assert_ne!(key(5, 0o12), key(5, 0o72));
+        assert_eq!(key(6, 0o7654_3210), key(6, 0o1111_3210));
+        assert_ne!(key(7, 0o7654_3210), key(7, 0o1111_3210));
+        assert_ne!(key(4, 0o2), key(5, 0o2));
+        assert!(key(7, 0o7654_3210).is_some());
     }
 
     #[test]
@@ -1587,8 +1639,9 @@ mod tests {
     #[test]
     fn the_candidates_verify() {
         let c = candidates();
-        // The last 6 words with the tail do not fit in 8 instructions.
-        assert_eq!(c.len(), 95 * 8 - 4);
+        // The last 6 words with the tail do not fit in 8 instructions; then the addresses of
+        // the network for the 36 sets of 1 or 2 words.
+        assert_eq!(c.len(), 95 * 8 - 4 + 36 * 8);
         assert!(c.iter().all(|p| verify(p).is_ok()));
     }
 
