@@ -1,10 +1,10 @@
 # Changelog
 
-## Monade 1.0 development, unreleased
+## 1.0.0-alpha.1 — Monade 1.0, in development
 
 The [progress log](docs/v1/PROGRESS.md) records work after the `e25e6e7`
 development baseline; all branches were merged into `main` on 2026-12-17.
-Cargo package metadata remains at 0.9.11.
+The package version is 1.0.0-alpha.1 (it was 0.9.11 until 2026-12-18).
 The numbered entries below retain their original release status.
 
 - **The concepts are saved with the mind (arena `concepts`, optional, 2026-12-18).** The
