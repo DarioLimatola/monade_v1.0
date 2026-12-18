@@ -1,11 +1,12 @@
 # Resume handoff — Monade 1.0
 
-## Recovery branch entry point
+## Entry point
 
-Check `recovery/pr9-active` for the latest verified work after `e25e6e7`.
-The original development baseline is in main. A later historical sequence
-was unavailable and the recovery work is documented separately. Verify
-ancestry and preserve any new edits before switching branches.
+`main` holds everything: the development baseline, the recovery work after
+`e25e6e7` (formerly `recovery/pr9-active`) and the mixer training (all
+merged 2026-12-17; the old branches no longer exist). A later historical
+sequence was unavailable and the recovery work is documented separately.
+Work on task branches from `main`.
 
 Start with [the guide](README.md), then follow the protocol below and the
 latest [progress](PROGRESS.md) and [board](BLACKBOARD.md) entries.
@@ -26,14 +27,14 @@ cargo test --locked -p monade-core --example wire_eval --example active_eval
 ```
 
 Use `bash scripts/check-recovery.sh` for the deterministic Linux audit.
-Continue from the recovery branch. Do not replay old handoff instructions
+Continue from `main`. Do not replay old handoff instructions
 over later commits.
 
 ## Original protocol
 
 Updated 2026-12-10 after owner-approved O1–O10, N1–N8, X1–X8 (ADG), B1–B9 (Critica), P1–P12 (recursive neural contracts). This is an execution handoff, not evidence that any Rust work is complete. Monade only. One integrated release, incremental verified checkpoints. No main merge or release without owner approval.
 ## Recover before modifying
-Inspect git status, current branch, local commits, prior task/PR patches, remote develop and worktree changes. Fetch if available, reconcile latest docs safely, preserve all previous work, avoid destructive reset/force-push/duplicate changes. If remote access or prior session data is unavailable, state the precise blocker, preserve accessible work, and proceed on independent tasks using available specifications; do not pretend synchronization happened. Do not assume PROGRESS historical entries reflect actual current status. Use actual commit and test evidence. Run missing cargo test --workspace --locked and cargo check --workspace --locked; record environment, command, status and any blocker. Inspect recent fixes before implementing old review recommendations.
+Inspect git status, current branch, local commits, prior task/PR patches, remote main and worktree changes. Fetch if available, reconcile latest docs safely, preserve all previous work, avoid destructive reset/force-push/duplicate changes. If remote access or prior session data is unavailable, state the precise blocker, preserve accessible work, and proceed on independent tasks using available specifications; do not pretend synchronization happened. Do not assume PROGRESS historical entries reflect actual current status. Use actual commit and test evidence. Run missing cargo test --workspace --locked and cargo check --workspace --locked; record environment, command, status and any blocker. Inspect recent fixes before implementing old review recommendations.
 ## Reading order and authority
 AGENTS.md, docs/design/constitution.md, docs/spec/bits-v1.md, historical structure-v8.md/grammar.md, docs/v1/DECISIONS.md, COUNCIL_RESOLUTIONS.md, PLAN.md, RECURSIVE_NEURAL_CONTRACTS.md, NEURAL_LEARNING_COUNCIL.md, NEURAL_ENGINE.md, XOR_DIFFERENTIAL_GEOMETRY.md, CRITICA.md, COGNITIVE_ARCHITECTURE_ADDENDUM.md, LUDUS_SPEC_V2_ORIGINAL.txt, ARCHITECTURE.md, LOGOS_V2.md, COGNITIVE_MEMORY.md, RELATIONAL_MEMORY.md, PERCEPTION.md, FORMAL_VERIFICATION.md, SCALING_EXPERIMENT.md, RESEARCH_FRONTIERS.md, REVIEW.md, CODE_REVIEW_FULL.md, TEST_SUITE.md, BLACKBOARD.md, PROGRESS.md. Read relevant historical design sources too. Reconcile by content: historical D namespace differs from review D; O/N/X/B/P directions approved but exact numerical rules/ABI parameters remain experimental. D34 F polymorphic, Logos 3+2 opcode/mode; no new global family ABI. Author-only constitution unchanged; no Tesseract prerequisite.
 ## Execution order (not a replacement for PLAN)

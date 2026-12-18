@@ -6,17 +6,17 @@ encodes and decodes losslessly, and saves a mind across sessions.
 It uses integer arithmetic. The research examples run locally without
 Tesseract or an external language model.
 
-## Current status
+## Status: Monade 1.0, alpha
 
-The workspace package version is **0.9.11**. The [changelog](CHANGELOG.md)
-also tracks unreleased work. **Monade 1.0 is in development** on
-`recovery/pr9-active`. The current research milestone is checkpoint D,
-WP5, functional neurogenesis P9. This branch has no 1.0 release approval.
+Version **1.0.0-alpha.1**, in development on `main`. The current research
+milestone is checkpoint D, WP5, functional neurogenesis P9. Everything
+built so far is in the [changelog](CHANGELOG.md) and in the
+[development log](docs/v1/PROGRESS.md).
 
 | What you can run | Scope |
 | --- | --- |
-| `learn`, `read`, `predict`, `sleep`, `stats` | Persistent text model, learned context counts and predictive mixing |
-| `bench` | Frozen, prequential and lossless comparisons, including configurable word, concept, Logos and Exchange experiments |
+| `learn`, `read`, `predict`, `sleep`, `stats` | Persistent text model: `learn` trains and saves the whole mind (contexts, octal mixer, concepts, Logos, optional network) |
+| `bench`, `quick` | `bench`: frozen, prequential and lossless measures of a saved mind (only measures); `quick`: the daily paired measure |
 | `specchio` | Local browser interface |
 | `ask`, `reason` | Bounded evidence queries over a supplied document |
 | `active_eval` | Isolated Tensor8 experiments on finite programs, including a restartable synthetic curriculum |
@@ -27,21 +27,18 @@ training pass brought total labels from 1,211 to 1,180. With noisy
 training labels the total rose to 1,226. Exact search retained every
 fitting program and abstained on 1,176 of 6,912 held bits.
 
-The predictive mixer and experimental controller have separate roles.
+The predictive mixer and the experimental controller have separate roles.
 P9 experiments leave the production mind, codec and saved generations
 unchanged. A million synthetic training episodes in an example do not
 train a conversational model.
 
-Start with the [documentation guide](docs/v1/README.md), the
-[development log](docs/v1/PROGRESS.md) and the [roadmap](docs/v1/PLAN.md).
-Contributors should also read [CONTEXT.md](CONTEXT.md) and
-[AGENTS.md](AGENTS.md).
+Start with the [documentation guide](docs/v1/README.md) and the
+[roadmap](docs/v1/PLAN.md). Contributors should also read
+[CONTEXT.md](CONTEXT.md) and [AGENTS.md](AGENTS.md).
 
-## Run the latest checkpoint
+## Run the P9 experiments
 
-From the repository root with Rust 1.97.0, use PowerShell or a POSIX shell.
-
-```sh
+```powershell
 cargo run --locked -p monade-run -- --help
 cargo test --locked -p monade-core --example wire_eval --example active_eval
 cargo run --locked --release -p monade-core --example active_eval -- --robust
@@ -50,45 +47,25 @@ cargo run --locked --release -p monade-core --example active_eval -- --robust
 The [robustness report](docs/v1/P9_ROBUST.md) explains the output,
 training costs and limitations. Use `--academia` with the
 [Academia report](docs/v1/P9_ACADEMIA.md) to interpret the rows
-and resume any of the twelve saved stages. The earlier [P9 reuse
-study](docs/v1/P9_REUSE.md) covers the separate `--reuse` and `--curve`
-experiments.
+and resume any of the twelve saved stages. The [P9 reuse
+study](docs/v1/P9_REUSE.md) covers `--reuse` and `--curve`.
 
 ## Text engine
 
-The context model uses runs of up to eight letters or digits, or one
-other character per unit. It backs off through contexts of up to eight
-units with escape and exclusion. A bounded partitioned table stores
-links and branches into 1:8 trees. Other components also use memory.
-The benchmark can combine predictions with an integer mixer. The range
-coder checks reconstruction with a separate decoder.
+Units are runs of up to eight letters or digits, or one other character.
+Contexts of up to eight units, with escape and exclusion, live in a
+bounded partitioned table whose large contexts branch into 1:8 trees.
+An integer octal mixer joins the predictions (units, words, concepts,
+Logos programs, optionally a network of whole numbers). The range coder
+checks every code with a separate decoder. The saved mind keeps its
+mixer, its programs, its network and its concepts.
 
-## Historical 0.9.7 measurements
-
-The author's PC used held-out fingerprint `a850a0d8ed79813f` in the
-[0.9.7 protocol](prereg/v0.9.7.md). Values are bits per character.
-Lower values mean fewer bits.
-
-| | 0.9.6 | 0.9.7 |
-|---|---|---|
-| monade after training | 1.941 | **1.831** |
-| monade frozen | 2.104 | 1.997 |
-| monade cold (decoded identical) | 2.134 | 2.030 |
-| plain PPM | 2.063 | 2.063 |
-| gzip -9 | 2.735 | 2.735 |
-| xz -9e | 2.150 | 2.150 |
-| zstd -19 | 2.181 | 2.181 |
-| PPMd (7-Zip) | 1.877 | 1.877 |
-
-These figures describe that historical run only. The table predates
-the current split between cold benchmarks.
-
-## Current benchmark modes
+## Benchmark modes
 
 `bench` assigns each work by its path hash modulo ten. Buckets 0–1
 are sealed test data reserved for the author. Bucket 2 is validation
 and buckets 3–9 are training. Keep the corpus and training prefix fixed
-for comparisons.
+for comparisons; compare two runs with `compare` on their `--per-work` files.
 
 | Output | Conditions |
 | --- | --- |
@@ -117,22 +94,32 @@ cargo run --release -p monade-run -- specchio       # the interface (or double c
 cargo run -p monade-run -- show                     # point 0 and the specifications
 ```
 
-The historical reference command assumes the corpus at `C:\monade-data\ref-0.9.6`.
-Running it on current code measures this revision.
+The reference corpus is `C:\monade-data\ref-0.9.6` (fixed in `prereg\v0.9.7.md`, so
+numbers compare across versions). Keep outputs in `runs\`.
 
 ```powershell
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
 cargo run --release -p monade-run -- quick --corpus C:\monade-data\ref-0.9.6   # seconds: the mixer with and without the network
-cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --memory 1 --held 2 --limit 20 | Tee-Object runs\ref-0.9.7.txt
+cargo run --release -p monade-run -- learn --corpus C:\monade-data\ref-0.9.6 --mind C:\monade-data\mente-ref --memory 1 --limit 20 | Tee-Object runs\ref-1.0-learn.txt
+cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --mind C:\monade-data\mente-ref --memory 1 --held 2 | Tee-Object runs\ref-1.0.txt
 ```
+
+Two modes: `learn` trains and saves (never reads validation or test), `bench` only
+measures a saved mind (`--mind` is required; it never trains or saves). A new folder
+given to `learn` gets the whole training (octal mixer, words, concepts, Logos) with the
+same flags `bench` took before (`--concepts`, `--logos`, `--exchange`, `--net`, ...); a
+folder that has a mind goes on reading the works not read yet. For an A/B experiment:
+one `learn` per variant into its own folder, then `bench --mind ... --per-work` and
+`compare`.
 
 These commands use the saved mind in `mind\`.
 
 ```powershell
-cargo run --release -p monade-run -- learn                         # reads the training works of <data>\corpus (resumable)
-cargo run --release -p monade-run -- learn --mixer on            # the same, also teaching the octal mixer (measure it with bench --mind M --mixer on --words yes)
-cargo run --release -p monade-run -- learn --mixer on --net on   # also the network and the thoughts (experimental, saved with the mind)
-cargo fast learn --mixer on --net on      # `cargo fast` = the same command, built for this processor: faster, same results
+cargo run --release -p monade-run -- learn --limit 20             # a new mind: the whole training on 20 MB of <data>\corpus, saved
+cargo run --release -p monade-run -- learn --limit 80             # the same mind reads 80 MB more (resumable)
+cargo run --release -p monade-run -- learn --mind m2 --net on     # a new mind with the network and the thoughts (experimental)
+cargo fast learn --mind m2 --net on       # `cargo fast` = the same command, built for this processor: faster, same results
+cargo run --release -p monade-run -- bench --mind mind --held 2   # measures the saved mind
 cargo run --release -p monade-run -- read libro.txt                # reads one file
 cargo run --release -p monade-run -- predict "Nel mezzo del "      # the 8 best next units
 cargo run --release -p monade-run -- predict "Nel mezzo del " --length 20
@@ -158,18 +145,17 @@ Record the actual compiler version if you use it.
 
 ## Reproducing the benchmark word window
 
-A saved benchmark mind contains the unit history. Its transient word window and concept lexicon are external. The following example restores the window from the training works in a bench checkpoint. Use a fresh output directory and keep the corpus unchanged.
+A saved mind contains the unit history and its concepts. Its transient word window is not saved. The following example restores the window from the training works recorded by `learn`; the numbers are then the same as a training measured in one run (tested). Use a fresh output directory and keep the corpus unchanged.
 
 ```bash
 cargo build --release --locked -p monade-run
 runner=target/release/monade-run
-"$runner" bench --corpus corpus --memory-mb 64 --save mind --concepts yes --groups yes --per-work first.csv > first.log
-window=$(awk '/^window +BLAKE3/ {print $3}' first.log)
-"$runner" bench --corpus corpus --memory-mb 64 --mind mind --concepts yes --groups yes --replay-window "$window" --per-work replay.csv > replay.log
-cmp first.csv replay.csv
+"$runner" learn --corpus corpus --memory-mb 64 --mind mind --concepts yes --groups yes > learn.log
+window=$(awk '/^window +BLAKE3/ {print $3}' learn.log)
+"$runner" bench --corpus corpus --memory-mb 64 --mind mind --replay-window "$window" --per-work replay.csv > replay.log
 ```
 
-The optional replay reads the ordered training prefix recorded by `bench --save`. It checks the training digest and rebuilt window before scoring. The checkpoint remains unchanged. A missing ledger, a changed prefix or a different window prevents replay. Use the same concept settings when refitting the external lexicon. The window digest covers only the training prefix and transient window. Check the per-work comparison separately, especially when using adaptive concept layouts. With ordinary `--mind`, fitting the lexicon and replaying the window each require an explicit option.
+The optional replay reads the ordered training prefix recorded by `learn`. It checks the training digest and rebuilt window before scoring. The checkpoint remains unchanged. A missing ledger, a changed prefix or a different window prevents replay. Use the same concept settings as the saved run. The window digest covers only the training prefix and transient window. Check the per-work comparison separately, especially when using adaptive concept layouts. With ordinary `--mind`, the saved concepts are used; fitting a new lexicon and replaying the window each require an explicit option.
 
 ## Experimental evidence queries
 

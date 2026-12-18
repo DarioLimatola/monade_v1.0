@@ -27,7 +27,7 @@ use monade_core::net::Reads;
 use monade_core::origin::{Draft, State};
 use monade_core::specs::Specs;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 use store::StoreError;
@@ -44,10 +44,10 @@ USAGE
   monade-run predict TEXT [--mind M] [--length N] [--mixer on|off]
   monade-run sleep   [--mind M]
   monade-run stats   [--mind M]
-  monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE] [--mixer on|off] [--tune-mixer KB] [--net on|attention|tree|tree-control|words|off]
+  monade-run learn   [--corpus C] [--mind M] [--exclude FILE] [the training flags of bench: --limit MB --memory GB --mixer --concepts --logos ...]
   monade-run specchio [--port P] [--open no] [--runs R] [--mind M] [--mixer on|off]
   monade-run quick   [--corpus C] [--limit MB]
-  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8] [--net on|attention|tree|tree-control|words|off]
+  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8] [--net on|attention|tree|tree-control|words|off]
   monade-run bench   [--corpus C] --mind M [--replay-window HASH] [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
   monade-run bench   [--corpus C] --write-held FILE
   monade-run compare A B
@@ -67,7 +67,7 @@ USAGE
   read     the mind reads a UTF-8 file: predicts every unit, measures the surprise,
            learns; prints bits per character and saves the mind;
            --mixer on: with the octal mixer, not the vote (also for `predict` and
-           `specchio`; for a mind made by `learn --mixer on`; default off)
+           `specchio`; for a mind made by `learn` with the mixer; default off)
   predict  the 8 best candidates for what follows TEXT; with --length N, the
            continuation of N units (the mind does not learn)
   sleep    tidies the mind: no score is lowered; unreliable contexts are removed; only
@@ -75,24 +75,26 @@ USAGE
            deleted (from the lowest score up) until it is at most 75% full; each
            deleted link leaves a scar and comes back only at its second sighting
   stats    what is in the mind
-  learn    first the self-test (the checks of `check`; if one fails, nothing runs);
-           then the mind reads the training works of corpus C (never validation or test),
-           saving as it goes; resumable (the works read are saved with the mind);
-           the table of contexts has GB gigabytes (default 6, fixed): when full the weakest
-           records give way; 8 threads learn, one per partition;
-           reads .txt and .txt.zst (the corpus of `tools corpus build`);
-           --limit MB: at most MB megabytes in this run (a new run goes on from there,
-           so runs of 20, 80, 400 MB make a mind of 500 MB);
+  learn    the learning mode: trains a mind and saves it in M; never reads validation
+           or test; first the self-test (the checks of `check`; if one fails, nothing runs).
+           A new M: the whole training of bench (octal mixer, contexts over words,
+           concepts, Logos, by the same flags and defaults: --limit MB, --memory GB
+           (default 3), --concepts, --logos, --net ...), saved with the list of the works
+           read; no held-out work is measured (then `bench --mind M`).
+           An M that has a mind: it reads the training works not read yet, saving as it
+           goes (runs of 20, 80, 400 MB make a mind of 500 MB); levels, concepts and
+           programs of Logos stay as chosen when it was made (their flags are refused);
+           the mixer is taught as when it was made; --mixer off: units only.
+           Reads .txt and .txt.zst (the corpus of `tools corpus build`);
            --exclude FILE: never reads the works whose key is listed in FILE (one per
            line, as written by `bench --write-held`); the key of a work is the Wikidata
            id in its file name (Q and digits, between non-alphanumeric characters), else
-           its file name without .txt / .txt.zst; says how many works were skipped;
-           --mixer on: a mind for the octal mixer (contexts over words, the mixer taught
-           on the first KB of every work, see --tune-mixer in bench);
-           --net on|attention (with --mixer on): also the network beside the contexts (experimental),
-           saved with the mind (34 MB; with attention 101) and then used by every command with --mixer on.
-           An older Monade refuses a mind that has it
-  bench    first the self-test, as `learn` (not with --write-held);
+           its file name without .txt / .txt.zst; says how many works were skipped.
+           An older Monade refuses a mind that has the network
+  bench    the benchmark mode: measures, never saves (to train and save: learn);
+           --mind M measures the mind saved by learn; without --mind, an experiment:
+           a mind trained in memory, measured, then thrown away;
+           first the self-test, as `learn` (not with --write-held);
            bits per character on the held-out works of corpus C (folder of .txt,
            one work per file; default: <data>\\corpus, made by `tools library export`) against gzip; validation split unless --unseal yes
            (the sealed test split: only the author opens it); sleeps every K
@@ -112,18 +114,15 @@ USAGE
            of each order along the training text (phase 0 of the memory plan);
            --redundant skip: a measure (0.9.12): the mixer leaves out the single
            contexts whose unit is their parent's first guess, as if pruned;
-           --mind M: reuse saved mixer levels and Logos. The lexicon is external:
-           default off for a loaded mind; --concepts yes|exact|control explicitly
-           fits a new one from the training split. --logos no disables saved programs.
-           Without --words, the loaded run enables word contexts for saved programs;
-           --words no disables them unless explicitly fitting concepts.
+           --mind M: reuse saved mixer levels, Logos and concepts (arena `concepts`;
+           a mind saved before has none: concepts off); --concepts yes|exact|control
+           explicitly fits a new lexicon from the training split. --logos no disables
+           saved programs. Without --words, the loaded run enables word contexts for
+           saved programs and concepts; --words no disables them unless explicitly
+           fitting concepts.
            --replay-window HASH with --mind reconstructs the transient word window
            from the ordered bench training prefix. Use the window BLAKE3 from the
            training report and the original word and concept options.
-           --save M: saves the trained mind in M right after training, before any
-           held-out work is read, with the list of the works learned, as a new
-           generation (the previous one is kept; a lost or corrupt mind in M is
-           refused, never overwritten);
            --mixer on|off: code with the octal mixer instead of the vote with
            escapes (0.9.8, test T4; default on);
            --tune-mixer KB: before a training work is learned in bulk, the mixer learns
@@ -138,7 +137,7 @@ USAGE
            with a fingerprint (same fingerprint = same bytes = comparable numbers);
            --mind M: no training: starts from the mind saved in M (made by `learn`)
            and measures the same held-out works; M is never written (not with
-           --limit, --sleep-every or --save); --memory then bounds only the cold minds;
+           --limit or --sleep-every); --memory then bounds only the cold minds;
            --write-held FILE: writes the keys of the validation and test works of C
            (Wikidata id, else file stem; sorted, one per line) to FILE and stops,
            without training or measuring (the list for `learn --exclude`)
@@ -326,6 +325,53 @@ impl Args {
 }
 
 /// Runs one command; `now` is the UTC time, `YYYY-MM-DDTHH:MM:SSZ`.
+/// The flags of a training, the same for `learn` (a new mind) and for `bench` (a mind trained
+/// in memory for an experiment, never saved).
+const TRAINING_FLAGS: &[&str] = &[
+    "sleep-every",
+    "limit",
+    "memory",
+    "memory-mb",
+    "mixer",
+    "words",
+    "concepts",
+    "concept-words",
+    "concept-mb",
+    "concept-reorganize",
+    "groups",
+    "tune-mixer",
+    "census",
+    "redundant",
+    "levels",
+    "logos",
+    "logos-mb",
+    "exchange",
+    "logos-mutate",
+    "logos-sleep",
+    "concept-logos",
+    "consolidate",
+    "logos-until",
+    "net",
+];
+
+/// The flags of the training only: `learn` takes them, `bench` (a saved mind) refuses them.
+const LEARN_ONLY: &[&str] = &[
+    "save",
+    "sleep-every",
+    "limit",
+    "census",
+    "tune-mixer",
+    "levels",
+    "logos-mb",
+    "exchange",
+    "logos-mutate",
+    "logos-sleep",
+    "concept-logos",
+    "consolidate",
+    "logos-until",
+    "concept-reorganize",
+];
+
 pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
     let today = &now[..10.min(now.len())];
     let Some((command, rest)) = args.split_first() else {
@@ -375,61 +421,26 @@ pub(crate) fn run(args: &[String], now: &str) -> Result<String, CliError> {
             specchio_command(&a)
         }
         "learn" => {
-            a.only(
-                &[
-                    "corpus",
-                    "mind",
-                    "memory",
-                    "limit",
-                    "exclude",
-                    "mixer",
-                    "tune-mixer",
-                    "net",
-                ],
-                0,
-            )?;
+            let mut flags = vec!["corpus", "mind", "exclude"];
+            flags.extend_from_slice(TRAINING_FLAGS);
+            a.only(&flags, 0)?;
             learn_command(&a)
         }
         "bench" => {
-            a.only(
-                &[
-                    "corpus",
-                    "sleep-every",
-                    "limit",
-                    "save",
-                    "unseal",
-                    "near",
-                    "memory",
-                    "held",
-                    "mind",
-                    "write-held",
-                    "mixer",
-                    "words",
-                    "concepts",
-                    "concept-words",
-                    "concept-mb",
-                    "concept-reorganize",
-                    "groups",
-                    "per-work",
-                    "frozen-workers",
-                    "replay-window",
-                    "tune-mixer",
-                    "memory-mb",
-                    "census",
-                    "redundant",
-                    "levels",
-                    "logos",
-                    "logos-mb",
-                    "exchange",
-                    "logos-mutate",
-                    "logos-sleep",
-                    "concept-logos",
-                    "consolidate",
-                    "logos-until",
-                    "net",
-                ],
-                0,
-            )?;
+            let mut flags = vec![
+                "corpus",
+                "save",
+                "unseal",
+                "near",
+                "held",
+                "mind",
+                "write-held",
+                "per-work",
+                "frozen-workers",
+                "replay-window",
+            ];
+            flags.extend_from_slice(TRAINING_FLAGS);
+            a.only(&flags, 0)?;
             bench_command(&a)
         }
         "quick" => {
@@ -855,19 +866,52 @@ fn network(a: &Args) -> Result<Option<Reads>, CliError> {
 fn learn_command(a: &Args) -> Result<String, CliError> {
     self_test(a)?;
     let dir = mind_dir(a);
+    let exclude = match a.flag("exclude") {
+        Some(f) => learn::read_exclude(std::path::Path::new(f)).map_err(CliError::Tool)?,
+        None => std::collections::BTreeSet::new(),
+    };
+    if !mindstore::exists(&dir) {
+        // A new mind: the whole training of `bench` (mixer, words, concepts, Logos, by the
+        // same flags and defaults), saved in M; no held-out work is read.
+        let corpus = corpus(a);
+        bench::ready(&corpus).map_err(CliError::Tool)?;
+        let mut s = bench_settings(a, None, false)?;
+        s.save = Some(dir.clone());
+        s.measure = false;
+        s.exclude = exclude;
+        eprintln!("learn: a new mind in {}", dir.display());
+        return bench::run(&corpus, &s)
+            .map_err(|e| CliError::Store(StoreError::Io(corpus.clone(), e)));
+    }
+    // A mind that exists reads the training works it has not read yet; what was chosen when
+    // it was made (levels, concepts, programs of Logos, network) stays.
+    if let Some(f) = TRAINING_FLAGS.iter().find(|f| {
+        !["limit", "memory", "mixer", "tune-mixer", "net"].contains(f) && a.flag(f).is_some()
+    }) {
+        return Err(CliError::Usage(format!(
+            "--{f} is only for a new mind: {} has one (use a new folder with --mind)",
+            dir.display()
+        )));
+    }
     let mind = std::sync::Mutex::new(learn::TrainingMind::load(&dir)?);
+    let made_mixed = {
+        let m = mind.lock().unwrap_or_else(|p| p.into_inner());
+        m.mind.levels() != monade_core::mixer::Levels::One || m.mind.net() != Reads::Off
+    };
+    let tune = match (a.flag("mixer"), learn_tuning(a)?) {
+        // Not said: as the mind was made.
+        (None, None) if made_mixed => Some(bench::TUNE_DEFAULT),
+        (_, t) => t,
+    };
     let s = learn::Settings {
         memory: memory(a)?,
         limit: scaled_number(a, "limit", 1 << 20, 0)?,
         save_every: 2 << 30,
-        exclude: match a.flag("exclude") {
-            Some(f) => learn::read_exclude(std::path::Path::new(f)).map_err(CliError::Tool)?,
-            None => std::collections::BTreeSet::new(),
-        },
-        tune: learn_tuning(a)?,
+        exclude,
+        tune,
         net: match network(a)? {
             None | Some(Reads::Off) => None,
-            Some(_) if a.flag("mixer") != Some("on") => {
+            Some(_) if tune.is_none() => {
                 return Err(CliError::Usage("--net goes with --mixer on".into()))
             }
             net => net,
@@ -929,24 +973,24 @@ fn bench_command(a: &Args) -> Result<String, CliError> {
     if let Some(file) = a.flag("write-held") {
         return write_held(a, file);
     }
-    let from = a.flag("mind").map(PathBuf::from);
-    if let Some(m) = &from {
-        if let Some(f) = ["limit", "sleep-every", "save", "census"]
-            .into_iter()
-            .find(|f| a.flag(f).is_some())
-        {
-            return Err(CliError::Usage(format!(
-                "--{f} does not go with --mind (bench neither trains nor saves a loaded mind)"
-            )));
-        }
-        if !mindstore::exists(m) {
-            return Err(CliError::Usage(format!(
-                "no mind in {}: run `learn --mind {}` first",
-                m.display(),
-                m.display()
-            )));
-        }
+    let from = PathBuf::from(a.flag("mind").ok_or_else(|| {
+        CliError::Usage(
+            "bench only measures a saved mind: `learn --mind M` trains and saves it, then `bench --mind M`".into(),
+        )
+    })?);
+    if let Some(f) = LEARN_ONLY.iter().find(|f| a.flag(f).is_some()) {
+        return Err(CliError::Usage(format!(
+            "--{f} is a flag of the training: give it to `learn` (bench neither trains nor saves)"
+        )));
     }
+    if !mindstore::exists(&from) {
+        return Err(CliError::Usage(format!(
+            "no mind in {}: run `learn --mind {}` first",
+            from.display(),
+            from.display()
+        )));
+    }
+    let from = Some(from);
     self_test(a)?;
     let corpus = corpus(a);
     bench::ready(&corpus).map_err(CliError::Tool)?;
@@ -979,6 +1023,8 @@ fn bench_settings(
         mind: from,
         save: a.flag("save").map(PathBuf::from),
         census: yes_no(a, "census", false)?,
+        measure: true,
+        exclude: std::collections::BTreeSet::new(),
         mixer: match a.flag("mixer") {
             None => bench::MIXER_DEFAULT,
             Some("on") => true,
@@ -1075,34 +1121,42 @@ fn bench_settings(
     })
 }
 
-/// The settings of a bench of Specchio: the same flags and defaults as the command line,
-/// written on one line (`--tune-mixer 16 --exchange yes`), then sleep, near and limit of the
-/// form on top.
-pub(crate) fn specchio_bench_settings(
+/// The settings of a bench of Specchio: the flags of `bench --mind` written on one line
+/// (`--held 2 --near 4`), measuring the mind saved in `mind`.
+pub(crate) fn specchio_bench_settings(flags: &str, mind: &Path) -> Result<bench::Settings, String> {
+    let words: Vec<String> = flags.split_whitespace().map(str::to_string).collect();
+    let a = Args::parse(&words).map_err(|e| e.to_string())?;
+    if let Some((f, _)) = a.flags.iter().find(|(f, _)| {
+        ["mind", "unseal", "corpus"].contains(&f.as_str()) || LEARN_ONLY.contains(&f.as_str())
+    }) {
+        return Err(format!("--{f} is not for a bench of Specchio"));
+    }
+    bench_settings(&a, Some(mind.to_path_buf()), false).map_err(|e| e.to_string())
+}
+
+/// The settings of the training of a new mind by Specchio (Library › Learn): the flags of
+/// `learn` written on one line, the table in `gb` gigabytes unless the flags say it, saved in
+/// `mind`.
+pub(crate) fn specchio_learn_settings(
     flags: &str,
-    sleep_every: Option<u64>,
-    near: u32,
-    limit: Option<u64>,
+    gb: u64,
+    mind: &Path,
 ) -> Result<bench::Settings, String> {
     let words: Vec<String> = flags.split_whitespace().map(str::to_string).collect();
     let a = Args::parse(&words).map_err(|e| e.to_string())?;
     if let Some((f, _)) = a
         .flags
         .iter()
-        .find(|(f, _)| ["mind", "save", "unseal", "corpus"].contains(&f.as_str()))
+        .find(|(f, _)| !TRAINING_FLAGS.contains(&f.as_str()))
     {
-        return Err(format!("--{f} is not for a bench of Specchio"));
+        return Err(format!("--{f} is not a flag of the training"));
     }
     let mut s = bench_settings(&a, None, false).map_err(|e| e.to_string())?;
-    if sleep_every.is_some() {
-        s.sleep_every = sleep_every;
+    if a.flag("memory").is_none() && a.flag("memory-mb").is_none() {
+        s.memory = gb << 30;
     }
-    if near > 0 {
-        s.near = near;
-    }
-    if limit.is_some() {
-        s.limit = limit;
-    }
+    s.save = Some(mind.to_path_buf());
+    s.measure = false;
     Ok(s)
 }
 
@@ -1275,7 +1329,7 @@ mod tests {
             "logos-until",
         ] {
             let flags = format!("--{name} {}", u64::MAX);
-            assert!(super::specchio_bench_settings(&flags, None, 0, None)
+            assert!(super::specchio_learn_settings(&flags, 1, Path::new("m"))
                 .err()
                 .unwrap()
                 .contains(name));
@@ -1445,7 +1499,7 @@ mod tests {
     #[test]
     fn the_mixer_learns_in_training_unless_told_not_to() {
         let tune = |flags: &str| {
-            super::specchio_bench_settings(flags, None, 0, None)
+            super::specchio_learn_settings(flags, 1, Path::new("m"))
                 .unwrap()
                 .tune
         };
@@ -1454,7 +1508,91 @@ mod tests {
         assert_eq!(tune("--tune-mixer 4"), 4 << 10);
         let d = temp("learn-mixer");
         assert!(run(&args(&["learn", "--mixer", "maybe"], &d), "2026-11-18").is_err());
-        assert!(run(&args(&["learn", "--tune-mixer", "4"], &d), "2026-11-18").is_err());
+        assert!(run(&args(&["learn", "--tune-mixer", "x"], &d), "2026-11-18").is_err());
+    }
+
+    /// Two modes: `learn` trains the whole mind and saves it without reading held-out works;
+    /// `bench --mind` measures it; `bench` never saves.
+    #[test]
+    fn learn_trains_and_saves_bench_only_measures() {
+        let d = temp("modes");
+        let corpus = temp("modes-corpus");
+        std::fs::create_dir_all(&corpus).unwrap();
+        for i in 0..40 {
+            std::fs::write(
+                corpus.join(format!("w{i}.txt")),
+                format!("opera {i}: nel mezzo del cammin di nostra vita, la selva oscura {i}. ")
+                    .repeat(20),
+            )
+            .unwrap();
+        }
+        let c = corpus.display().to_string();
+        let m = temp("modes-mind").display().to_string();
+        let day = "2026-12-18";
+        let go = |v: &[&str]| run(&args(v, &d), day);
+        let small = ["--memory-mb", "32", "--concept-mb", "1", "--logos-mb", "0"];
+        let mut learn = vec!["learn", "--corpus", &c, "--mind", &m];
+        learn.extend_from_slice(&small);
+        let out = go(&learn).unwrap();
+        assert!(out.starts_with("learned "), "{out}");
+        assert!(!out.contains("frozen"), "{out}");
+        assert!(mindstore::exists(std::path::Path::new(&m)));
+        let saved = crate::mindstore::load_with_learned(std::path::Path::new(&m)).unwrap();
+        assert_ne!(saved.mind.levels(), monade_core::mixer::Levels::One);
+        assert!(!saved.mind.concepts().is_empty(), "the concepts are saved");
+        // Again: nothing left to read; the flags of a new mind are refused.
+        let again = go(&["learn", "--corpus", &c, "--mind", &m]).unwrap();
+        assert!(again.starts_with("learned 0 works"), "{again}");
+        assert!(go(&["learn", "--corpus", &c, "--mind", &m, "--concepts", "no"]).is_err());
+        // bench never saves; with --mind it measures.
+        let other = temp("modes-other").display().to_string();
+        assert!(go(&["bench", "--corpus", &c, "--save", &other]).is_err());
+        assert!(
+            go(&["bench", "--corpus", &c]).is_err(),
+            "bench needs a saved mind"
+        );
+        assert!(go(&["bench", "--corpus", &c, "--mind", &m, "--exchange", "yes"]).is_err());
+        let measured = go(&["bench", "--corpus", &c, "--mind", &m, "--memory-mb", "32"]).unwrap();
+        assert!(measured.contains("frozen"), "{measured}");
+        // The same numbers as a mind trained and measured in one run: learn, then bench --mind
+        // with the word window replayed (the hash printed by learn).
+        let window = out
+            .lines()
+            .find_map(|l| l.strip_prefix("window      BLAKE3 "))
+            .and_then(|l| l.split_whitespace().next())
+            .expect("learn prints the window")
+            .to_string();
+        let dir = temp("modes-scores");
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.csv"), dir.join("b.csv"));
+        let a_s = a.display().to_string();
+        go(&[
+            "bench",
+            "--corpus",
+            &c,
+            "--mind",
+            &m,
+            "--memory-mb",
+            "32",
+            "--replay-window",
+            &window,
+            "--per-work",
+            &a_s,
+        ])
+        .unwrap();
+        let mut one = specchio_learn_settings(&small.join(" "), 1, Path::new("unused")).unwrap();
+        one.save = None;
+        one.measure = true;
+        one.per_work = Some(b.clone());
+        crate::bench::run(&corpus, &one).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&a).unwrap(),
+            std::fs::read_to_string(&b).unwrap(),
+            "learn + bench --mind measures as the training in one run"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&corpus);
+        let _ = std::fs::remove_dir_all(&m);
     }
 
     #[test]

@@ -1,11 +1,33 @@
 # Changelog
 
-## Monade 1.0 development, unreleased
+## 1.0.0-alpha.1 — Monade 1.0, in development
 
-The [recovery branch log](docs/v1/PROGRESS.md) records work after the
-`e25e6e7` develop baseline. Cargo package metadata remains at 0.9.11.
+The [progress log](docs/v1/PROGRESS.md) records work after the `e25e6e7`
+development baseline; all branches were merged into `main` on 2026-12-17.
+The package version is 1.0.0-alpha.1 (it was 0.9.11 until 2026-12-18).
 The numbered entries below retain their original release status.
 
+- **Two modes: `learn` trains, `bench` measures (2026-12-18).** `learn` on a new folder runs
+  the whole training of the bench (mixer, words, concepts, Logos; the same flags and
+  defaults, table 3 GB) and saves the mind, reading no held-out work; on a folder that has a
+  mind it reads the works not read yet, teaching the mixer as the mind was made. `bench` needs
+  `--mind` and only measures; `--save` and the flags of the training are refused. The list of
+  works is saved in the order read, so `bench --mind --replay-window` gives the same numbers as
+  the old one-run bench (tested). Specchio, `tools/bench_run.py` and the scripts follow.
+
+- **The concepts are saved with the mind (arena `concepts`, optional, 2026-12-18).** The
+  lexicon of the words (each word by its 32-bit handle in the dictionary, spelled only if not
+  in it), the trees of the concepts and of the groups. Written only by a mind with concepts:
+  other minds save the same bytes as before, and minds saved before load with the concepts
+  off. `bench --mind` reads with the saved concepts (and the window over words) unless
+  `--concepts` asks for a new lexicon; the exchange of the concepts is kept.
+- **Fixes (2026-12-18).** The Python tools tests write and read their files as UTF-8 (on
+  Windows the default code page broke the reading of "·": the Windows CI failed);
+  `--logos-until` stops the first search of Logos too; `bench --net` needs the mixer and the
+  window over words (the network was taught on words it never sees when coding); `learn`
+  refuses to continue a mind made with `--mixer on` without it (the new works would add no
+  contexts of words while the network kept learning). Bench outputs no longer sit in the
+  repository root (`/*.txt` ignored: keep them in `runs\`).
 - **The mixer learns in training (default change).** Bulk learning never taught the octal
   mixer, so minds trained in bulk kept the weights they were born with (review note N17).
   `bench` now teaches it on the first 1 KB of every training work (`--tune-mixer`, default 1;

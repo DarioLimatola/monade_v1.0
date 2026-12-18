@@ -380,6 +380,11 @@ pub struct Settings {
     /// Logos searches only until this much training text is read (bytes); then the programs
     /// stay and the mixer learns them (a measure of the change of programs late in training).
     pub logos_until: Option<u64>,
+    /// Measure the held-out works after training (`bench`); false: train, save and stop
+    /// (`learn` on a new folder: the same training, no held-out work is read).
+    pub measure: bool,
+    /// Keys of training works never to read ([`work_key`]; `learn --exclude`).
+    pub exclude: std::collections::BTreeSet<String>,
 }
 
 /// The words kept for the exchange of the concepts (the last ones read in training).
@@ -1148,7 +1153,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         }
         None => {
             eprintln!("bench: allocating training mind ({} MB)", s.memory >> 20);
-            (Mind::with_memory(s.memory), training(&all), 0)
+            let train: Vec<&Work> = training(&all)
+                .into_iter()
+                .filter(|w| !s.exclude.contains(&work_key(&w.id)))
+                .collect();
+            (Mind::with_memory(s.memory), train, 0)
         }
     };
     mind.set_near(s.near);
@@ -1188,10 +1197,19 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let mut logos_outside = 0u64;
     let mut concept_outside = 0u64;
     let logos_learns = matches!(s.logos, Logos::Yes | Logos::Control) && s.mind.is_none();
-    let words = s
-        .words
-        .or_else(|| (s.checkpoint_words && !mind.logos().is_empty()).then_some(0));
+    let words = s.words.or_else(|| {
+        // A loaded mind reads with its saved programs and concepts (arena `concepts`).
+        let saved = !mind.logos().is_empty() || !mind.concepts().is_empty();
+        (s.checkpoint_words && saved).then_some(0)
+    });
     set_words(&mut mind, words);
+    if net != Reads::Off && !(mind.words() && s.mixer) {
+        // The network reads the window over words: without it, it would be taught on words
+        // it never sees when coding.
+        return Err(std::io::Error::other(
+            "--net needs the mixer and the window over words (--mixer on, --words yes)",
+        ));
+    }
     let mut concepts = match s.concepts {
         Some(mode) if s.mixer => {
             eprintln!("bench: learning the concepts of the words");
@@ -1264,7 +1282,12 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         if !logos_open && s.logos_sleep {
             mind.set_logos_sleep(None);
         }
-        if logos_learns && !s.logos_sleep && logos_search.is_none() && read_bytes >= s.logos_bytes {
+        if logos_learns
+            && !s.logos_sleep
+            && logos_search.is_none()
+            && read_bytes >= s.logos_bytes
+            && logos_open
+        {
             eprintln!(
                 "bench: Logos search on {} positions",
                 mind.logos_positions()
@@ -1357,7 +1380,9 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         .then(|| mind.window_digest(training_digest.finalize()));
     let evicted = mind.evicted();
     let train_ms = start.elapsed().as_millis();
-    eprintln!("bench: training complete in {} ms", train_ms);
+    if s.mind.is_none() {
+        eprintln!("bench: training complete in {} ms", train_ms);
+    }
     // Saved now, before the held-out works: the prequential measure below makes the mind read
     // them (0.9.11, P0: before, the mind was saved after it and kept the validation text).
     let save_start = Instant::now();
@@ -1385,6 +1410,44 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     } else {
         None
     };
+    if !s.measure {
+        // `learn`: the mind is trained and saved; no held-out work is read.
+        let mut out = String::new();
+        let _ = writeln!(
+            out,
+            "learned {n_train} works ({} MB) in {} s · {} sleeps · {evicted} records given way for room · table {} MB",
+            read_bytes >> 20,
+            train_ms / 1000,
+            sleeps,
+            mind.memory_bytes() >> 20
+        );
+        let _ = writeln!(
+            out,
+            "provenance  training BLAKE3 {} · training {read_bytes} UTF-8 bytes",
+            training_digest.finalize().to_hex()
+        );
+        if let Some((_, line)) = &concepts {
+            let _ = writeln!(out, "concepts    {line}");
+        }
+        let _ = writeln!(
+            out,
+            "logos       {} programs in the slots after {logos_searches} searches",
+            mind.logos().len()
+        );
+        if let Some(hash) = window_digest {
+            let _ = writeln!(
+                out,
+                "window      BLAKE3 {hash} (for bench --mind --replay-window)"
+            );
+        }
+        if let Some(c) = census {
+            out.push_str(&c);
+        }
+        if let Some(dir) = &s.save {
+            let _ = writeln!(out, "mind saved in {}", dir.display());
+        }
+        return Ok(out);
+    }
 
     // The frozen benchmark: held-out works in a fixed order, up to a fixed size, and a fingerprint
     // of exactly what was measured (the same fingerprint = the same bytes = comparable numbers).
@@ -1548,9 +1611,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let _ = writeln!(out, "settings    {s:?}");
     if s.mind.is_some() {
         let lexicon_source = if concepts.is_some() {
-            "fitted from corpus training split by explicit option"
+            "fitted from corpus training split by explicit option".to_string()
+        } else if lexicon.is_empty() {
+            "none".to_string()
         } else {
-            "none (lexicon is external to this checkpoint format)"
+            format!("saved with the mind ({} words)", lexicon.len())
         };
         let _ = writeln!(out, "checkpoint  mixer levels {levels:?} · Logos slots {} · concepts {lexicon_source} · word window {} · mixer enabled {}", programs.len(), mind.words(), mind.mixer());
     }
@@ -1651,7 +1716,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             }
         );
     }
-    if s.tune > 0 {
+    if s.tune > 0 && s.mind.is_none() {
         let _ = writeln!(
             out,
             "mixer       learns in training: the first {} KB of every training work, coded frozen before the work is learned",
@@ -2141,6 +2206,8 @@ mod tests {
             logos_until: None,
             save: None,
             census: false,
+            measure: true,
+            exclude: Default::default(),
         };
         let saved = d.join("mind");
         // No mind there: an error, not a new mind.
@@ -2244,6 +2311,8 @@ mod tests {
             logos_until: None,
             save: Some(saved.clone()),
             census: true,
+            measure: true,
+            exclude: Default::default(),
         };
         let out = run(&corpus, &s).unwrap();
         assert!(out.contains("census      8: "), "{out}");
@@ -2337,6 +2406,8 @@ mod tests {
             logos_until: None,
             save: None,
             census: false,
+            measure: true,
+            exclude: Default::default(),
         };
         let out = run(&d, &s).unwrap();
         assert!(out.contains("verdict"), "{out}");
@@ -2461,6 +2532,8 @@ mod tests {
             logos_until: None,
             save: None,
             census: false,
+            measure: true,
+            exclude: Default::default(),
         };
         let out = run(&d, &s).unwrap();
         let all = works(&d).unwrap();

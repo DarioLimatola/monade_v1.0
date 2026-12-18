@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Specchio · Monade</title>
+<style>
+:root{--bg:#0e1014;--panel:#161920;--panel2:#1c2029;--fg:#e8e8ea;--mute:#8b909a;--line:#262a33;--acc:#5fb3a1;--bad:#e06c6c;--warn:#d9a441}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Segoe UI",sans-serif;padding-bottom:170px}
+header{padding:14px 24px;border-bottom:1px solid var(--line);display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+header h1{font-size:15px;letter-spacing:.12em;margin:0;font-weight:600}
+#strip{display:flex;gap:16px;color:var(--mute);font-size:13px;flex-wrap:wrap}
+#strip b{color:var(--fg);font-weight:600}
+nav{display:flex;gap:4px;padding:8px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{background:none;border:0;color:var(--mute);padding:6px 12px;cursor:pointer;font:inherit;border-radius:6px}
+nav button:hover{color:var(--fg)}
+nav button.on{color:var(--fg);background:var(--panel)}
+main{max-width:1060px;padding:20px 24px}
+section{display:none}section.on{display:block}
+h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:24px 0 10px;font-weight:600}
+p.what{color:var(--mute);margin:0 0 14px}
+.note{color:var(--mute);font-size:12px}
+textarea,input{width:100%;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;font:14px/1.4 Consolas,monospace}
+textarea{min-height:120px}
+.row{display:flex;gap:8px;margin:10px 0;align-items:center;flex-wrap:wrap}
+.row input{flex:1;min-width:200px}.row input.small{flex:0 0 110px;min-width:0}
+label{color:var(--mute);font-size:13px}
+button.go{background:var(--acc);color:#0b0d10;border:0;border-radius:6px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+button.go:disabled{opacity:.5;cursor:wait}
+button.alt{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;white-space:pre-wrap;min-height:40px;font:13px/1.45 Consolas,monospace;margin:8px 0}
+details{margin:10px 0}summary{color:var(--mute);cursor:pointer;font-size:13px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.tile .n{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .l{color:var(--mute);font-size:12px}
+.stack{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--panel);border:1px solid var(--line)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--mute);font-weight:500;font-size:12px}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:10px;border-radius:3px;background:var(--acc)}
+.unit{font-family:Consolas,monospace;white-space:pre}
+#cont{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;font:15px/1.9 Consolas,monospace;white-space:pre-wrap}
+#cont span{border-radius:3px;padding:1px 0}
+.area{margin:14px 0 4px;color:var(--mute);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.check{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:6px;padding:8px 10px;cursor:pointer;font-size:13px}
+.check.fail{border-left-color:var(--bad)}
+.check.sel{background:var(--panel2);border-color:var(--acc)}
+.check .id{font-family:Consolas,monospace;font-size:12px;color:var(--mute)}
+#detail{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:14px;display:none}
+#detail h3{margin:0 0 6px;font-size:16px}
+#detail .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;font-size:14px;margin:10px 0}
+#detail .kv div:nth-child(odd){color:var(--mute)}
+svg text{fill:var(--mute);font:11px system-ui,sans-serif}
+#jobbar{position:fixed;left:0;right:0;bottom:0;background:#11141a;border-top:1px solid var(--line);padding:8px 24px}
+#jobbar pre{margin:6px 0 0;max-height:110px;overflow:auto;min-height:0}
+.geo{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.geo svg{width:100%;height:auto}
+.wedge{cursor:pointer;transition:opacity .15s}.wedge:hover{opacity:.8}
+.crumb{font-size:13px;color:var(--mute);margin-bottom:8px}.crumb a{color:var(--acc);cursor:pointer}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cbox{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px}
+.cbox.hit{border-color:var(--warn)}
+.cbox .a{font-family:Consolas,monospace;color:var(--acc)}
+#gaxes label{margin:0 3px;font-family:Consolas,monospace;font-size:12px;cursor:pointer}
+#gaxes{display:flex;gap:2px;flex-wrap:wrap}
+#gaxes input{width:auto;min-width:0;flex:none;margin:0 3px 0 0;vertical-align:-2px}
+@media(max-width:720px){.geo{grid-template-columns:1fr}}
+@media(max-width:720px){.tiles{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<header><h1>SPECCHIO · MONADE v{VERSION}</h1><div id="strip"></div><span class="note" style="margin-left:auto">only on this computer</span></header>
+<nav id="nav"></nav>
+<main>
+<section id="mind"><p class="what">What is in the mind now.</p>
+<div class="tiles" id="tiles"></div>
+<h2>Links by score</h2><div class="stack" id="bands"></div><div class="legend" id="bandlegend"></div>
+<div class="row" style="margin-top:16px"><button class="go alt" onclick="loadMind()">Refresh</button>
+<button class="go alt" onclick="post('sleep','','o-mind').then(loadMind)">Sleep</button></div><pre id="o-mind" hidden></pre>
+<details><summary>as text</summary><pre id="o-mindtxt"></pre></details></section>
+
+<section id="read"><p class="what">The mind reads one text: it predicts every unit before seeing it, measures the surprise, learns, and is saved. For many texts use Library › Learn.</p>
+<div class="row"><input id="file" placeholder="full path of a UTF-8 .txt file (quotes are fine), e.g. D:\monade-data\corpus\it\it-Q1.txt"><button class="go" onclick="job('readfile',v('file'))">Read file</button></div>
+<textarea id="txt" placeholder="or paste a text here"></textarea>
+<div class="row"><button class="go" onclick="post('read',v('txt'),'o-read').then(loadStrip)">Read text</button></div><pre id="o-read"></pre></section>
+
+<section id="predict"><p class="what">What the mind expects next, and how it would go on. The mind does not learn here.</p>
+<div class="row"><input id="prompt" placeholder="Nel mezzo del "><label>units</label><input class="small" id="len" value="24"><button class="go" onclick="predict()">Predict</button></div>
+<div id="o-predict"></div></section>
+
+<section id="geometry"><p class="what">The eight dimensions. Above, the concepts the mind has formed: words split into 8 groups by meaning, each again into 8, three times (512 concepts). Below, the operations on the eight octal axes of a D34 coordinate.</p>
+<h2>Concepts of the mind</h2>
+<div class="row"><span id="consum" class="note"></span><input id="cword" class="small" style="flex:0 0 200px;margin-left:auto" placeholder="find a word"><button class="go alt" onclick="findWord()">Find</button></div>
+<div class="geo"><div id="octa"></div><div id="cwords"></div></div>
+<h2>Coordinates explorer</h2>
+<div class="row"><label>A</label><input class="small" id="ga" value="01234567" style="flex:0 0 140px"><label>B</label><input class="small" id="gb" value="01734560" style="flex:0 0 140px">
+<span id="gaxes"></span><button class="go" onclick="geo()">Compare</button></div>
+<div class="geo"><div id="radar"></div><div id="gout"></div></div>
+<p class="note">These are the exact operations of geometry.rs (projection, XOR, distances, neighbourhoods), the same verified by its tests. They measure coordinates, not meaning.</p></section>
+
+<section id="proofs"><p class="what">What has been verified, with the numbers behind it. Each check states a claim, measures it on a fixed stream of inputs and shows the distribution.</p>
+<div class="row"><span id="runsum" class="note"></span><button class="go alt" style="margin-left:auto" onclick="runChecks()">Run the checks again</button></div>
+<div id="checks"></div><div id="detail"></div>
+<h2>Proved in Lean (formal\)</h2>
+<p class="note">These theorems are about mathematical models of the Monade, checked by Lean; they do not prove that the Rust code matches the models (that comparison is done on samples by formal\check.sh). Details and trusted axioms in formal\README.md.</p>
+<table><tr><th>Model</th><th>What is proved</th></tr>
+<tr><td>Layout</td><td>the 64-bit D34 word: header fields, the eight axes, Logos opcode and mode, role binding invert exactly</td></tr>
+<tr><td>Differential</td><td>an XOR path of payloads rebuilds its target and every step, also after changing the base</td></tr>
+<tr><td>Readout</td><td>the signed readout over up to eight lanes stays within its bounds; an unknown lane changes nothing</td></tr>
+<tr><td>Others</td><td>Active, Academia, Archive, Audit, Context, Credit, Order, Shortlist, Temporal, WireGuard: see formal\</td></tr></table>
+<pre id="o-checks" hidden></pre></section>
+
+<section id="library"><p class="what">Where the mind gets its texts. Build corpus reads the downloaded Wikisource dumps (it, de, en) once: every work, cleaned, without duplicates (long: tens of minutes for English). PMC adds scientific articles (commercial use allowed), 500 MB per run, resumable. Learn trains the mind on the training works (never validation or the sealed test) and saves it: a new mind gets the whole training (mixer, words, concepts, Logos; flags of monade-run learn below); a mind that exists reads the works not read yet.</p>
+<div class="row"><button class="go alt" onclick="get('library','o-lib')">Status</button>
+<button class="go alt" onclick="job('corpusstatus','')">Corpus contents</button>
+<button class="go" onclick="job('corpusbuild','')">1 · Build corpus</button>
+<button class="go" onclick="job('pmc','')">2 · PMC</button>
+<label>table GB (new mind)</label><input class="small" id="mem" value="3">
+<input id="lflags" placeholder="flags for a new mind, e.g. --limit 20 --tune-mixer 4 --exchange yes">
+<button class="go" onclick="job('learn',[v('mem'),v('lflags')].join('\n'))">3 · Learn</button></div>
+<div class="row"><button class="go alt" onclick="job('crawl','')">Crawl (authors and links)</button>
+<button class="go alt" onclick="job('crawlstatus','')">Library contents</button></div><pre id="o-lib"></pre></section>
+
+<section id="bench"><p class="what">Bits per character of the saved mind on the validation works of the corpus against gzip, xz, zstd, PPMd and a plain PPM. Bench only measures: the mind is trained in Library › Learn and is not touched here. The result appears in the job bar. Compression alone is not a measure of intelligence.</p>
+<div class="row"><input id="corpus" placeholder="corpus folder (empty: the default)"></div>
+<div class="row"><input id="bflags" value="--held 2" placeholder="other flags of monade-run bench --mind, e.g. --held 2 --near 4 --per-work works.csv">
+<button class="go" onclick="job('bench',[v('corpus'),v('bflags')].join('\n'))">Start</button></div></section>
+
+<section id="found"><p class="what">Point 0 and the specifications (read-only here; only the author writes them, with monade-run).</p>
+<div class="row"><button class="go" onclick="get('show','o-found')">Show</button></div><pre id="o-found"></pre></section>
+</main>
+<div id="jobbar"><div class="row" style="margin:0"><label>job</label><button class="go alt" onclick="post('stop','','o-job')">Stop</button></div><pre id="o-job">no job yet</pre></div>
+<script>
+const rooms=[["mind","Mind"],["read","Read"],["predict","Predict"],["geometry","Geometry"],["proofs","Proofs"],["library","Library"],["bench","Bench"],["found","Foundations"]];
+const $=id=>document.getElementById(id);
+const nav=$('nav');
+function show(id){rooms.forEach(([r])=>{$(r).className=r===id?'on':'';});
+[...nav.children].forEach(b=>b.className=b.dataset.r===id?'on':'');location.hash=id;
+if(id==='mind')loadMind();if(id==='proofs')loadChecks();if(id==='geometry'){loadConcepts();if(!G)geo();}}
+rooms.forEach(([r,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.r=r;b.onclick=()=>show(r);nav.appendChild(b);});
+function v(id){return $(id).value;}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function fmt(n){return Number(n).toLocaleString('en-US').replace(/,/g,'\u2009');}
+function busy(on){document.querySelectorAll('main button.go').forEach(b=>b.disabled=on);}
+const H={'X-Monade':'1'};
+async function get(p,out){const r=await fetch('/api/'+p);$(out).textContent=await r.text();}
+async function post(p,body,out){const o=$(out);o.hidden=false;o.textContent='…';busy(true);
+try{const r=await fetch('/api/'+p,{method:'POST',headers:H,body});o.textContent=await r.text();}
+catch(e){o.textContent='error: '+e;}finally{busy(false);}}
+async function job(name,body){await post('job/'+name,body,'o-job');poll();}
+let timer=null;function poll(){clearInterval(timer);timer=setInterval(async()=>{const t=await (await fetch('/api/job')).text();
+$('o-job').textContent=t;if(!t.split('\n')[0].endsWith('running'))clearInterval(timer);},2000);}
+
+/* the 8 shades of the accent: order 1..8; -1 nearest, 0 dictionary */
+function shade(o){if(o<=0)return o<0?'#7a6fd0':'#5a606b';const a=.18+.82*(o/8);return `rgba(95,179,161,${a.toFixed(2)})`;}
+function from(o){return o<0?'nearest context':o===0?'dictionary':'context of '+o;}
+const bandNames=['1','2–3','4–15','16–63','64–253','254'];
+const bandCol=['#3a3f4a','#4f5a66','#5b7f86','#5fa39a','#7cc4a8','#c8e6a0'];
+function bpc(m){return (m/1000).toFixed(3);}
+let S=null,C=null;
+async function loadMind(){S=await (await fetch('/api/stats.json')).json();strip();
+const t=[['units',S.units],['contexts',S.contexts],['links',S.links],['scars',S.scars],['sleeps',S.sleeps],['characters read',S.chars],['bits per character',S.chars?bpc(S.milli_bpc):'–'],['memory (MB)',S.memory_mb]];
+$('tiles').innerHTML=t.map(([l,n])=>`<div class="tile"><div class="n">${typeof n==='number'?fmt(n):n}</div><div class="l">${l}</div></div>`).join('');
+const tot=S.bands.reduce((a,b)=>a+b,0)||1;
+$('bands').innerHTML=S.bands.map((b,i)=>b?`<div title="score ${bandNames[i]}: ${fmt(b)}" style="width:${100*b/tot}%;background:${bandCol[i]}"></div>`:'').join('');
+$('bandlegend').innerHTML=S.bands.map((b,i)=>`<span><i style="background:${bandCol[i]}"></i>score ${bandNames[i]} · ${fmt(b)}</span>`).join('');
+get('stats','o-mindtxt');}
+function strip(){const p=[];if(S)p.push(`<span><b>${fmt(S.units)}</b> units</span>`,`<span><b>${fmt(S.links)}</b> links</span>`,`<span><b>${S.chars?bpc(S.milli_bpc):'–'}</b> bits/char</span>`);
+if(C&&C.checks.length){const ok=C.checks.filter(c=>c.passed).length;p.push(`<span><b style="color:${ok===C.checks.length?'var(--acc)':'var(--bad)'}">${ok}/${C.checks.length}</b> checks</span>`);}
+$('strip').innerHTML=p.join('');}
+async function loadStrip(){S=await (await fetch('/api/stats.json')).json();C=await (await fetch('/api/checks.json')).json();strip();}
+
+async function predict(){const o=$('o-predict');o.textContent='…';busy(true);
+try{const r=await fetch('/api/predict.json',{method:'POST',headers:H,body:v('len')+'\n'+v('prompt')});const P=await r.json();
+if(!P.candidates.length){o.innerHTML='<p class="note">The mind knows nothing yet: read a text or learn from the corpus first.</p>';return;}
+const max=Math.max(...P.candidates.map(c=>c.permille))||1;
+let h='<h2>Next unit</h2><table><tr><th>#</th><th>unit</th><th style="width:45%">share of the vote</th><th></th><th>from</th><th class="num">count</th></tr>';
+P.candidates.forEach((c,i)=>{h+=`<tr><td>${i+1}</td><td class="unit">${esc(JSON.stringify(c.unit))}</td><td><div class="bar" style="width:${100*c.permille/max}%;background:${shade(c.order)}"></div></td><td class="num">${(c.permille/10).toFixed(1)}%</td><td>${from(c.order)}</td><td class="num">${fmt(c.count)}</td></tr>`;});
+h+='</table><p class="note">Shares of the vote of the contexts, not calibrated probabilities.</p>';
+if(P.continuation.length){const long=P.continuation.filter(([,o])=>o===P.max_order).length;
+h+=`<h2>Continuation</h2><div id="cont"><span style="color:var(--mute)">${esc(P.prompt)}</span>${P.continuation.map(([u,o])=>`<span title="${from(o)}" style="background:${shade(o)}">${esc(u)}</span>`).join('')}</div>`;
+h+=`<div class="legend"><span>darker = shorter context ·</span>${[1,2,4,6,8].map(k=>`<span><i style="background:${shade(k)}"></i>${k}</span>`).join('')}<span><i style="background:${shade(0)}"></i>dictionary</span><span><i style="background:${shade(-1)}"></i>nearest</span></div>`;
+const pc=Math.round(100*long/P.continuation.length);
+h+=`<p class="note">${long} of ${P.continuation.length} units from the longest context (${P.max_order}): ${pc>=75?'mostly recalled: it repeats sequences it has read':pc>=25?'mixed: recalled pieces joined by shorter contexts':'composed from short contexts'}.</p>`;}
+o.innerHTML=h;}catch(e){o.textContent='error: '+e;}finally{busy(false);}}
+
+async function loadChecks(){C=await (await fetch('/api/checks.json')).json();strip();
+if(!C.checks.length){$('runsum').textContent='No run yet: press “Run the checks again”.';$('checks').innerHTML='';return;}
+const ok=C.checks.filter(c=>c.passed).length,r=C.run||{};
+$('runsum').textContent=`${ok} of ${C.checks.length} passed · run ${r.name||'?'} · v${r.version||'?'} · ${r.os||''} ${r.arch||''} · ${((r.micros||0)/1e6).toFixed(1)} s`;
+$('checks').innerHTML='<div class="checks">'+C.checks.map((c,i)=>`<div class="check${c.passed?'':' fail'}" data-i="${i}" onclick="detail(${i})"><div class="id">${esc(c.area)} · ${esc(c.id)}</div>${esc(c.claim)}</div>`).join('')+'</div>';}
+async function runChecks(){$('runsum').textContent='running the checks…';busy(true);
+try{await fetch('/api/check',{method:'POST',headers:H});}finally{busy(false);}loadChecks();}
+function detail(i){const c=C.checks[i];document.querySelectorAll('.check').forEach(e=>e.classList.toggle('sel',+e.dataset.i===i));
+let h=`<h3>${c.passed?'✓':'✗'} ${esc(c.claim)}</h3><div class="kv"><div>measured</div><div>${esc(c.result)}</div><div>expected</div><div>${esc(c.expected)}</div>`;
+if(c.why)h+=`<div>why</div><div>${esc(c.why)}</div>`;if(c.how)h+=`<div>how</div><div>${esc(c.how)}</div>`;
+h+=`<div>time</div><div>${(c.micros/1000).toFixed(1)} ms</div></div>`;
+if(c.measures.length)h+='<table>'+c.measures.map(m=>`<tr><td>${esc(m.name)}</td><td class="num">${esc(m.value)}</td></tr>`).join('')+'</table>';
+(c.charts||[]).forEach(ch=>h+=hist(ch));
+const d=$('detail');d.innerHTML=h;d.style.display='block';d.scrollIntoView({behavior:'smooth',block:'nearest'});}
+const serCol=['#5fb3a1','#d9a441','#7a6fd0','#e06c6c'];
+function hist(ch){const W=960,Hh=180,L=44,B=34,T=10;const n=Math.max(...ch.series.map(s=>s.counts.length));if(!n)return'';
+const max=Math.max(1,...ch.series.flatMap(s=>s.counts));const k=ch.series.length,bw=(W-L)/n,gw=bw*.8/k;
+let s=`<h2>${esc(ch.title)}</h2><svg viewBox="0 0 ${W} ${Hh+B+T}" width="100%" role="img">`;
+[0,.5,1].forEach(f=>{const y=T+Hh-f*Hh;s+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="#262a33"/><text x="${L-6}" y="${y+4}" text-anchor="end">${fmt(Math.round(f*max))}</text>`;});
+ch.series.forEach((se,j)=>se.counts.forEach((c,i)=>{const h=Hh*c/max,x=L+i*bw+bw*.1+j*gw;
+s+=`<rect x="${x.toFixed(1)}" y="${(T+Hh-h).toFixed(1)}" width="${Math.max(gw-1,1).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${serCol[j%4]}"><title>${esc(se.name)}: ${fmt(c)}</title></rect>`;}));
+const step=Math.ceil(n/12);for(let i=0;i<n;i+=step){const lab=ch.labels&&ch.labels.length?ch.labels[i]:fmt(ch.start+i*ch.width);
+s+=`<text x="${(L+i*bw+bw/2).toFixed(1)}" y="${T+Hh+16}" text-anchor="middle">${esc(lab)}</text>`;}
+s+=`<text x="${W}" y="${T+Hh+31}" text-anchor="end">${esc(ch.unit)}</text></svg>`;
+s+=`<div class="legend">${ch.series.map((se,j)=>`<span><i style="background:${serCol[j%4]}"></i>${esc(se.name)}</span>`).join('')}</div>`;return s;}
+
+
+/* geometry: concepts (octagon of 8 wedges, drill down) and the coordinates explorer */
+let K=null,path=[],hit=null,G=null;
+function cidx(p){return p.reduce((a,d)=>a*8+d,0);}
+function ccount(p){if(!K)return 0;const span=Math.pow(8,3-p.length),b=cidx(p)*span;let n=0;for(let i=b;i<b+span;i++)n+=K.counts[i];return n;}
+function pt(cx,cy,r,a){return [cx+r*Math.sin(a),cy-r*Math.cos(a)];}
+async function loadConcepts(){K=await (await fetch('/api/concepts.json')).json();drawConcepts();}
+function drawConcepts(){const tot=K.counts.reduce((a,b)=>a+b,0);
+if(!tot){$('consum').textContent='No concepts yet: they are formed while the mind learns with concepts on.';$('octa').innerHTML='';$('cwords').innerHTML='';return;}
+$('consum').textContent=`${fmt(K.words)} words with their own concept${K.by_ending?' (rare words follow their ending)':''}`;
+const cs=[0,1,2,3,4,5,6,7].map(d=>ccount(path.concat(d))),mx=Math.max(1,...cs);
+let s='<svg viewBox="0 0 340 340">';const C=170,R=150;
+for(let k=1;k<=4;k++){const r=R*k/4;s+=`<polygon points="${[0,1,2,3,4,5,6,7].map(i=>pt(C,C,r,(i+.5)*Math.PI/4).join(',')).join(' ')}" fill="none" stroke="#262a33"/>`;}
+cs.forEach((c,d)=>{const r=18+(R-18)*Math.sqrt(c/mx),a0=d*Math.PI/4,a1=(d+1)*Math.PI/4;
+const p0=pt(C,C,r,a0),p1=pt(C,C,r,a1),lt=pt(C,C,Math.max(r*.62,34),(d+.5)*Math.PI/4);
+const on=hit&&hit.slice(0,path.length).join()===path.join()&&hit[path.length]===d;
+s+=`<g class="wedge" onclick="${path.length<2?`path.push(${d});drawConcepts()`:''}"><path d="M${C},${C}L${p0}A${r},${r} 0 0 1 ${p1}Z" fill="${shade(2+d*6/7)}" stroke="${on?'#d9a441':'#0e1014'}" stroke-width="${on?3:1.5}"><title>concept ${path.concat(d).join('')}: ${fmt(c)} words</title></path>`;
+s+=`<text x="${lt[0]}" y="${lt[1]+4}" text-anchor="middle" style="fill:#0b0d10;font-weight:600">${d}</text></g>`;});
+s+=`<text x="${C}" y="${C+4}" text-anchor="middle" style="fill:var(--fg)">${path.length?path.join(''):'all'}</text></svg>`;
+$('octa').innerHTML=s;
+let h=`<div class="crumb"><a onclick="path=[];drawConcepts()">all</a>${path.map((d,i)=>` › <a onclick="path=path.slice(0,${i+1});drawConcepts()">${path.slice(0,i+1).join('')}</a>`).join('')} · ${fmt(ccount(path))} words · click a sector to go deeper</div>`;
+const lists=[];const depth=path.length;
+for(let d=0;d<8;d++){const p=path.concat(d);if(depth<2){lists.push([p,ccount(p),[...Array(Math.pow(8,2-depth)).keys()].flatMap(j=>K.top[cidx(p)*Math.pow(8,2-depth)+j]).slice(0,6)]);}
+else lists.push([p,K.counts[cidx(p)],K.top[cidx(p)]]);}
+h+='<div class="cgrid">'+lists.map(([p,c,w])=>`<div class="cbox${hit&&hit.join('').startsWith(p.join(''))?' hit':''}"><span class="a">${p.join('')}</span> · ${fmt(c)}<br>${w.map(esc).join(', ')||'<span class="note">empty</span>'}</div>`).join('')+'</div>';
+$('cwords').innerHTML=h;}
+async function findWord(){const r=await (await fetch('/api/concept.json',{method:'POST',headers:H,body:v('cword')})).json();
+if(r.index===null){hit=null;$('consum').textContent=`“${r.word}” has no concept.`;drawConcepts();return;}
+hit=[r.index>>6,(r.index>>3)&7,r.index&7];path=hit.slice(0,2);drawConcepts();
+$('consum').textContent=`“${r.word}” → concept ${hit.join('')}${r.own?'':' (by its ending)'}`;}
+if(!$('gaxes').children.length)$('gaxes').innerHTML=[0,1,2,3,4,5,6,7].map(i=>`<label><input type="checkbox" checked id="ax${i}">D${i}</label>`).join('');
+async function geo(){const axes=[0,1,2,3,4,5,6,7].map(i=>$('ax'+i).checked?'1':'0').join('');
+G=await (await fetch('/api/geometry.json',{method:'POST',headers:H,body:[v('ga'),v('gb'),axes].join('\n')})).json();
+if(G.error){$('gout').innerHTML=`<p class="note">${esc(G.error)}</p>`;$('radar').innerHTML='';return;}
+const C=170,R=140,on=i=>(G.axes>>i)&1;let s='<svg viewBox="0 0 340 340">';
+for(let k=1;k<=7;k++)s+=`<polygon points="${[...Array(8).keys()].map(i=>pt(C,C,R*k/7,i*Math.PI/4).join(',')).join(' ')}" fill="none" stroke="${k===7?'#3a3f4a':'#22262e'}"/>`;
+for(let i=0;i<8;i++){const e=pt(C,C,R,i*Math.PI/4),l=pt(C,C,R+16,i*Math.PI/4);s+=`<line x1="${C}" y1="${C}" x2="${e[0]}" y2="${e[1]}" stroke="${on(i)?'#3a3f4a':'#1a1d24'}"/><text x="${l[0]}" y="${l[1]+4}" text-anchor="middle" style="${on(i)?'fill:var(--fg)':''}">D${i}</text>`;}
+const poly=(d,c)=>`<polygon points="${d.map((x,i)=>pt(C,C,R*x/7,i*Math.PI/4).join(',')).join(' ')}" fill="${c}" fill-opacity=".18" stroke="${c}" stroke-width="2"/>`+d.map((x,i)=>{const q=pt(C,C,R*x/7,i*Math.PI/4);return `<circle cx="${q[0]}" cy="${q[1]}" r="3" fill="${c}"/>`;}).join('');
+s+=poly(G.b,'#d9a441')+poly(G.a,'#5fb3a1')+'</svg>';$('radar').innerHTML=s;
+let h='<table><tr><th>axis</th>'+[...Array(8).keys()].map(i=>`<th style="${on(i)?'':'opacity:.4'}">D${i}</th>`).join('')+'</tr>';
+h+='<tr><td style="color:#5fb3a1">A</td>'+G.a.map((x,i)=>`<td style="${on(i)?'':'opacity:.4'}">${x}</td>`).join('')+'</tr>';
+h+='<tr><td style="color:#d9a441">B</td>'+G.b.map((x,i)=>`<td style="${on(i)?'':'opacity:.4'}">${x}</td>`).join('')+'</tr>';
+h+='<tr><td>A xor B</td>'+G.xor.map((x,i)=>`<td style="${on(i)?'':'opacity:.4'}">${x}</td>`).join('')+'</tr></table>';
+const t=[['bits that differ',G.bits+' / 24'],['axes that differ',G.axes_differ+' / 8'],['Manhattan',G.manhattan+' / 56'],['squared Euclidean',G.squared_euclidean+' / 392'],
+['one-axis neighbours',G.one_axis_neighbours],['bit radius 1 · 2 · 3',G.bit_balls.slice(1).join(' · ')],['A xor (A xor B) xor (A xor B)',G.a_xor_twice?'= A ✓':'≠ A'],['A with axes reversed',G.reversed_a?G.reversed_a.join(''):'–']];
+h+='<div class="tiles" style="margin-top:12px">'+t.map(([l,n])=>`<div class="tile"><div class="n" style="font-size:18px">${n}</div><div class="l">${l}</div></div>`).join('')+'</div>';
+$('gout').innerHTML=h;}
+
+show((location.hash||'#mind').slice(1)||'mind');loadStrip();get('job','o-job');poll();
+</script></body></html>

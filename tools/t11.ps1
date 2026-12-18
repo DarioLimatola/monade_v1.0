@@ -25,8 +25,10 @@ cargo build --release -p monade-run
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
 # 1. Reference run (training 20 MB inside the bench), mixer on (default) and off.
-& $run bench --corpus $ref --memory 1 --held 2 --limit 20 | Tee-Object runs\ref-0.9.9.txt
-& $run bench --corpus $ref --memory 1 --held 2 --limit 20 --mixer off | Tee-Object runs\ref-0.9.9-vote.txt
+& $run learn --corpus $ref --mind runs\mind-ref --memory 1 --limit 20
+& $run bench --corpus $ref --mind runs\mind-ref --memory 1 --held 2 | Tee-Object runs\ref-0.9.9.txt
+& $run learn --corpus $ref --mind runs\mind-ref-vote --memory 1 --limit 20 --mixer off
+& $run bench --corpus $ref --mind runs\mind-ref-vote --memory 1 --held 2 --mixer off | Tee-Object runs\ref-0.9.9-vote.txt
 
 # 2. Held-out list of the reference corpus (validation and test works).
 & $run bench --corpus $ref --write-held prereg\held-ref.txt

@@ -6,7 +6,7 @@ Helpers change; this file stays.
 For 1.0 work start with the [resume handoff](docs/v1/RESUME_HANDOFF.md).
 The [documentation guide](docs/v1/README.md) distinguishes historical
 baselines, approved directions and current evidence. The package version
-in Cargo.toml is 0.9.11. The 1.0 project remains experimental.
+in Cargo.toml is 1.0.0-alpha.1: Monade 1.0, experimental, not yet released.
 
 ## Guiding principle (the author's)
 
@@ -225,14 +225,19 @@ reference run (fixed corpus and command in `prereg\v0.9.7.md`; compare only equa
 
 ```powershell
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
-cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --memory 1 --held 2 --limit 20 | Tee-Object runs\ref-<version>.txt
+cargo run --release -p monade-run -- learn --corpus C:\monade-data\ref-0.9.6 --mind C:\monade-data\mente-ref --memory 1 --limit 20
+cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --mind C:\monade-data\mente-ref --memory 1 --held 2 | Tee-Object runs\ref-<version>.txt
 ```
 
 Where 1.97.0 cannot be downloaded: `$env:RUSTUP_TOOLCHAIN = "stable"`.
 
 ## Sessions
 
-- R-P9-ROBUST on `recovery/pr9-active` adds hidden-pair and wiring tests,
+- 2026-12-18 — cleanup: all branches are merged into `main`; documentation no longer points
+  to the old branches; bench outputs removed from the root; Windows CI fixed (UTF-8 in the
+  tests of the Python tools).
+
+- R-P9-ROBUST (recovery work, now on `main`) adds hidden-pair and wiring tests,
   a noisy source trial and a Lean no-split lemma. See the [report](docs/v1/P9_ROBUST.md).
   The next proposed study is R-P9-BUDGET under WP5/D. Keep acquisition
   costs separate from target queries and retain Full search.
@@ -243,7 +248,7 @@ Where 1.97.0 cannot be downloaded: `$env:RUSTUP_TOOLCHAIN = "stable"`.
   The 12-label control ties the long run on terminal target queries.
   Full search remains in place.
 
-- R-P9-REUSE on `recovery/pr9-active` adds matched cache controls and a
+- R-P9-REUSE (recovery work, now on `main`) adds matched cache controls and a
   restartable frequency-learning pilot in an isolated example. Verified
   changes since the original handoff are in [PROGRESS.md](docs/v1/PROGRESS.md).
   The earlier entries below describe their own revisions.
