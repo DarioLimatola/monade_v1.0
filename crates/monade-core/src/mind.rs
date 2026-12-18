@@ -360,6 +360,8 @@ struct Words {
     found: Vec<u32>,
     /// The ids of the last words, beside their concepts (0.9.13, read by Logos).
     ids: Vec<u32>,
+    /// Their addresses in the network, if it is on (read by Logos).
+    addresses: Vec<u32>,
     /// The groups of the last 9 words (0.9.13, three levels: the group before the group).
     groups: Vec<Option<u16>>,
 }
@@ -431,8 +433,10 @@ impl Words {
         };
         let ids = self.ids.iter().rev().skip(self.lag);
         let concepts = self.last.iter().rev().skip(self.lag);
+        let mut addresses = self.addresses.iter().rev().skip(self.lag);
         for (p, (&id, &c)) in ids.zip(concepts).take(8).enumerate() {
             w.ids[p] = id;
+            w.addresses[p] = addresses.next().copied().unwrap_or(u32::MAX);
             if self.concepts {
                 w.concepts[p] = u16::try_from(c).unwrap_or(crate::concepts::NONE);
             }
@@ -905,6 +909,11 @@ impl Mind {
             window.ids.push(id.unwrap_or(u32::MAX));
             if window.ids.len() > WORDS_KEPT + window.lag {
                 window.ids.remove(0);
+            }
+            let address = id.and_then(|i| self.mixer.word_address(i));
+            window.addresses.push(address.unwrap_or(u32::MAX));
+            if window.addresses.len() > WORDS_KEPT + window.lag {
+                window.addresses.remove(0);
             }
             if self.mixer.net().thinks() {
                 window.thoughts.push(id.unwrap_or(u32::MAX), self.info(id));

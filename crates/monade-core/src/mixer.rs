@@ -978,6 +978,17 @@ impl Mixer {
         }
     }
 
+    /// The address of a word as Logos reads it ([`crate::logos::Window::addresses`]): learned
+    /// by the network if it reads words, drawn from the id for the control of the tree.
+    pub(crate) fn word_address(&self, id: u32) -> Option<u32> {
+        let b = self.beside.as_ref()?;
+        match b.reads {
+            Reads::Off | Reads::Nothing => None,
+            Reads::TreeControl => Some(crate::net::drawn_address(id)),
+            _ => Some(b.net.address(id)),
+        }
+    }
+
     /// Whether the network is on, and what it reads.
     pub(crate) fn net(&self) -> Reads {
         self.beside.as_ref().map_or(Reads::Off, |b| b.reads)

@@ -976,3 +976,40 @@ reads.
 
 Checks: 529 tests in release on Linux, `cargo all`. Not run: Windows, Lean, the Python tools,
 the reference corpus. No independent review.
+
+## Logos reads the addresses of the network (2026-12-18)
+
+`LOAD` modes 0 and 1 with `D4 = 4 … 7` read the first 1, 2, 4 or 8 digits of a word's address
+in the network (`Window::addresses`, the same signs of the learned vector as the tree; drawn
+from the id with `--net tree-control`). The family of the search adds these for every set of 1
+or 2 words, with and without the tail: 288 candidates, after the old ones so their salts stay.
+
+`bench --corpus /tmp/corpus --limit 3 --held 1 --mixer on --levels 2 --memory-mb 768` (English
+technical documents, 157 training works, 55 whole validation works, one run each):
+
+| Run | Frozen | Prequential | Accepted |
+|---|---|---|---|
+| main, `--net attention --logos no` | 2.426 | 1.727 | |
+| main, `--net attention --logos yes` | 2.447 | 1.720 | 4: words 1; 1,2; 1,3; 1,4 back + tail |
+| `--net tree --logos no` | 2.337 | 1.679 | |
+| `--net tree-control --logos no` | 2.337 | 1.679 | |
+| `--net tree --logos yes` | 2.358 | 1.678 | 3: addresses at 8 digits 1; 1,2; 1,3 back + tail |
+| `--net tree-control --logos yes` | 2.356 | 1.676 | 3: words 1; 1,2; 1,3 back + tail |
+
+Paired over the 55 works, frozen:
+
+- The tree against attention (no Logos): -0.089 (-0.136 to -0.039), better in 55 of 55. On whole
+  works the recall gives far more than on the first 8,192 characters of `quick` (-0.028 here,
+  -0.010 on the owner's corpus).
+- Logos, learned addresses: +0.021 (0.012 to 0.031), better in 3 of 55. Logos on main: +0.021
+  (0.009 to 0.034), better in 6 of 55. Prequential improves by 0.001 to 0.007.
+- Learned against drawn addresses, both with Logos: +0.001 (-0.001 to 0.006), 23 of 55.
+
+So Logos takes the addresses of the network when it can, at 8 digits, where they nearly name
+the word; the same search on drawn addresses takes the words themselves and does as well.
+What the network learned does not yet reach Logos as meaning, and the programs Logos accepts
+at this size still make the untouched mind worse, as before this change. A search costs about
+6 s instead of 3.
+
+Checks: `cargo all` on Linux. Not run: Windows, Lean, the Python tools, the reference corpus.
+No independent review.
