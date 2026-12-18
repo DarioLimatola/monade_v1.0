@@ -1375,7 +1375,9 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         .then(|| mind.window_digest(training_digest.finalize()));
     let evicted = mind.evicted();
     let train_ms = start.elapsed().as_millis();
-    eprintln!("bench: training complete in {} ms", train_ms);
+    if s.mind.is_none() {
+        eprintln!("bench: training complete in {} ms", train_ms);
+    }
     // Saved now, before the held-out works: the prequential measure below makes the mind read
     // them (0.9.11, P0: before, the mind was saved after it and kept the validation text).
     let save_start = Instant::now();
@@ -1604,9 +1606,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let _ = writeln!(out, "settings    {s:?}");
     if s.mind.is_some() {
         let lexicon_source = if concepts.is_some() {
-            "fitted from corpus training split by explicit option"
+            "fitted from corpus training split by explicit option".to_string()
+        } else if lexicon.is_empty() {
+            "none".to_string()
         } else {
-            "none (lexicon is external to this checkpoint format)"
+            format!("saved with the mind ({} words)", lexicon.len())
         };
         let _ = writeln!(out, "checkpoint  mixer levels {levels:?} · Logos slots {} · concepts {lexicon_source} · word window {} · mixer enabled {}", programs.len(), mind.words(), mind.mixer());
     }
@@ -1707,7 +1711,7 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             }
         );
     }
-    if s.tune > 0 {
+    if s.tune > 0 && s.mind.is_none() {
         let _ = writeln!(
             out,
             "mixer       learns in training: the first {} KB of every training work, coded frozen before the work is learned",
