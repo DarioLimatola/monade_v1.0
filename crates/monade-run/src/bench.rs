@@ -1187,6 +1187,13 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         .words
         .or_else(|| (s.checkpoint_words && !mind.logos().is_empty()).then_some(0));
     set_words(&mut mind, words);
+    if net != Reads::Off && !(mind.words() && s.mixer) {
+        // The network reads the window over words: without it, it would be taught on words
+        // it never sees when coding.
+        return Err(std::io::Error::other(
+            "--net needs the mixer and the window over words (--mixer on, --words yes)",
+        ));
+    }
     let mut concepts = match s.concepts {
         Some(mode) if s.mixer => {
             eprintln!("bench: learning the concepts of the words");
@@ -1259,7 +1266,12 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         if !logos_open && s.logos_sleep {
             mind.set_logos_sleep(None);
         }
-        if logos_learns && !s.logos_sleep && logos_search.is_none() && read_bytes >= s.logos_bytes {
+        if logos_learns
+            && !s.logos_sleep
+            && logos_search.is_none()
+            && read_bytes >= s.logos_bytes
+            && logos_open
+        {
             eprintln!(
                 "bench: Logos search on {} positions",
                 mind.logos_positions()

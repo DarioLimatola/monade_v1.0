@@ -2,10 +2,18 @@
 
 ## Monade 1.0 development, unreleased
 
-The [recovery branch log](docs/v1/PROGRESS.md) records work after the
-`e25e6e7` develop baseline. Cargo package metadata remains at 0.9.11.
+The [progress log](docs/v1/PROGRESS.md) records work after the `e25e6e7`
+development baseline; all branches were merged into `main` on 2026-12-17.
+Cargo package metadata remains at 0.9.11.
 The numbered entries below retain their original release status.
 
+- **Fixes (2026-12-18).** The Python tools tests write and read their files as UTF-8 (on
+  Windows the default code page broke the reading of "·": the Windows CI failed);
+  `--logos-until` stops the first search of Logos too; `bench --net` needs the mixer and the
+  window over words (the network was taught on words it never sees when coding); `learn`
+  refuses to continue a mind made with `--mixer on` without it (the new works would add no
+  contexts of words while the network kept learning). Bench outputs no longer sit in the
+  repository root (`/*.txt` ignored: keep them in `runs\`).
 - **The mixer learns in training (default change).** Bulk learning never taught the octal
   mixer, so minds trained in bulk kept the weights they were born with (review note N17).
   `bench` now teaches it on the first 1 KB of every training work (`--tune-mixer`, default 1;
