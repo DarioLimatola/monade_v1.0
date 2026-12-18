@@ -2146,9 +2146,15 @@ impl Mind {
     /// As [`Mind::continue_text`], with the order of the longest context that proposed
     /// each unit: a long run of 8 means the mind is copying a sequence it has read.
     pub fn continue_with_orders(&self, prompt: &str, n: usize) -> (String, Vec<i8>) {
+        let units = self.continue_units(prompt, n);
+        let out = units.iter().map(|(u, _)| u.as_str()).collect();
+        (out, units.into_iter().map(|(_, o)| o).collect())
+    }
+
+    /// As [`Mind::continue_with_orders`], unit by unit: each unit with its order.
+    pub fn continue_units(&self, prompt: &str, n: usize) -> Vec<(String, i8)> {
         let (mut history, mut window) = self.prompt_context(prompt);
-        let mut out = String::new();
-        let mut orders = Vec::new();
+        let mut out = Vec::new();
         let mut own = None;
         for _ in 0..n {
             let Some(c) = self
@@ -2158,11 +2164,10 @@ impl Mind {
             else {
                 break;
             };
-            out.push_str(&c.unit);
-            orders.push(c.order);
             self.advance_context(&mut history, &mut window, self.units.get(&c.unit), &c.unit);
+            out.push((c.unit, c.order));
         }
-        (out, orders)
+        out
     }
 
     /// Sleep: the scars age one generation; a context wrong more often than it was used is

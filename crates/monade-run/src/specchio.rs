@@ -40,6 +40,72 @@ fn text(status: u16, body: String) -> Reply {
     }
 }
 
+fn json(body: String) -> Reply {
+    Reply {
+        status: 200,
+        content_type: "application/json; charset=utf-8",
+        body,
+    }
+}
+
+/// The index 0..512 of a concept address, the most general digit first (`d0 * 64 + d1 * 8 + d2`).
+fn concept_index(a: u16) -> usize {
+    let a = usize::from(a);
+    (a & 7) * 64 + ((a >> 3) & 7) * 8 + ((a >> 6) & 7)
+}
+
+/// The geometry of two D34 coordinates on the selected axes, as JSON (body: `A`, `B` and
+/// the axes, one per line; `A` and `B` are 8 octal digits, the axes 8 bits `0`/`1`, `D0` first).
+pub fn geometry_json(body: &str) -> String {
+    use monade_core::geometry;
+    use monade_core::vector::Address;
+    let mut lines = body.lines().map(str::trim);
+    let addr = |s: Option<&str>| -> Option<Address> {
+        let d: Vec<u8> = s?
+            .bytes()
+            .filter(|b| !b.is_ascii_whitespace())
+            .map(|b| b.wrapping_sub(b'0'))
+            .collect();
+        Address::from_digits(d.try_into().ok()?).ok()
+    };
+    let (Some(a), Some(b)) = (addr(lines.next()), addr(lines.next())) else {
+        return r#"{"error":"A and B need 8 octal digits (0-7) each"}"#.into();
+    };
+    let axes = lines
+        .next()
+        .unwrap_or("11111111")
+        .bytes()
+        .take(8)
+        .enumerate()
+        .fold(0u8, |m, (i, c)| if c == b'1' { m | 1 << i } else { m });
+    let d = geometry::distances(a, b, axes);
+    let mask = geometry::project(Address::from_bits(a.bits() ^ b.bits()), axes);
+    let mut near = 0u32;
+    geometry::one_axis_neighborhood(a, axes, |_| near += 1);
+    let mut balls = Vec::new();
+    for r in 0..=3u8 {
+        let mut n = 0u32;
+        let _ = geometry::bit_neighborhood(a, axes, r, |_| n += 1);
+        balls.push(n);
+    }
+    let mut reversed = [0u8; 8];
+    for (i, x) in reversed.iter_mut().enumerate() {
+        *x = 7 - i as u8;
+    }
+    let back = geometry::xor_mask(geometry::xor_mask(a, mask.bits()).unwrap_or(a), mask.bits());
+    serde_json::json!({
+        "a": a.digits(), "b": b.digits(), "axes": axes,
+        "projected_a": geometry::project(a, axes).digits(),
+        "xor": mask.digits(),
+        "a_xor_twice": back.map(|x| x == a),
+        "reversed_a": geometry::permute(a, reversed).map(|x| x.digits()),
+        "bits": d.bits, "axes_differ": d.axes, "manhattan": d.manhattan,
+        "squared_euclidean": d.squared_euclidean,
+        "one_axis_neighbours": near, "bit_balls": balls,
+    })
+    .to_string()
+}
+
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
@@ -175,6 +241,103 @@ impl Specchio {
         let (first, prompt) = body.split_once('\n').unwrap_or(("24", body));
         let n = first.trim().parse::<usize>().unwrap_or(24).min(400);
         crate::talk::prediction(&lock(&self.mind).mind, prompt, n)
+    }
+
+    /// The state of the mind as JSON, for the tiles and the bar of the bands.
+    fn stats_json(&self) -> String {
+        let guard = lock(&self.mind);
+        let m = &guard.mind;
+        let (st, life) = (m.stats(), m.life());
+        serde_json::json!({
+            "units": st.units, "contexts": st.contexts, "links": st.links,
+            "bands": st.bands, "scars": st.scars, "sleeps": st.sleeps,
+            "chars": life.chars, "milli_bpc": life.milli_bpc(),
+            "memory_mb": m.memory_bytes() >> 20,
+            "folder": self.mind_dir.display().to_string(),
+        })
+        .to_string()
+    }
+
+    /// The last run of `check` as JSON (read from `runs`, nothing is run here).
+    fn checks_json(&self) -> String {
+        let last = std::fs::read_dir(&self.runs).ok().and_then(|d| {
+            d.filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.join("results.jsonl").is_file())
+                .max_by(|a, b| a.file_name().cmp(&b.file_name()))
+        });
+        let Some(dir) = last else {
+            return r#"{"run":null,"checks":[]}"#.into();
+        };
+        let meta = std::fs::read_to_string(dir.join("run.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .unwrap_or(serde_json::Value::Null);
+        let checks: Vec<serde_json::Value> = std::fs::read_to_string(dir.join("results.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|l| serde_json::from_str(l).ok())
+            .collect();
+        serde_json::json!({ "run": meta, "checks": checks }).to_string()
+    }
+
+    /// As [`Specchio::predict`], as JSON: the candidates and the continuation unit by unit.
+    fn predict_json(&self, body: &str) -> String {
+        let (first, prompt) = body.split_once('\n').unwrap_or(("24", body));
+        let n = first.trim().parse::<usize>().unwrap_or(24).min(400);
+        let guard = lock(&self.mind);
+        let cands: Vec<serde_json::Value> = guard
+            .mind
+            .predict(prompt)
+            .into_iter()
+            .map(|c| serde_json::json!({"unit": c.unit, "order": c.order, "count": c.count, "permille": c.permille}))
+            .collect();
+        let cont: Vec<serde_json::Value> = guard
+            .mind
+            .continue_units(prompt, n)
+            .into_iter()
+            .map(|(u, o)| serde_json::json!([u, o]))
+            .collect();
+        serde_json::json!({
+            "prompt": prompt, "candidates": cands, "continuation": cont,
+            "max_order": monade_core::mind::MAX_ORDER,
+        })
+        .to_string()
+    }
+
+    /// The concepts of the mind as JSON: the words per octal address (3 digits, the most
+    /// general first) and the 6 most frequent words of each address.
+    fn concepts_json(&self) -> String {
+        use monade_core::concepts::NONE;
+        let guard = lock(&self.mind);
+        let lex = guard.mind.concepts();
+        let mut counts = vec![0u64; 512];
+        let mut words: Vec<Vec<&str>> = vec![Vec::new(); 512];
+        for (w, a) in lex.entries() {
+            if a == NONE {
+                continue;
+            }
+            let i = concept_index(a);
+            counts[i] += 1;
+            if words[i].len() < 6 {
+                words[i].push(w);
+            }
+        }
+        serde_json::json!({ "words": lex.len(), "by_ending": lex.by_ending(), "counts": counts, "top": words })
+            .to_string()
+    }
+
+    /// The concept of one word (by its ending, for a rare word) as JSON.
+    fn concept_of(&self, word: &str) -> String {
+        let word = word.trim();
+        let guard = lock(&self.mind);
+        let lex = guard.mind.concepts();
+        let a = lex.get(word);
+        if a == monade_core::concepts::NONE {
+            return serde_json::json!({ "word": word, "index": null }).to_string();
+        }
+        serde_json::json!({ "word": word, "index": concept_index(a), "own": lex.has(word) })
+            .to_string()
     }
 
     fn job_text(&self) -> String {
@@ -409,6 +572,9 @@ impl Specchio {
                 body: PAGE.replace("{VERSION}", env!("CARGO_PKG_VERSION")),
             },
             "/api/stats" => ok(self.stats()),
+            "/api/stats.json" => json(self.stats_json()),
+            "/api/checks.json" => json(self.checks_json()),
+            "/api/concepts.json" => json(self.concepts_json()),
             "/api/show" => ok(self.cli(&["show"])),
             "/api/job" => ok(self.job_text()),
             "/api/library" => ok(format!(
@@ -420,6 +586,9 @@ impl Specchio {
             }
             "/api/read" => ok(self.read(body)),
             "/api/predict" => ok(self.predict(body)),
+            "/api/predict.json" => json(self.predict_json(body)),
+            "/api/concept.json" => json(self.concept_of(body)),
+            "/api/geometry.json" => json(geometry_json(body)),
             "/api/sleep" => {
                 let s = lock(&self.mind).mind.sleep();
                 ok(format!(
@@ -505,93 +674,7 @@ fn open_browser(url: &str) {
 }
 
 /// The page: rooms of panels; every button posts to `/api/...`; the job bar at the bottom.
-const PAGE: &str = r##"<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Specchio · Monade</title>
-<style>
-:root{--bg:#0f1115;--panel:#171a21;--fg:#e6e6e6;--mute:#8a8f98;--line:#262a33;--acc:#5fb3a1}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,Segoe UI,sans-serif;padding-bottom:170px}
-header{padding:14px 24px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:baseline}
-header h1{font-size:16px;letter-spacing:.08em;margin:0}
-header span{color:var(--mute);font-size:13px}
-nav{display:flex;gap:4px;padding:10px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-nav button{background:none;border:0;color:var(--mute);padding:6px 12px;cursor:pointer;font:inherit;border-radius:6px}
-nav button.on{color:var(--fg);background:var(--panel)}
-main{max-width:1000px;padding:20px 24px}
-section{display:none}section.on{display:block}
-p.what{color:var(--mute);margin:0 0 12px}
-textarea,input{width:100%;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:10px;font:14px/1.4 Consolas,monospace}
-textarea{min-height:140px}
-.row{display:flex;gap:8px;margin:10px 0;align-items:center}
-.row input{flex:1}.row input.small{flex:0 0 120px}
-label{color:var(--mute);font-size:13px}
-button.go{background:var(--acc);color:#0b0d10;border:0;border-radius:6px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
-button.go:disabled{opacity:.5;cursor:wait}
-button.alt{background:var(--panel);color:var(--fg);border:1px solid var(--line)}
-pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;white-space:pre-wrap;min-height:48px;font:13px/1.45 Consolas,monospace}
-#jobbar{position:fixed;left:0;right:0;bottom:0;background:#12151b;border-top:1px solid var(--line);padding:8px 24px}
-#jobbar pre{margin:6px 0 0;max-height:110px;overflow:auto;min-height:0}
-</style></head><body>
-<header><h1>SPECCHIO · MONADE v{VERSION}</h1><span>only on this computer</span></header>
-<nav id="nav"></nav>
-<main>
-<section id="mind"><p class="what">What is in the mind.</p>
-<div class="row"><button class="go" onclick="get('stats','o-mind')">Refresh</button>
-<button class="go alt" onclick="post('sleep','','o-mind')">Sleep</button></div><pre id="o-mind"></pre></section>
-
-<section id="library"><p class="what">Where the mind gets its texts. Build corpus reads the downloaded Wikisource dumps (it, de, en) once: every work, cleaned, without duplicates (long: tens of minutes for English). PMC adds scientific articles (commercial use allowed), 500 MB per run, resumable. Learn makes the mind read the training works (never validation or the sealed test; resumable, saved as it goes).</p>
-<div class="row"><button class="go alt" onclick="get('library','o-lib')">Status</button>
-<button class="go alt" onclick="job('corpusstatus','')">Corpus contents</button>
-<button class="go" onclick="job('corpusbuild','')">1 · Build corpus</button>
-<button class="go" onclick="job('pmc','')">2 · PMC</button>
-<label>table GB (new mind)</label><input class="small" id="mem" value="6">
-<button class="go" onclick="job('learn',v('mem'))">3 · Learn</button></div>
-<div class="row"><button class="go alt" onclick="job('crawl','')">Crawl (authors and links)</button>
-<button class="go alt" onclick="job('crawlstatus','')">Library contents</button></div><pre id="o-lib"></pre></section>
-
-<section id="read"><p class="what">The mind reads one text: it predicts every unit before seeing it, measures the surprise, learns, and is saved. For many texts use Library › Learn.</p>
-<div class="row"><input id="file" placeholder="full path of a UTF-8 .txt file (quotes are fine), e.g. D:\monade-data\corpus\it\it-Q1.txt"><button class="go" onclick="job('readfile',v('file'))">Read file</button></div>
-<textarea id="txt" placeholder="or paste a text here"></textarea>
-<div class="row"><button class="go" onclick="post('read',v('txt'),'o-read')">Read text</button></div><pre id="o-read"></pre></section>
-
-<section id="predict"><p class="what">The 8 best candidates for what follows, and the continuation by first choices. The mind does not learn here.</p>
-<div class="row"><input id="prompt" placeholder="Nel mezzo del "><label>units</label><input class="small" id="len" value="24"><button class="go" onclick="post('predict',v('len')+'\n'+v('prompt'),'o-predict')">Predict</button></div><pre id="o-predict"></pre></section>
-
-<section id="bench"><p class="what">Bits per character on the validation works of the corpus against gzip, xz, zstd, PPMd and a plain PPM. A new mind is trained for the bench; the saved mind is not touched. The result appears in the job bar.</p>
-<div class="row"><input id="corpus" placeholder="corpus folder (empty: the default)"></div>
-<div class="row"><label>sleep every (thousand characters, empty: never)</label><input class="small" id="sleep">
-<label>nearest context (bits, empty: off)</label><input class="small" id="near">
-<label>training MB (empty: all)</label><input class="small" id="limit"></div>
-<div class="row"><input id="bflags" value="--held 2" placeholder="other flags of monade-run bench, e.g. --held 2 --tune-mixer 4 --exchange yes">
-<button class="go" onclick="job('bench',[v('corpus'),v('sleep'),v('near'),v('limit'),v('bflags')].join('\n'))">Start</button></div></section>
-
-<section id="checks"><p class="what">The 18 checks: the foundations of 0.6.5, the formats of structure v8 and D34, the determinism of the mind. Each run is saved in runs\.</p>
-<div class="row"><button class="go" onclick="post('check','','o-checks')">Run the checks</button></div><pre id="o-checks"></pre></section>
-
-<section id="found"><p class="what">Point 0 and the specifications (read-only here; only the author writes them, with monade-run).</p>
-<div class="row"><button class="go" onclick="get('show','o-found')">Show</button></div><pre id="o-found"></pre></section>
-</main>
-<div id="jobbar"><div class="row" style="margin:0"><label>job</label><button class="go alt" onclick="post('stop','','o-job')">Stop</button></div><pre id="o-job">no job yet</pre></div>
-<script>
-const rooms=[["mind","Mind"],["library","Library"],["read","Read"],["predict","Predict"],["bench","Bench"],["checks","Checks"],["found","Foundations"]];
-const nav=document.getElementById('nav');
-function show(id){rooms.forEach(([r])=>{document.getElementById(r).className=r===id?'on':'';});
-[...nav.children].forEach(b=>b.className=b.dataset.r===id?'on':'');location.hash=id;}
-rooms.forEach(([r,n])=>{const b=document.createElement('button');b.textContent=n;b.dataset.r=r;b.onclick=()=>show(r);nav.appendChild(b);});
-function v(id){return document.getElementById(id).value;}
-function busy(on){document.querySelectorAll('main button.go').forEach(b=>b.disabled=on);}
-async function get(p,out){const r=await fetch('/api/'+p);document.getElementById(out).textContent=await r.text();}
-async function post(p,body,out){const o=document.getElementById(out);o.textContent='…';busy(true);
-try{const r=await fetch('/api/'+p,{method:'POST',headers:{'X-Monade':'1'},body});o.textContent=await r.text();}
-catch(e){o.textContent='error: '+e;}finally{busy(false);}}
-async function job(name,body){await post('job/'+name,body,'o-job');poll();}
-let timer=null;function poll(){clearInterval(timer);timer=setInterval(async()=>{const r=await fetch('/api/job');const t=await r.text();
-document.getElementById('o-job').textContent=t;if(!t.split('\n')[0].endsWith('running'))clearInterval(timer);},2000);}
-show((location.hash||'#mind').slice(1)||'mind');get('stats','o-mind');get('job','o-job');poll();
-</script></body></html>
-"##;
+const PAGE: &str = include_str!("specchio.html");
 
 #[cfg(test)]
 mod tests {
@@ -725,5 +808,67 @@ mod tests {
             clean_path(" 'C:\\a b\\c.txt' "),
             PathBuf::from("C:\\a b\\c.txt")
         );
+    }
+
+    #[test]
+    fn json_for_the_page() {
+        let s = specchio("json");
+        let v = |r: Reply| -> serde_json::Value {
+            assert_eq!(r.content_type, "application/json; charset=utf-8");
+            serde_json::from_str(&r.body).unwrap()
+        };
+        let none = v(s.handle("/api/checks.json", "", false));
+        assert!(none["run"].is_null() && none["checks"].as_array().unwrap().is_empty());
+        let run = s.runs.join("20261218-000000");
+        std::fs::create_dir_all(&run).unwrap();
+        std::fs::write(run.join("run.json"), r#"{"name":"20261218-000000"}"#).unwrap();
+        std::fs::write(
+            run.join("results.jsonl"),
+            "{\"id\":\"a\",\"passed\":true}\nnot json\n",
+        )
+        .unwrap();
+        let last = v(s.handle("/api/checks.json", "", false));
+        assert_eq!(last["run"]["name"], "20261218-000000");
+        assert_eq!(last["checks"].as_array().unwrap().len(), 1);
+
+        s.handle(
+            "/api/read",
+            "il gatto e il cane e il gatto e il cane ",
+            true,
+        );
+        let st = v(s.handle("/api/stats.json", "", false));
+        assert!(st["units"].as_u64().unwrap() > 0 && st["bands"].as_array().unwrap().len() == 6);
+        assert_eq!(s.handle("/api/predict.json", "3\nil ", false).status, 403);
+        let p = v(s.handle("/api/predict.json", "3\nil ", true));
+        assert!(!p["candidates"].as_array().unwrap().is_empty());
+        assert_eq!(p["continuation"].as_array().unwrap().len(), 3);
+        let k = v(s.handle("/api/concepts.json", "", false));
+        assert_eq!(k["counts"].as_array().unwrap().len(), 512);
+        assert!(v(s.handle("/api/concept.json", "gatto", true))["index"].is_null());
+        let _ = std::fs::remove_dir_all(s.mind_dir.parent().unwrap());
+    }
+
+    #[test]
+    fn geometry_of_two_coordinates() {
+        let g: serde_json::Value =
+            serde_json::from_str(&geometry_json("01234567\n01734560\n11111111")).unwrap();
+        // D2: 2 vs 7 (xor 5, 2 bits, diff 5); D7: 7 vs 0 (xor 7, 3 bits, diff 7).
+        assert_eq!(g["axes_differ"], 2);
+        assert_eq!(g["bits"], 5);
+        assert_eq!(g["manhattan"], 12);
+        assert_eq!(g["squared_euclidean"], 74);
+        assert_eq!(g["xor"], serde_json::json!([0, 0, 5, 0, 0, 0, 0, 7]));
+        assert_eq!(g["one_axis_neighbours"], 57);
+        assert_eq!(g["bit_balls"], serde_json::json!([1, 25, 301, 2325]));
+        assert_eq!(g["a_xor_twice"], true);
+        assert_eq!(g["reversed_a"], serde_json::json!([7, 6, 5, 4, 3, 2, 1, 0]));
+        // Only D0..D3 selected: D7 no longer counts.
+        let h: serde_json::Value =
+            serde_json::from_str(&geometry_json("01234567\n01734560\n11110000")).unwrap();
+        assert_eq!(h["axes_differ"], 1);
+        assert_eq!(h["one_axis_neighbours"], 29);
+        assert!(geometry_json("0123456\n01234567").contains("error"));
+        assert!(geometry_json("01234568\n01234567").contains("error"));
+        assert_eq!(concept_index(0o765), 5 * 64 + 6 * 8 + 7);
     }
 }
