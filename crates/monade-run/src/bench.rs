@@ -380,6 +380,11 @@ pub struct Settings {
     /// Logos searches only until this much training text is read (bytes); then the programs
     /// stay and the mixer learns them (a measure of the change of programs late in training).
     pub logos_until: Option<u64>,
+    /// Measure the held-out works after training (`bench`); false: train, save and stop
+    /// (`learn` on a new folder: the same training, no held-out work is read).
+    pub measure: bool,
+    /// Keys of training works never to read ([`work_key`]; `learn --exclude`).
+    pub exclude: std::collections::BTreeSet<String>,
 }
 
 /// The words kept for the exchange of the concepts (the last ones read in training).
@@ -1143,7 +1148,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
         }
         None => {
             eprintln!("bench: allocating training mind ({} MB)", s.memory >> 20);
-            (Mind::with_memory(s.memory), training(&all), 0)
+            let train: Vec<&Work> = training(&all)
+                .into_iter()
+                .filter(|w| !s.exclude.contains(&work_key(&w.id)))
+                .collect();
+            (Mind::with_memory(s.memory), train, 0)
         }
     };
     mind.set_near(s.near);
@@ -1394,6 +1403,44 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     } else {
         None
     };
+    if !s.measure {
+        // `learn`: the mind is trained and saved; no held-out work is read.
+        let mut out = String::new();
+        let _ = writeln!(
+            out,
+            "learned {n_train} works ({} MB) in {} s · {} sleeps · {evicted} records given way for room · table {} MB",
+            read_bytes >> 20,
+            train_ms / 1000,
+            sleeps,
+            mind.memory_bytes() >> 20
+        );
+        let _ = writeln!(
+            out,
+            "provenance  training BLAKE3 {} · training {read_bytes} UTF-8 bytes",
+            training_digest.finalize().to_hex()
+        );
+        if let Some((_, line)) = &concepts {
+            let _ = writeln!(out, "concepts    {line}");
+        }
+        let _ = writeln!(
+            out,
+            "logos       {} programs in the slots after {logos_searches} searches",
+            mind.logos().len()
+        );
+        if let Some(hash) = window_digest {
+            let _ = writeln!(
+                out,
+                "window      BLAKE3 {hash} (for bench --mind --replay-window)"
+            );
+        }
+        if let Some(c) = census {
+            out.push_str(&c);
+        }
+        if let Some(dir) = &s.save {
+            let _ = writeln!(out, "mind saved in {}", dir.display());
+        }
+        return Ok(out);
+    }
 
     // The frozen benchmark: held-out works in a fixed order, up to a fixed size, and a fingerprint
     // of exactly what was measured (the same fingerprint = the same bytes = comparable numbers).
@@ -2150,6 +2197,8 @@ mod tests {
             logos_until: None,
             save: None,
             census: false,
+            measure: true,
+            exclude: Default::default(),
         };
         let saved = d.join("mind");
         // No mind there: an error, not a new mind.
@@ -2253,6 +2302,8 @@ mod tests {
             logos_until: None,
             save: Some(saved.clone()),
             census: true,
+            measure: true,
+            exclude: Default::default(),
         };
         let out = run(&corpus, &s).unwrap();
         assert!(out.contains("census      8: "), "{out}");
@@ -2346,6 +2397,8 @@ mod tests {
             logos_until: None,
             save: None,
             census: false,
+            measure: true,
+            exclude: Default::default(),
         };
         let out = run(&d, &s).unwrap();
         assert!(out.contains("verdict"), "{out}");
@@ -2470,6 +2523,8 @@ mod tests {
             logos_until: None,
             save: None,
             census: false,
+            measure: true,
+            exclude: Default::default(),
         };
         let out = run(&d, &s).unwrap();
         let all = works(&d).unwrap();

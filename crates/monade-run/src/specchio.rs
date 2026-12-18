@@ -441,8 +441,17 @@ impl Specchio {
         })
     }
 
+    /// Library › Learn: the first line the table in GB (a new mind), the second the flags of
+    /// `learn` for a new mind. A new mind gets the whole training (as `learn`); a mind that
+    /// exists reads the training works not read yet.
     fn job_learn(&self, body: &str) -> String {
-        let gb = body.trim().parse::<u64>().unwrap_or(6).clamp(1, 12);
+        let mut lines = body.lines();
+        let gb = lines
+            .next()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(3)
+            .clamp(1, 12);
+        let flags = lines.next().unwrap_or("").to_string();
         let (mind, dir, corpus, stop) = (
             Arc::clone(&self.mind),
             self.mind_dir.clone(),
@@ -452,13 +461,44 @@ impl Specchio {
         if let Err(e) = bench::ready(&corpus) {
             return e;
         }
+        let new = lock(&mind).mind.stats().units == 0;
+        if new {
+            let s = match crate::specchio_learn_settings(&flags, gb, &dir) {
+                Ok(s) => s,
+                Err(e) => return format!("learn flags: {e}"),
+            };
+            return self.spawn("learn", move |_| {
+                let out = match bench::run(&corpus, &s) {
+                    Ok(out) => out,
+                    Err(e) => return format!("learn failed: {e}"),
+                };
+                match TrainingMind::load(&dir) {
+                    Ok(m) => {
+                        let on = lock(&mind).mind.mixer();
+                        *lock(&mind) = m;
+                        lock(&mind).mind.set_mixer(on);
+                        lock(&mind).mind.set_words(on);
+                        out
+                    }
+                    Err(e) => format!("{out}the new mind cannot be loaded: {e}"),
+                }
+            });
+        }
+        if !flags.trim().is_empty() {
+            return "the flags are for a new mind: this one exists and goes on reading".into();
+        }
         self.spawn("learn", move |job| {
+            let made_mixed = {
+                let m = lock(&mind);
+                m.mind.levels() != monade_core::mixer::Levels::One
+                    || m.mind.net() != monade_core::net::Reads::Off
+            };
             let s = learn::Settings {
                 memory: gb << 30,
                 limit: None,
                 save_every: 2 << 30,
                 exclude: std::collections::BTreeSet::new(),
-                tune: lock(&mind).mind.mixer().then_some(bench::TUNE_DEFAULT),
+                tune: made_mixed.then_some(bench::TUNE_DEFAULT),
                 net: None,
             };
             let progress = |line: String| lock(&job).text = line;
@@ -466,6 +506,8 @@ impl Specchio {
         })
     }
 
+    /// Bench: the saved mind measured on the held-out works of the corpus (first line; empty:
+    /// the default), with the flags of `bench --mind` (second line); the mind is not touched.
     fn job_bench(&self, body: &str) -> String {
         let mut lines = body.lines();
         let corpus = lines
@@ -473,32 +515,17 @@ impl Specchio {
             .map(clean_path)
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or_else(|| self.corpus.clone());
-        let num = |x: Option<&str>| {
-            x.and_then(|v| v.trim().parse::<u64>().ok())
-                .filter(|&v| v > 0)
-        };
-        let sleep_every = match num(lines.next()) {
-            Some(k) => match k.checked_mul(1000) {
-                Some(units) => Some(units),
-                None => return "sleep interval is too large".into(),
-            },
-            None => None,
-        };
-        let near = num(lines.next()).map_or(0, |d| d.min(64) as u32);
-        let limit = match num(lines.next()) {
-            Some(mb) => match mb.checked_mul(1 << 20) {
-                Some(bytes) => Some(bytes),
-                None => return "training limit is too large".into(),
-            },
-            None => None,
-        };
         let flags = lines.next().unwrap_or("");
         if let Err(e) = bench::ready(&corpus) {
             return e;
         }
-        // The same settings as `monade-run bench` (0.9.13 onward: three levels, concepts,
-        // Logos), with the flags written in the form.
-        let s = match crate::specchio_bench_settings(flags, sleep_every, near, limit) {
+        if !mindstore::exists(&self.mind_dir) {
+            return format!(
+                "no mind saved in {}: Library › Learn first",
+                self.mind_dir.display()
+            );
+        }
+        let s = match crate::specchio_bench_settings(flags, &self.mind_dir) {
             Ok(s) => s,
             Err(e) => return format!("bench flags: {e}"),
         };
@@ -714,17 +741,6 @@ mod tests {
     }
 
     #[test]
-    fn bench_form_rejects_resource_overflow() {
-        let s = specchio("overflow");
-        assert!(s
-            .job_bench(&format!("corpus\n{}\n0\n1", u64::MAX))
-            .contains("sleep interval is too large"));
-        assert!(s
-            .job_bench(&format!("corpus\n0\n0\n{}", u64::MAX))
-            .contains("training limit is too large"));
-    }
-
-    #[test]
     fn page_and_read_predict_sleep() {
         let s = specchio("rps");
         let page = s.handle("/", "", false);
@@ -771,19 +787,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(s.mind_dir.parent().unwrap());
     }
 
-    /// The bench of Specchio has the settings of the command line: its defaults, its flags.
+    /// The bench of Specchio measures the saved mind with the flags of `bench --mind`; the
+    /// training flags go to Learn.
     #[test]
     fn the_bench_of_specchio_is_the_bench_of_the_command_line() {
-        let s = crate::specchio_bench_settings("", Some(1_000_000), 0, Some(18 << 20)).unwrap();
-        assert_eq!(s.levels, monade_core::mixer::Levels::Three);
-        assert_eq!(s.logos, bench::Logos::Yes);
-        assert_eq!((s.sleep_every, s.limit), (Some(1_000_000), Some(18 << 20)));
-        let s = crate::specchio_bench_settings("--tune-mixer 16 --exchange yes", None, 0, None)
-            .unwrap();
-        assert_eq!(s.tune, 16 << 10);
-        assert!(s.exchange.is_some());
-        assert!(crate::specchio_bench_settings("--exchange maybe", None, 0, None).is_err());
-        assert!(crate::specchio_bench_settings("--mind x", None, 0, None).is_err());
+        let m = std::path::Path::new("m");
+        let s = crate::specchio_bench_settings("--held 2", m).unwrap();
+        assert_eq!(s.mind.as_deref(), Some(m));
+        assert_eq!(s.held, 2 << 20);
+        assert!(crate::specchio_bench_settings("--exchange yes", m).is_err());
+        assert!(crate::specchio_bench_settings("--mind x", m).is_err());
+        let l = crate::specchio_learn_settings("--tune-mixer 16 --exchange yes", 2, m).unwrap();
+        assert_eq!((l.tune, l.memory, l.measure), (16 << 10, 2 << 30, false));
+        assert_eq!(l.levels, monade_core::mixer::Levels::Three);
+        assert_eq!(l.logos, bench::Logos::Yes);
+        assert!(l.exchange.is_some());
+        assert!(crate::specchio_learn_settings("--held 2", 2, m).is_err());
     }
 
     #[test]

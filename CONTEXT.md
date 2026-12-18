@@ -225,7 +225,8 @@ reference run (fixed corpus and command in `prereg\v0.9.7.md`; compare only equa
 
 ```powershell
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
-cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --memory 1 --held 2 --limit 20 | Tee-Object runs\ref-<version>.txt
+cargo run --release -p monade-run -- learn --corpus C:\monade-data\ref-0.9.6 --mind C:\monade-data\mente-ref --memory 1 --limit 20
+cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --mind C:\monade-data\mente-ref --memory 1 --held 2 | Tee-Object runs\ref-<version>.txt
 ```
 
 Where 1.97.0 cannot be downloaded: `$env:RUSTUP_TOOLCHAIN = "stable"`.

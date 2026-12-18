@@ -1,8 +1,10 @@
 """Run one audited Linux development benchmark and retain its evidence in a new directory.
 
 From the checkout: python -m monade_tools.bench_run CORPUS NEW_DIR --limit-mib 64
---memory-mib 256 --held-mib 16 --setting mixer=off. Repeat with another
-NEW_DIR for each predeclared variant. Pass each frozen.csv and report.txt to
+--memory-mib 256 --held-mib 16 --setting mixer=off. Two runs: `learn` trains and
+saves the mind in NEW_DIR/mind (learn-report.txt), then `bench --mind` measures it
+with the word window replayed (report.txt). Repeat with another NEW_DIR for each
+predeclared variant. Pass each frozen.csv and report.txt to
 monade_tools.experiment with an independently prepared source-block mapping.
 Keep the checkout, executable and corpus fixed throughout a run.
 The limit controls statistical training. Concept preparation has its own budget.
@@ -15,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import signal
 import subprocess
 import sys
@@ -33,6 +36,10 @@ CHOICES = {
     "concept-logos": ("yes", "no"), "consolidate": ("yes", "no"),
     "redundant": ("keep", "skip"),
 }
+
+
+# The settings that the measure of a saved mind needs too (the rest are only for training).
+MEASURE = ("mixer", "words", "redundant")
 
 
 def settings_flags(settings: list[str]) -> list[str]:
@@ -70,9 +77,15 @@ def build(repo: Path, out: Path) -> Path:
     raise ValueError("Cargo reported no monade-run executable")
 
 
-def measure(argv: list[str], out: Path, timeout: int) -> dict:
+def measure_flags(flags: list[str]) -> list[str]:
+    """The flags of `settings_flags` that `bench --mind` takes too."""
+    pairs = zip(flags[::2], flags[1::2])
+    return [x for key, value in pairs if key[2:] in MEASURE for x in (key, value)]
+
+
+def measure(argv: list[str], out: Path, timeout: int, prefix: str = "") -> dict:
     """Linux wait4 rusage for this invocation; peak RSS is a high-water mark, not summed tree RSS."""
-    with (out / "report.txt").open("wb") as report, (out / "stderr.txt").open("wb") as errors:
+    with (out / f"{prefix}report.txt").open("wb") as report, (out / f"{prefix}stderr.txt").open("wb") as errors:
         start = time.monotonic()
         child = subprocess.Popen(argv, cwd=out, stdout=report, stderr=errors, start_new_session=True)
         timed_out = False
@@ -122,8 +135,23 @@ def run(corpus: Path, out: Path, memory: int, limit: int, held: int, timeout: in
             raise ValueError("development split audit failed; inspect split-audit.json")
         binary = build(repo, out)
         manifest["binary_sha256"] = digest(binary)
-        argv = [str(binary), "bench", "--corpus", str(corpus), "--memory-mb", str(memory),
-                "--limit", str(limit), "--held", str(held), "--per-work", str(out / "frozen.csv"), *flags]
+        mind = out / "mind"
+        learn = [str(binary), "learn", "--corpus", str(corpus), "--mind", str(mind),
+                 "--memory-mb", str(memory), "--limit", str(limit), *flags]
+        manifest["learn_argv"] = learn
+        write_json(out / "manifest.json", manifest)
+        trained = measure(learn, out, timeout, "learn-")
+        manifest["learn_measurement"] = trained
+        if trained["exit_code"] != 0:
+            raise ValueError(f"learn exited {trained['exit_code']}; inspect learn-stderr.txt")
+        log = (out / "learn-report.txt").read_text(encoding="utf-8")
+        training = re.findall(r"^provenance  training BLAKE3 ([0-9a-f]{64}) ·", log, re.M)
+        window = re.findall(r"^window      BLAKE3 ([0-9a-f]{64})", log, re.M)
+        if len(training) != 1:
+            raise ValueError("learn report without training provenance")
+        argv = [str(binary), "bench", "--corpus", str(corpus), "--mind", str(mind), "--memory-mb", str(memory),
+                "--held", str(held), "--per-work", str(out / "frozen.csv"), *measure_flags(flags),
+                *(["--replay-window", window[0]] if window else [])]
         manifest["argv"] = argv
         write_json(out / "manifest.json", manifest)
         measurement = measure(argv, out, timeout)
@@ -131,16 +159,16 @@ def run(corpus: Path, out: Path, memory: int, limit: int, held: int, timeout: in
         if measurement["exit_code"] != 0:
             raise ValueError(f"bench exited {measurement['exit_code']}; inspect stderr.txt")
         result = read_run(out / "frozen.csv", out / "report.txt")
-        if result.training == "unavailable (checkpoint)" or any(split_audit.split_for(w) != "validation" for w in result.works):
-            raise ValueError("expected fresh training and validation-only work IDs")
-        manifest.update(status="complete", training_blake3=result.training, held_blake3=result.held_digest,
+        if any(split_audit.split_for(w) != "validation" for w in result.works):
+            raise ValueError("expected validation-only work IDs")
+        manifest.update(status="complete", training_blake3=training[0], held_blake3=result.held_digest,
                         held_works=len(result.works), held_characters=sum(n for n, _ in result.works.values()))
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         manifest.update(status="failed", error=str(exc))
         raise
     finally:
         manifest["sha256"] = {p.name: digest(p) for p in (out / name for name in
-                              ("report.txt", "stderr.txt", "frozen.csv", "split-audit.json", "build.log")) if p.exists()}
+                              ("learn-report.txt", "learn-stderr.txt", "report.txt", "stderr.txt", "frozen.csv", "split-audit.json", "build.log")) if p.exists()}
         write_json(out / "manifest.json", manifest)
     return manifest
 

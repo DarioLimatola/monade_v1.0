@@ -15,8 +15,8 @@ built so far is in the [changelog](CHANGELOG.md) and in the
 
 | What you can run | Scope |
 | --- | --- |
-| `learn`, `read`, `predict`, `sleep`, `stats` | Persistent text model: learned contexts, octal mixer, optional network of whole numbers |
-| `bench`, `quick` | Frozen, prequential and lossless comparisons, with word, concept, Logos and Exchange experiments |
+| `learn`, `read`, `predict`, `sleep`, `stats` | Persistent text model: `learn` trains and saves the whole mind (contexts, octal mixer, concepts, Logos, optional network) |
+| `bench`, `quick` | `bench`: frozen, prequential and lossless measures of a saved mind (only measures); `quick`: the daily paired measure |
 | `specchio` | Local browser interface |
 | `ask`, `reason` | Bounded evidence queries over a supplied document |
 | `active_eval` | Isolated Tensor8 experiments on finite programs, including a restartable synthetic curriculum |
@@ -100,16 +100,26 @@ numbers compare across versions). Keep outputs in `runs\`.
 ```powershell
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
 cargo run --release -p monade-run -- quick --corpus C:\monade-data\ref-0.9.6   # seconds: the mixer with and without the network
-cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --memory 1 --held 2 --limit 20 | Tee-Object runs\ref-1.0.txt
+cargo run --release -p monade-run -- learn --corpus C:\monade-data\ref-0.9.6 --mind C:\monade-data\mente-ref --memory 1 --limit 20 | Tee-Object runs\ref-1.0-learn.txt
+cargo run --release -p monade-run -- bench --corpus C:\monade-data\ref-0.9.6 --mind C:\monade-data\mente-ref --memory 1 --held 2 | Tee-Object runs\ref-1.0.txt
 ```
+
+Two modes: `learn` trains and saves (never reads validation or test), `bench` only
+measures a saved mind (`--mind` is required; it never trains or saves). A new folder
+given to `learn` gets the whole training (octal mixer, words, concepts, Logos) with the
+same flags `bench` took before (`--concepts`, `--logos`, `--exchange`, `--net`, ...); a
+folder that has a mind goes on reading the works not read yet. For an A/B experiment:
+one `learn` per variant into its own folder, then `bench --mind ... --per-work` and
+`compare`.
 
 These commands use the saved mind in `mind\`.
 
 ```powershell
-cargo run --release -p monade-run -- learn                         # reads the training works of <data>\corpus (resumable)
-cargo run --release -p monade-run -- learn --mixer on            # the same, also teaching the octal mixer (measure it with bench --mind M --mixer on --words yes)
-cargo run --release -p monade-run -- learn --mixer on --net on   # also the network and the thoughts (experimental, saved with the mind)
-cargo fast learn --mixer on --net on      # `cargo fast` = the same command, built for this processor: faster, same results
+cargo run --release -p monade-run -- learn --limit 20             # a new mind: the whole training on 20 MB of <data>\corpus, saved
+cargo run --release -p monade-run -- learn --limit 80             # the same mind reads 80 MB more (resumable)
+cargo run --release -p monade-run -- learn --mind m2 --net on     # a new mind with the network and the thoughts (experimental)
+cargo fast learn --mind m2 --net on       # `cargo fast` = the same command, built for this processor: faster, same results
+cargo run --release -p monade-run -- bench --mind mind --held 2   # measures the saved mind
 cargo run --release -p monade-run -- read libro.txt                # reads one file
 cargo run --release -p monade-run -- predict "Nel mezzo del "      # the 8 best next units
 cargo run --release -p monade-run -- predict "Nel mezzo del " --length 20
@@ -135,18 +145,17 @@ Record the actual compiler version if you use it.
 
 ## Reproducing the benchmark word window
 
-A saved benchmark mind contains the unit history and its concepts. Its transient word window is not saved. The following example restores the window from the training works in a bench checkpoint. Use a fresh output directory and keep the corpus unchanged.
+A saved mind contains the unit history and its concepts. Its transient word window is not saved. The following example restores the window from the training works recorded by `learn`; the numbers are then the same as a training measured in one run (tested). Use a fresh output directory and keep the corpus unchanged.
 
 ```bash
 cargo build --release --locked -p monade-run
 runner=target/release/monade-run
-"$runner" bench --corpus corpus --memory-mb 64 --save mind --concepts yes --groups yes --per-work first.csv > first.log
-window=$(awk '/^window +BLAKE3/ {print $3}' first.log)
-"$runner" bench --corpus corpus --memory-mb 64 --mind mind --concepts yes --groups yes --replay-window "$window" --per-work replay.csv > replay.log
-cmp first.csv replay.csv
+"$runner" learn --corpus corpus --memory-mb 64 --mind mind --concepts yes --groups yes > learn.log
+window=$(awk '/^window +BLAKE3/ {print $3}' learn.log)
+"$runner" bench --corpus corpus --memory-mb 64 --mind mind --replay-window "$window" --per-work replay.csv > replay.log
 ```
 
-The optional replay reads the ordered training prefix recorded by `bench --save`. It checks the training digest and rebuilt window before scoring. The checkpoint remains unchanged. A missing ledger, a changed prefix or a different window prevents replay. Use the same concept settings as the saved run. The window digest covers only the training prefix and transient window. Check the per-work comparison separately, especially when using adaptive concept layouts. With ordinary `--mind`, the saved concepts are used; fitting a new lexicon and replaying the window each require an explicit option.
+The optional replay reads the ordered training prefix recorded by `learn`. It checks the training digest and rebuilt window before scoring. The checkpoint remains unchanged. A missing ledger, a changed prefix or a different window prevents replay. Use the same concept settings as the saved run. The window digest covers only the training prefix and transient window. Check the per-work comparison separately, especially when using adaptive concept layouts. With ordinary `--mind`, the saved concepts are used; fitting a new lexicon and replaying the window each require an explicit option.
 
 ## Experimental evidence queries
 

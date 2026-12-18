@@ -15,6 +15,10 @@ class BenchRunTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bench_run.settings_flags(flags)
 
+    def test_measure_keeps_only_the_flags_of_a_saved_mind(self):
+        flags = bench_run.settings_flags(["mixer=off", "concepts=no", "words=yes", "exchange=yes"])
+        self.assertEqual(bench_run.measure_flags(flags), ["--mixer", "off", "--words", "yes"])
+
     @unittest.skipUnless(sys.platform == "linux", "Linux resource accounting")
     def test_child_failure_preserves_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:

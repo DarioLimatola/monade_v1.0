@@ -21,13 +21,16 @@ New-Item -ItemType Directory -Force runs | Out-Null
 cargo build --release -p monade-run
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
+# learn trains and saves (a new folder each time), bench measures the saved mind.
 foreach ($mb in 64, 256, 512) {
-    & $run bench --corpus $ref --memory-mb $mb --held 2 --limit 18 | Tee-Object "runs\memory-$mb.txt"
+    & $run learn --corpus $ref --mind "runs\mind-$mb" --memory-mb $mb --limit 18 | Tee-Object "runs\memory-$mb-learn.txt"
+    & $run bench --corpus $ref --mind "runs\mind-$mb" --memory-mb $mb --held 2 | Tee-Object "runs\memory-$mb.txt"
 }
-& $run bench --corpus $ref --memory-mb 1024 --held 2 --limit 18 --census yes |
-    Tee-Object "runs\memory-1024.txt"
+& $run learn --corpus $ref --mind runs\mind-1024 --memory-mb 1024 --limit 18 --census yes |
+    Tee-Object "runs\memory-1024-learn.txt"
+& $run bench --corpus $ref --mind runs\mind-1024 --memory-mb 1024 --held 2 | Tee-Object "runs\memory-1024.txt"
 # 3. (0.9.12) The single contexts that repeat their parent's first guess, left out as if pruned:
 #    compare with runs\memory-256.txt (same table, same corpus).
-& $run bench --corpus $ref --memory-mb 256 --held 2 --limit 18 --redundant skip |
+& $run bench --corpus $ref --mind runs\mind-256 --memory-mb 256 --held 2 --redundant skip |
     Tee-Object "runs\memory-256-skip.txt"
 Write-Host "Done. Send the files runs\memory-*.txt."

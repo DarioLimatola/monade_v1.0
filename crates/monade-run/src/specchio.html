@@ -112,23 +112,21 @@ svg text{fill:var(--mute);font:11px system-ui,sans-serif}
 <tr><td>Others</td><td>Active, Academia, Archive, Audit, Context, Credit, Order, Shortlist, Temporal, WireGuard: see formal\</td></tr></table>
 <pre id="o-checks" hidden></pre></section>
 
-<section id="library"><p class="what">Where the mind gets its texts. Build corpus reads the downloaded Wikisource dumps (it, de, en) once: every work, cleaned, without duplicates (long: tens of minutes for English). PMC adds scientific articles (commercial use allowed), 500 MB per run, resumable. Learn makes the mind read the training works (never validation or the sealed test; resumable, saved as it goes).</p>
+<section id="library"><p class="what">Where the mind gets its texts. Build corpus reads the downloaded Wikisource dumps (it, de, en) once: every work, cleaned, without duplicates (long: tens of minutes for English). PMC adds scientific articles (commercial use allowed), 500 MB per run, resumable. Learn trains the mind on the training works (never validation or the sealed test) and saves it: a new mind gets the whole training (mixer, words, concepts, Logos; flags of monade-run learn below); a mind that exists reads the works not read yet.</p>
 <div class="row"><button class="go alt" onclick="get('library','o-lib')">Status</button>
 <button class="go alt" onclick="job('corpusstatus','')">Corpus contents</button>
 <button class="go" onclick="job('corpusbuild','')">1 · Build corpus</button>
 <button class="go" onclick="job('pmc','')">2 · PMC</button>
-<label>table GB (new mind)</label><input class="small" id="mem" value="6">
-<button class="go" onclick="job('learn',v('mem'))">3 · Learn</button></div>
+<label>table GB (new mind)</label><input class="small" id="mem" value="3">
+<input id="lflags" placeholder="flags for a new mind, e.g. --limit 20 --tune-mixer 4 --exchange yes">
+<button class="go" onclick="job('learn',[v('mem'),v('lflags')].join('\n'))">3 · Learn</button></div>
 <div class="row"><button class="go alt" onclick="job('crawl','')">Crawl (authors and links)</button>
 <button class="go alt" onclick="job('crawlstatus','')">Library contents</button></div><pre id="o-lib"></pre></section>
 
-<section id="bench"><p class="what">Bits per character on the validation works of the corpus against gzip, xz, zstd, PPMd and a plain PPM. A new mind is trained for the bench; the saved mind is not touched. The result appears in the job bar. Compression alone is not a measure of intelligence.</p>
+<section id="bench"><p class="what">Bits per character of the saved mind on the validation works of the corpus against gzip, xz, zstd, PPMd and a plain PPM. Bench only measures: the mind is trained in Library › Learn and is not touched here. The result appears in the job bar. Compression alone is not a measure of intelligence.</p>
 <div class="row"><input id="corpus" placeholder="corpus folder (empty: the default)"></div>
-<div class="row"><label>sleep every (thousand characters, empty: never)</label><input class="small" id="sleep">
-<label>nearest context (bits, empty: off)</label><input class="small" id="near">
-<label>training MB (empty: all)</label><input class="small" id="limit"></div>
-<div class="row"><input id="bflags" value="--held 2" placeholder="other flags of monade-run bench, e.g. --held 2 --tune-mixer 4 --exchange yes">
-<button class="go" onclick="job('bench',[v('corpus'),v('sleep'),v('near'),v('limit'),v('bflags')].join('\n'))">Start</button></div></section>
+<div class="row"><input id="bflags" value="--held 2" placeholder="other flags of monade-run bench --mind, e.g. --held 2 --near 4 --per-work works.csv">
+<button class="go" onclick="job('bench',[v('corpus'),v('bflags')].join('\n'))">Start</button></div></section>
 
 <section id="found"><p class="what">Point 0 and the specifications (read-only here; only the author writes them, with monade-run).</p>
 <div class="row"><button class="go" onclick="get('show','o-found')">Show</button></div><pre id="o-found"></pre></section>

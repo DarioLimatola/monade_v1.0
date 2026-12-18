@@ -55,6 +55,9 @@ pub fn read_exclude(file: &Path) -> Result<BTreeSet<String>, String> {
 pub struct TrainingMind {
     pub mind: Mind,
     learned: BTreeSet<String>,
+    /// The works read, in the order they were read (saved so: `bench --replay-window` replays
+    /// the training in its order).
+    order: Vec<String>,
     revision: mindstore::Revision,
 }
 
@@ -67,16 +70,24 @@ fn parse_learned(bytes: &[u8]) -> Result<BTreeSet<String>, mindstore::MindStoreE
 impl TrainingMind {
     pub fn load(dir: &Path) -> Result<Self, mindstore::MindStoreError> {
         let checkpoint = mindstore::load_with_learned(dir)?;
+        let learned = parse_learned(&checkpoint.learned)?;
+        let mut seen = BTreeSet::new();
+        let order = String::from_utf8_lossy(&checkpoint.learned)
+            .lines()
+            .filter(|l| seen.insert(l.to_string()))
+            .map(str::to_owned)
+            .collect();
         Ok(Self {
             mind: checkpoint.mind,
-            learned: parse_learned(&checkpoint.learned)?,
+            learned,
+            order,
             revision: checkpoint.revision,
         })
     }
 
     pub fn save(&mut self, dir: &Path) -> Result<(), mindstore::MindStoreError> {
         let mut text = String::new();
-        for id in &self.learned {
+        for id in &self.order {
             text.push_str(id);
             text.push('\n');
         }
@@ -196,7 +207,9 @@ pub fn learn(
             let mut m = lock();
             bench::tune_mixer(&mut m.mind, &text, s.tune.unwrap_or(0));
             m.mind.learn_bulk(&text);
-            m.learned.insert(id.clone());
+            if m.learned.insert(id.clone()) {
+                m.order.push(id.clone());
+            }
             let size = text.len() as u64;
             bytes += size;
             since_save += size;
