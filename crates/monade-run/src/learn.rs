@@ -153,7 +153,7 @@ pub fn learn(
         if m.mind.stats().units == 0 && m.mind.memory_bytes() < s.memory / 2 {
             m.mind = Mind::with_memory(s.memory);
             if s.tune.is_some() {
-                // Units and words: the plane of concepts needs a lexicon, which is not saved.
+                // Units and words: `learn` builds no lexicon, so no plane of concepts.
                 m.mind.set_levels(monade_core::mixer::Levels::Two);
             }
         }

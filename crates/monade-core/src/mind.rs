@@ -360,6 +360,19 @@ struct Words {
     groups: Vec<Option<u16>>,
 }
 
+/// The centre of every concept of the words (512, then the zero block for `NONE`; empty
+/// without concepts).
+fn centres_of(tree: &crate::concepts::Tree) -> Vec<crate::word::Block> {
+    use crate::concepts::DEPTH;
+    if tree.is_empty() {
+        return Vec::new();
+    }
+    (0..512u16)
+        .map(|a| tree.centre(a, DEPTH).unwrap_or(crate::word::Block::ZERO))
+        .chain([crate::word::Block::ZERO])
+        .collect()
+}
+
 /// A replay of the training for the programs of Logos ([`Mind::consolidate`]).
 #[derive(Clone, Debug)]
 pub struct Consolidation {
@@ -751,8 +764,8 @@ impl Mind {
     /// Puts the concepts of the words in the window over words (plan P1, 0.9.12): the window
     /// holds the semantic octal address of each word ([`crate::concepts`]; `NONE` for the words
     /// without one, [`crate::concepts::Lexicon`]) and its contexts are made of concepts
-    /// ([`Mind::set_words`] is turned on). An empty lexicon turns the concepts off. Not saved;
-    /// encoder and decoder must agree.
+    /// ([`Mind::set_words`] is turned on). An empty lexicon turns the concepts off. Saved in the
+    /// arena `concepts` (with the trees of the concepts and of the groups).
     pub fn set_concepts(&mut self, lex: crate::concepts::Lexicon) {
         self.window.concepts = !lex.is_empty();
         if !lex.is_empty() {
@@ -800,10 +813,7 @@ impl Mind {
                 .filter(|(w, a)| self.concepts.get(w) != *a)
                 .count()
         };
-        self.concept_centres = (0..512u16)
-            .map(|a| tree.centre(a, DEPTH).unwrap_or(crate::word::Block::ZERO))
-            .chain([crate::word::Block::ZERO])
-            .collect();
+        self.concept_centres = centres_of(&tree);
         self.concept_tree = tree;
         self.set_concepts(Lexicon::new(&words, spelling));
         changed
@@ -1210,7 +1220,7 @@ impl Mind {
     /// words read are kept, and every [`Mind::sleep`] moves the concepts of the frequent words
     /// one octal level at a time if the second half confirms it (MDL). `None`: off. With
     /// concepts only ([`Mind::set_concepts`]); the addresses changed are in
-    /// [`Mind::concepts`] (not saved: encoder and decoder must agree, as for the concepts).
+    /// [`Mind::concepts`] (saved with them, arena `concepts`).
     pub fn set_exchange(&mut self, mode: Option<crate::exchange::Control>, keep: usize) {
         self.exchange = mode;
         self.exchange_keep = if mode.is_some() { keep } else { 0 };
@@ -2383,17 +2393,23 @@ impl Mind {
     }
 
     /// The names of the arenas, in the order they are written and read.
-    pub const ARENAS: [&'static str; 10] = [
+    pub const ARENAS: [&'static str; 11] = [
         "units", "contexts", "near", "spelling", "scars", "state", "see", "mixer", "logos", "net",
+        "concepts",
     ];
 
     /// The arenas a mind saved by an older Monade may lack (read as empty).
-    pub const OPTIONAL_ARENAS: [&'static str; 2] = ["logos", "net"];
+    pub const OPTIONAL_ARENAS: [&'static str; 3] = ["logos", "net", "concepts"];
 
     /// Whether this mind has the arena: all but `net`, which only a mind with the network
-    /// ([`Mind::set_net`]) has, so that the others are saved as before it.
+    /// ([`Mind::set_net`]) has, and `concepts`, which only a mind with concepts
+    /// ([`Mind::set_concepts`]) has, so that the others are saved as before them.
     pub fn has_arena(&self, name: &str) -> bool {
-        name != "net" || self.net() != Reads::Off
+        match name {
+            "net" => self.net() != Reads::Off,
+            "concepts" => !self.concepts.is_empty(),
+            _ => true,
+        }
     }
 
     /// Writes one arena (canonical: the same mind gives the same bytes).
@@ -2463,6 +2479,46 @@ impl Mind {
             }
             "mixer" => self.mixer.write(w)?,
             "net" => self.mixer.write_net(w)?,
+            "concepts" => {
+                // The concepts of the words (2026-12-18): flags u32 (bit 0: rare words by their
+                // ending), the words with a concept (their number u32, then each: handle u32,
+                // the unit's id, or u32::MAX if the word is not in the dictionary; address
+                // u16; length u16 of the UTF-8 bytes that follow only without a handle), then
+                // the tree of the concepts and the tree of the groups.
+                w.write_all(&u32::from(self.concepts.by_ending()).to_le_bytes())?;
+                w.write_all(&(self.concepts.len() as u32).to_le_bytes())?;
+                for (word, addr) in self.concepts.entries() {
+                    match self.units.get(word) {
+                        Some(id) => {
+                            w.write_all(&id.to_le_bytes())?;
+                            w.write_all(&addr.to_le_bytes())?;
+                            w.write_all(&0u16.to_le_bytes())?;
+                        }
+                        None => {
+                            let len = u16::try_from(word.len()).map_err(|_| {
+                                io::Error::new(io::ErrorKind::InvalidData, "a word too long")
+                            })?;
+                            w.write_all(&u32::MAX.to_le_bytes())?;
+                            w.write_all(&addr.to_le_bytes())?;
+                            w.write_all(&len.to_le_bytes())?;
+                            w.write_all(word.as_bytes())?;
+                        }
+                    }
+                }
+                for tree in [&self.concept_tree, &self.group_tree] {
+                    w.write_all(&(tree.len() as u32).to_le_bytes())?;
+                    for ((level, pre), centres) in tree.nodes() {
+                        w.write_all(&level.to_le_bytes())?;
+                        w.write_all(&pre.to_le_bytes())?;
+                        w.write_all(&0u16.to_le_bytes())?;
+                        for b in centres {
+                            for x in &b.0 {
+                                w.write_all(&x.bits().to_le_bytes())?;
+                            }
+                        }
+                    }
+                }
+            }
             "logos" => {
                 // The programs: their number (u32), then each: slot, length, 2 bytes zero,
                 // the gain (i64), the D34 words of the program.
@@ -2651,6 +2707,56 @@ impl Mind {
             "net" => {
                 self.net_restarted = !self.mixer.read_net_arena(rd.r, size).ok_or_else(bad)?;
                 rd.left = 0;
+            }
+            "concepts" => {
+                let flags = rd.u32().ok_or_else(bad)?;
+                if flags > 1 {
+                    return Err(bad());
+                }
+                let n = rd.u32().ok_or_else(bad)?;
+                let mut words: Vec<(String, u16)> = Vec::new();
+                for _ in 0..n {
+                    let h = rd.u32().ok_or_else(bad)?;
+                    let addr = u16::from_le_bytes(rd.fixed::<2>().ok_or_else(bad)?);
+                    let len = u16::from_le_bytes(rd.fixed::<2>().ok_or_else(bad)?);
+                    let word = if h == u32::MAX {
+                        let b = rd.take(usize::from(len)).ok_or_else(bad)?;
+                        String::from_utf8(b).map_err(|_| bad())?
+                    } else if len == 0 {
+                        self.units.try_unit(h).ok_or_else(bad)?.to_string()
+                    } else {
+                        return Err(bad());
+                    };
+                    words.push((word, addr));
+                }
+                let mut trees = Vec::new();
+                for _ in 0..2 {
+                    let nodes = rd.u32().ok_or_else(bad)?;
+                    let mut all = Vec::new();
+                    for _ in 0..nodes {
+                        let level = rd.u32().ok_or_else(bad)?;
+                        let pre = u16::from_le_bytes(rd.fixed::<2>().ok_or_else(bad)?);
+                        if rd.fixed::<2>().ok_or_else(bad)? != [0, 0] {
+                            return Err(bad());
+                        }
+                        let mut centres = [crate::word::Block::ZERO; 8];
+                        for b in &mut centres {
+                            for x in &mut b.0 {
+                                *x = crate::word::Word::new(rd.u64().ok_or_else(bad)?);
+                            }
+                        }
+                        all.push(((level, pre), centres));
+                    }
+                    trees.push(crate::concepts::Tree::from_nodes(all));
+                }
+                self.group_tree = trees.pop().unwrap_or_default();
+                self.concept_tree = trees.pop().unwrap_or_default();
+                self.concept_centres = centres_of(&self.concept_tree);
+                let lex = crate::concepts::Lexicon::new(&words, flags & 1 != 0);
+                if lex.len() != words.len() || lex.is_empty() {
+                    return Err(bad());
+                }
+                self.set_concepts(lex);
             }
             _ => return Err(MindError(format!("unknown arena {name}"))),
         }
@@ -3552,6 +3658,62 @@ mod tests {
         let mut bad = programs[0].clone();
         bad.slot = 16;
         assert!(make().set_logos(vec![bad]).is_err());
+    }
+
+    /// The concepts are saved (arena `concepts`): the words (by handle, or spelled if not in the
+    /// dictionary) and the trees. A mind loaded codes as the mind saved; a mind without concepts
+    /// has no such arena, and one saved before loads with the concepts off.
+    #[test]
+    fn the_concepts_are_saved() {
+        let text = format!("{TEXT} {TEXT}, e poi ancora: {TEXT}");
+        let words: Vec<&str> = text
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let mut units: Vec<&str> = words.clone();
+        units.push("parolanuova");
+        units.sort_unstable();
+        units.dedup();
+        let space = crate::space::Space::genesis();
+        let sigs: Vec<crate::word::Block> = units
+            .iter()
+            .map(|u| crate::signature::index(&space, u))
+            .collect();
+        let members: Vec<u32> = (0..units.len() as u32).collect();
+        let windows: Vec<Vec<&str>> = words.windows(GROUP_WORDS).map(|w| w.to_vec()).collect();
+        assert!(!Mind::new().has_arena("concepts"));
+        let mut a = Mind::new();
+        a.set_mixer(true);
+        a.organize_concepts(&sigs, &units, &members, true);
+        assert!(a.organize_groups(&windows) > 0);
+        a.learn_bulk(&text);
+        assert!(a.units.get("parolanuova").is_none() && a.concepts.has("parolanuova"));
+        let saved: Vec<(String, Vec<u8>)> = a
+            .to_arenas()
+            .into_iter()
+            .map(|(n, b)| (n.to_string(), b))
+            .collect();
+        assert!(saved.iter().any(|(n, _)| n == "concepts"));
+        let load = || {
+            let mut m = Mind::from_arenas(&saved).unwrap();
+            m.set_mixer(true);
+            m
+        };
+        let mut b = load();
+        assert_eq!(b.concepts, a.concepts);
+        assert_eq!(b.concept_tree, a.concept_tree);
+        assert_eq!(b.group_tree, a.group_tree);
+        assert_eq!(b.concept_centres, a.concept_centres);
+        assert!(b.words && b.window.concepts);
+        assert_eq!(b.to_arenas(), a.to_arenas());
+        let (bytes, _) = b.encode(&text);
+        assert_eq!(load().decode(&bytes).unwrap(), text);
+        let old: Vec<(String, Vec<u8>)> = saved
+            .iter()
+            .filter(|(n, _)| n != "concepts")
+            .cloned()
+            .collect();
+        assert!(Mind::from_arenas(&old).unwrap().concepts.is_empty());
     }
 
     /// The concepts of the groups (plan P1, round 6): encoder and decoder agree, bulk learning

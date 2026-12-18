@@ -139,7 +139,8 @@ The mind folder (`mind\` by default) holds `current.txt`, naming the generation 
 `manifest.txt`: the header line `monade mind 0.8 · arenas with BLAKE3 per page of 4096 bytes`,
 then for each arena `arena NAME BYTES` followed by one `page HASH` line per 4096 bytes
 (BLAKE3, hex). Arenas, in the order of `Mind::ARENAS` (`units`, `contexts`, `near`,
-`spelling`, `scars`, `state`, `see`), little-endian:
+`spelling`, `scars`, `state`, `see`, `mixer`, `logos`, `net`, `concepts`; the last three
+optional: `net` only with a network, `concepts` only with concepts), little-endian:
 
 - `units`: per unit, count u32, length u8, UTF-8 bytes;
 - `contexts` (0.9.6): records per partition (u64); then for each of the 8 partitions: records
@@ -158,7 +159,12 @@ then for each arena `arena NAME BYTES` followed by one `page HASH` line per 4096
   × 8 classes of distinct units (1–7, 8 or more) × 8 classes of total (powers of two: 1, 2–3,
   … , 128 or more); cell index
   `(order · 8 + distinct class) · 8 + total class`. Each cell is two u32: escapes, trials, both
-  counted by 2 per visit (halved when trials pass 1024); a valid cell has `1 ≤ escapes < trials`.
+  counted by 2 per visit (halved when trials pass 1024); a valid cell has `1 ≤ escapes < trials`;
+- `concepts` (2026-12-18): flags u32 (bit 0: rare words take a concept by their ending); the
+  words with a concept, most frequent first, n u32, then each: handle u32 (unit id;
+  `u32::MAX` if not in the dictionary), address u16, length u16 and that many UTF-8 bytes
+  only without a handle; then the tree of the concepts and the tree of the groups, each:
+  nodes u32, then each: level u32, prefix u16, 2 bytes zero, 8 centres of 64 bytes.
 
 The manifest may hold one more arena, `learned`: the ids of the training works the mind has
 read, one per line (saved with the mind, so the two never disagree).

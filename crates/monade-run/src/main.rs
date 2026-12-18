@@ -112,11 +112,12 @@ USAGE
            of each order along the training text (phase 0 of the memory plan);
            --redundant skip: a measure (0.9.12): the mixer leaves out the single
            contexts whose unit is their parent's first guess, as if pruned;
-           --mind M: reuse saved mixer levels and Logos. The lexicon is external:
-           default off for a loaded mind; --concepts yes|exact|control explicitly
-           fits a new one from the training split. --logos no disables saved programs.
-           Without --words, the loaded run enables word contexts for saved programs;
-           --words no disables them unless explicitly fitting concepts.
+           --mind M: reuse saved mixer levels, Logos and concepts (arena `concepts`;
+           a mind saved before has none: concepts off); --concepts yes|exact|control
+           explicitly fits a new lexicon from the training split. --logos no disables
+           saved programs. Without --words, the loaded run enables word contexts for
+           saved programs and concepts; --words no disables them unless explicitly
+           fitting concepts.
            --replay-window HASH with --mind reconstructs the transient word window
            from the ordered bench training prefix. Use the window BLAKE3 from the
            training report and the original word and concept options.

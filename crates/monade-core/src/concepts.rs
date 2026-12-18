@@ -103,6 +103,19 @@ impl Lexicon {
         lex
     }
 
+    /// The words with their own address, most frequent first, with their address (what
+    /// [`Lexicon::new`] needs to make this lexicon again).
+    pub fn entries(&self) -> impl Iterator<Item = (&str, u16)> + '_ {
+        self.order
+            .iter()
+            .map(|w| (w.as_str(), self.exact.get(w).copied().unwrap_or(NONE)))
+    }
+
+    /// Whether the rare words take a concept by their ending.
+    pub fn by_ending(&self) -> bool {
+        !self.ending.is_empty()
+    }
+
     /// Whether a word has its own address (not by its ending).
     pub fn has(&self, word: &str) -> bool {
         self.exact.contains_key(word)
@@ -377,6 +390,18 @@ impl Tree {
     /// Whether the tree is empty (never organized).
     pub fn is_empty(&self) -> bool {
         self.nodes.is_empty()
+    }
+
+    /// The nodes, in order: (level, address prefix) and the 8 centres of the split.
+    pub fn nodes(&self) -> impl Iterator<Item = ((u32, u16), &[Block; 8])> + '_ {
+        self.nodes.iter().map(|(&k, c)| (k, c))
+    }
+
+    /// A tree from its nodes ([`Tree::nodes`]).
+    pub fn from_nodes(nodes: impl IntoIterator<Item = ((u32, u16), [Block; 8])>) -> Tree {
+        Tree {
+            nodes: nodes.into_iter().collect(),
+        }
     }
 
     /// The address of a new block: at every level the nearest of the 8 centres of the node
