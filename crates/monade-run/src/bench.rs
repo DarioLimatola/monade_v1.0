@@ -1183,9 +1183,11 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
     let mut logos_outside = 0u64;
     let mut concept_outside = 0u64;
     let logos_learns = matches!(s.logos, Logos::Yes | Logos::Control) && s.mind.is_none();
-    let words = s
-        .words
-        .or_else(|| (s.checkpoint_words && !mind.logos().is_empty()).then_some(0));
+    let words = s.words.or_else(|| {
+        // A loaded mind reads with its saved programs and concepts (arena `concepts`).
+        let saved = !mind.logos().is_empty() || !mind.concepts().is_empty();
+        (s.checkpoint_words && saved).then_some(0)
+    });
     set_words(&mut mind, words);
     if net != Reads::Off && !(mind.words() && s.mixer) {
         // The network reads the window over words: without it, it would be taught on words

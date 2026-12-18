@@ -7,6 +7,12 @@ development baseline; all branches were merged into `main` on 2026-12-17.
 Cargo package metadata remains at 0.9.11.
 The numbered entries below retain their original release status.
 
+- **The concepts are saved with the mind (arena `concepts`, optional, 2026-12-18).** The
+  lexicon of the words (each word by its 32-bit handle in the dictionary, spelled only if not
+  in it), the trees of the concepts and of the groups. Written only by a mind with concepts:
+  other minds save the same bytes as before, and minds saved before load with the concepts
+  off. `bench --mind` reads with the saved concepts (and the window over words) unless
+  `--concepts` asks for a new lexicon; the exchange of the concepts is kept.
 - **Fixes (2026-12-18).** The Python tools tests write and read their files as UTF-8 (on
   Windows the default code page broke the reading of "·": the Windows CI failed);
   `--logos-until` stops the first search of Logos too; `bench --net` needs the mixer and the
