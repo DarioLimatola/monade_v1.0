@@ -1640,6 +1640,8 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             match net {
                 Reads::Thoughts => " and the thoughts",
                 Reads::Attention => " with attention, and the thoughts",
+                Reads::Tree => " with attention, the words found by the tree of addresses, and the thoughts",
+                Reads::TreeControl => " with attention, the words found by a tree of drawn addresses (control), and the thoughts",
                 _ => "",
             }
         );

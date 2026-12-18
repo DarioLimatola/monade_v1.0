@@ -354,6 +354,10 @@ struct Words {
     group: Option<u16>,
     /// The words kept in mind, if the network is on ([`Mind::set_net`]).
     thoughts: crate::net::Thoughts,
+    /// The tree of addresses over the words read, and what it found after the last word
+    /// ([`crate::net::Reads::Tree`]): they speak as thoughts.
+    finder: crate::net::Finder,
+    found: Vec<u32>,
     /// The ids of the last words, beside their concepts (0.9.13, read by Logos).
     ids: Vec<u32>,
     /// The groups of the last 9 words (0.9.13, three levels: the group before the group).
@@ -892,8 +896,14 @@ impl Mind {
             if window.ids.len() > WORDS_KEPT + window.lag {
                 window.ids.remove(0);
             }
-            if matches!(self.mixer.net(), Reads::Thoughts | Reads::Attention) {
+            if self.mixer.net().thinks() {
                 window.thoughts.push(id.unwrap_or(u32::MAX), self.info(id));
+            }
+            if let Some(address) = id.and_then(|i| self.mixer.net_address(i)) {
+                window.finder.file(id.unwrap_or(u32::MAX), address);
+                window.found = window.finder.find().to_vec();
+            } else {
+                window.found.clear();
             }
         }
         if word && window.concepts && !self.group_tree.is_empty() {
@@ -985,6 +995,8 @@ impl Mind {
         );
         x.push(Input::tail(window.tail));
         x.extend(window.thoughts.iter().map(|(id, f)| Input::thought(id, f)));
+        let found = window.found.iter().enumerate().filter(|(_, id)| known(id));
+        x.extend(found.map(|(k, &id)| Input::thought(id, crate::net::found_force(k))));
         x
     }
 
@@ -4075,6 +4087,8 @@ mod tests {
             Reads::Words,
             Reads::Thoughts,
             Reads::Attention,
+            Reads::Tree,
+            Reads::TreeControl,
         ] {
             let mut first = mind(net);
             let (coded, with) = first.encode(&text);

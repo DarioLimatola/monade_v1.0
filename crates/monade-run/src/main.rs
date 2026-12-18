@@ -44,10 +44,10 @@ USAGE
   monade-run predict TEXT [--mind M] [--length N] [--mixer on|off]
   monade-run sleep   [--mind M]
   monade-run stats   [--mind M]
-  monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE] [--mixer on|off] [--tune-mixer KB] [--net on|attention|words|off]
+  monade-run learn   [--corpus C] [--mind M] [--memory GB] [--limit MB] [--exclude FILE] [--mixer on|off] [--tune-mixer KB] [--net on|attention|tree|tree-control|words|off]
   monade-run specchio [--port P] [--open no] [--runs R] [--mind M] [--mixer on|off]
   monade-run quick   [--corpus C] [--limit MB]
-  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8] [--net on|attention|words|off]
+  monade-run bench   [--corpus C] [--sleep-every K] [--limit MB] [--save M] [--unseal yes] [--near D] [--memory GB | --memory-mb MB] [--held MB] [--mixer on|off] [--words yes|no|control] [--concepts yes|exact|no|control] [--concept-words K] [--concept-mb MB] [--concept-reorganize yes|no] [--groups yes|no] [--tune-mixer KB] [--census yes] [--redundant keep|skip] [--levels 3|2|1] [--logos yes|no|control|ordinary] [--logos-mb MB] [--exchange yes|no|control|shuffled] [--logos-mutate yes|no] [--logos-sleep yes|no] [--concept-logos yes|no] [--consolidate yes|no] [--logos-until MB] [--per-work FILE] [--frozen-workers 1..8] [--net on|attention|tree|tree-control|words|off]
   monade-run bench   [--corpus C] --mind M [--replay-window HASH] [--unseal yes] [--near D] [--memory GB] [--held MB] [--mixer on|off]
   monade-run bench   [--corpus C] --write-held FILE
   monade-run compare A B
@@ -128,10 +128,12 @@ USAGE
            escapes (0.9.8, test T4; default on);
            --tune-mixer KB: before a training work is learned in bulk, the mixer learns
            on its first KB kilobytes (default 1; 0: never, as before);
-           --net on|attention|words: adds to the mixer the opinion of a small network of whole
+           --net on|attention|tree|tree-control|words: adds to the mixer the opinion of a small network of whole
            numbers (experimental; default: the one of the mind, none for a new one): it
            reads the last 8 words, and with `on` also 32 thoughts (rare words kept in
-           mind); with `attention` it also chooses among the 8 words;
+           mind); with `attention` it also chooses among the 8 words; with `tree`
+           also among 8 words found by the tree of addresses (what followed the words
+           read alike, earlier in the text); `tree-control`: the same on drawn addresses;
            --held MB: size of the held-out text measured (default 16), fixed order,
            with a fingerprint (same fingerprint = same bytes = comparable numbers);
            --mind M: no training: starts from the mind saved in M (made by `learn`)
@@ -832,7 +834,7 @@ fn learn_tuning(a: &Args) -> Result<Option<u64>, CliError> {
     }
 }
 
-/// `--net on|attention|words|off`: the network beside the contexts (None: not said).
+/// `--net on|attention|tree|tree-control|words|off`: the network beside the contexts (None: not said).
 fn network(a: &Args) -> Result<Option<Reads>, CliError> {
     Ok(match a.flag("net") {
         None => None,
@@ -840,9 +842,11 @@ fn network(a: &Args) -> Result<Option<Reads>, CliError> {
         Some("words") => Some(Reads::Words),
         Some("on") => Some(Reads::Thoughts),
         Some("attention") => Some(Reads::Attention),
+        Some("tree") => Some(Reads::Tree),
+        Some("tree-control") => Some(Reads::TreeControl),
         Some(_) => {
             return Err(CliError::Usage(
-                "--net is on, attention, words or off".into(),
+                "--net is on, attention, tree, tree-control, words or off".into(),
             ))
         }
     })
