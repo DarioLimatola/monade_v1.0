@@ -122,6 +122,18 @@ impl<'a> Decoder<'a> {
         b
     }
 
+    /// Whether the decoder read exactly the bytes the encoder wrote: no byte left, none
+    /// invented. A truncated or extended stream fails here (code review 2026-12-20, C3.2:
+    /// before, the missing bytes were read as zeros and a different text was accepted).
+    pub fn exact(&self) -> bool {
+        self.pos == self.input.len()
+    }
+
+    /// Whether the decoder already needed bytes past the end of the input.
+    pub fn overread(&self) -> bool {
+        self.pos > self.input.len()
+    }
+
     /// The position of the next event inside `[0, total)`.
     pub fn target(&self, total: u64) -> u64 {
         let r = self.range / total;

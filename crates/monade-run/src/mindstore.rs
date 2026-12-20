@@ -505,6 +505,26 @@ fn open<'a>(dir: &Path, e: &'a Entry) -> Result<PagedReader<'a, BufReader<File>>
     })
 }
 
+/// A save writes an arena file only together with its manifest entry, so a known arena on disk
+/// that the manifest does not list means a manifest cut short (code review 2026-12-20, C3.3:
+/// a manifest cut before `learned` was read as "no work learned", and every work was learned
+/// again). Refused: the generation is lost, not a different, smaller mind.
+fn refuse_unlisted_arenas(dir: &Path, entries: &[Entry]) -> Result<(), MindStoreError> {
+    for name in Mind::ARENAS.into_iter().chain([LEARNED]) {
+        if entries.iter().any(|e| e.name == name) {
+            continue;
+        }
+        let p = dir.join(format!("{name}.arena"));
+        if p.exists() {
+            return Err(MindStoreError::Lost(format!(
+                "arena {name}: {} is on disk but not in the manifest (manifest cut short?)",
+                p.display()
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// The arena `learned` of the generation `dir`, every page checked (empty if it has none; a
 /// `learned.txt` of 0.8.2 is read too).
 fn learned_of(dir: &Path, entries: &[Entry]) -> Result<Vec<u8>, MindStoreError> {
@@ -604,6 +624,7 @@ fn load_gen_with_budget(
     budget: u64,
 ) -> Result<(Mind, Vec<u8>, blake3::Hash), MindStoreError> {
     let (entries, hash) = manifest(dir)?;
+    refuse_unlisted_arenas(dir, &entries)?;
     let mut mind = Mind::new();
     for name in Mind::ARENAS {
         if Mind::OPTIONAL_ARENAS.contains(&name) && !entries.iter().any(|e| e.name == name) {
@@ -642,6 +663,7 @@ fn load_gen_with_budget(
 /// its size (the pages are checked by every load). Returns the manifest.
 fn complete(g: &Path) -> Result<Vec<Entry>, MindStoreError> {
     let (entries, _) = manifest(g)?;
+    refuse_unlisted_arenas(g, &entries)?;
     for e in &entries {
         open(g, e)?;
     }
@@ -1280,7 +1302,7 @@ mod tests {
     #[test]
     fn an_incomplete_generation_is_an_error() {
         type Damage = fn(&Path);
-        let cases: [(&str, Damage, &str, bool); 6] = [
+        let cases: [(&str, Damage, &str, bool); 7] = [
             (
                 "missing arena",
                 |g| fs::remove_file(g.join("near.arena")).unwrap(),
@@ -1338,6 +1360,19 @@ mod tests {
                     fs::write(&p, &t[..t.len() / 2]).unwrap();
                 },
                 "manifest.txt",
+                true,
+            ),
+            (
+                // Code review 2026-12-20 (C3.3): cut just before the arena `learned`, every
+                // other line whole; it was read as an empty list of works.
+                "manifest cut before learned",
+                |g| {
+                    let p = g.join(MANIFEST);
+                    let t = fs::read_to_string(&p).unwrap();
+                    let cut = t.find(&format!("arena {LEARNED} ")).unwrap();
+                    fs::write(&p, &t[..cut]).unwrap();
+                },
+                "not in the manifest",
                 true,
             ),
         ];

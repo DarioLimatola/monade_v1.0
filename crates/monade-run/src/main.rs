@@ -546,7 +546,6 @@ fn show_foundations(dir: &std::path::Path) -> Result<String, CliError> {
 
 fn append_foundation(a: &Args, today: &str) -> Result<String, CliError> {
     let dir = a.dir();
-    let mut origin = store::load_origin(&dir)?;
     let state = match a.flag("state") {
         None => State::Active,
         Some(s) => State::parse(s)
@@ -559,24 +558,27 @@ fn append_foundation(a: &Args, today: &str) -> Result<String, CliError> {
                 .map_err(|_| CliError::Usage("--amends is a foundation id".into()))?,
         ),
     };
-    let id = origin.append(Draft {
+    let draft = Draft {
         name: a.required("name")?.into(),
         text: a.required("text")?.into(),
         date: today.into(),
         motive: a.required("motive")?.into(),
         state,
         amends,
+    };
+    let id = store::update_origin(&dir, |origin| -> Result<_, CliError> {
+        Ok(origin.append(draft)?)
     })?;
-    store::save_origin(&dir, &origin)?;
     Ok(format!("point 0: foundation {id} appended\n"))
 }
 
 fn set_spec(a: &Args, today: &str) -> Result<String, CliError> {
     let dir = a.dir();
-    let mut specs = store::load_specs(&dir)?;
     let (key, value) = (&a.positional[0], &a.positional[1]);
-    let version = specs.set(key, value, today, a.required("motive")?)?.version;
-    store::save_specs(&dir, &specs)?;
+    let motive = a.required("motive")?;
+    let version = store::update_specs(&dir, |specs| -> Result<_, CliError> {
+        Ok(specs.set(key, value, today, motive)?.version)
+    })?;
     Ok(format!("specifications: {key} = {value} (v{version})\n"))
 }
 

@@ -1705,7 +1705,9 @@ impl Mind {
         (out, r)
     }
 
-    /// Decodes the bytes of [`Mind::encode`], learning exactly as the encoder did.
+    /// Decodes the bytes of [`Mind::encode`], learning exactly as the encoder did. A stream that
+    /// is truncated, extended or not read to its exact end is refused. On error the mind has
+    /// already learned part of the stream: discard it (as `bench` does with its temporary mind).
     pub fn decode(&mut self, bytes: &[u8]) -> Result<String, MindError> {
         let bad = || MindError("coded text is truncated or corrupt".into());
         let n = bytes.get(..8).ok_or_else(bad)?;
@@ -1718,9 +1720,15 @@ impl Mind {
         let mut vote = Vote::default();
         for _ in 0..n {
             let u = self.decode_unit(&mut dec, &mut vote)?;
+            if dec.overread() {
+                return Err(bad());
+            }
             r.chars += u.chars().count() as u64;
             r.units += 1;
             out.push_str(&u);
+        }
+        if !dec.exact() {
+            return Err(bad());
         }
         self.life.add(&r);
         Ok(out)
@@ -2983,6 +2991,35 @@ mod tests {
         assert!(real + real / 50 + 64 >= measured, "{real} vs {measured}");
         assert_eq!(r, Mind::new().read(&text));
         assert!(Mind::new().decode(&bytes[..4]).is_err());
+    }
+
+    /// Code review 2026-12-20 (C3.2): removing the last byte was decoded as "È cosìza" with
+    /// success. Every cut, and one extra byte, must now be refused, with and without mixer.
+    #[test]
+    fn every_truncation_of_a_coded_text_is_refused() {
+        let text = "Monade ama la conoscenza. Popoli e idee. È così.";
+        for mixer in [false, true] {
+            let make = || {
+                let mut m = Mind::new();
+                m.set_mixer(mixer);
+                m
+            };
+            let (bytes, _) = make().encode(text);
+            assert_eq!(make().decode(&bytes).unwrap(), text);
+            for cut in 0..bytes.len() {
+                assert!(
+                    make().decode(&bytes[..cut]).is_err(),
+                    "mixer {mixer}, cut {cut} of {}",
+                    bytes.len()
+                );
+            }
+            let mut longer = bytes.clone();
+            longer.push(0);
+            assert!(
+                make().decode(&longer).is_err(),
+                "mixer {mixer}, one byte more"
+            );
+        }
     }
 
     #[test]

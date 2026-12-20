@@ -429,7 +429,7 @@ impl Verified {
     pub fn bits(&self) -> u64 {
         self.code
             .iter()
-            .map(|i| 20 + 2 * u64::from(32 - (i.v + 1).leading_zeros()) - 1)
+            .map(|i| 21 + 2 * u64::from((u64::from(i.v) + 1).ilog2()))
             .sum()
     }
 
@@ -1088,7 +1088,7 @@ fn mutate(code: &[Instr], kind: u64, r: u64, rank: &[u8; 8]) -> Option<Vec<Instr
                 .filter(|&i| c[i].op == LogosOp::Load as u8 || c[i].op == LogosOp::Perm as u8)
                 .collect();
             let &i = rot.get(pick(rot.len()))?;
-            c[i].v = (c[i].v + 1 + (r % 63) as u32) & 63;
+            c[i].v = ((c[i].v & 63) + 1 + (r % 63) as u32) & 63;
         }
         2 => {
             let &i = words.get(pick(words.len()))?;
@@ -1254,6 +1254,28 @@ mod tests {
             let (long, long_costs) = run(&[prefix, suffix].concat());
             assert_eq!(p, long[..3]);
             assert_eq!(costs, long_costs[..3]);
+        }
+    }
+
+    /// Code review 2026-12-20 (C3.4): `v + 1` overflowed in debug and wrapped in release (40 bits
+    /// instead of 106). The gamma code of n = v + 1 costs 2·⌊log2 n⌋ + 1 bits, plus 20.
+    #[test]
+    fn bits_are_the_same_in_every_profile_up_to_the_largest_constant() {
+        let call = Instr::new(LogosOp::Call, 0, [0, 0, 0, 0, 0], 0);
+        let bits = |v: u32| {
+            verify(&[Instr::new(LogosOp::Gen, 0, [0; 5], v), call])
+                .unwrap()
+                .bits()
+        };
+        assert_eq!(bits(u32::MAX), 106);
+        assert_eq!(bits(0), 42);
+        for k in 1..32u32 {
+            let p = 1u32 << k;
+            // n = p - 1 + 1 = p: log2 = k; n = p: log2 = k; n = p + 1 (v = p): log2 = k.
+            assert_eq!(bits(p - 1), 42 + 2 * u64::from(k), "v = 2^{k} - 1");
+            assert_eq!(bits(p), 42 + 2 * u64::from(k), "v = 2^{k}");
+            // v = p - 2 → n = p - 1 → log2 = k - 1.
+            assert_eq!(bits(p - 2), 42 + 2 * u64::from(k - 1), "v = 2^{k} - 2");
         }
     }
 
