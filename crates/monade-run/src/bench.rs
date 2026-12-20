@@ -1434,6 +1434,14 @@ pub fn run(dir: &Path, s: &Settings) -> std::io::Result<String> {
             "logos       {} programs in the slots after {logos_searches} searches",
             mind.logos().len()
         );
+        for slot in mind.logos() {
+            let _ = writeln!(
+                out,
+                "logos         slot {} · {}",
+                slot.slot,
+                describe_logos(&slot.program)
+            );
+        }
         if let Some(hash) = window_digest {
             let _ = writeln!(
                 out,
